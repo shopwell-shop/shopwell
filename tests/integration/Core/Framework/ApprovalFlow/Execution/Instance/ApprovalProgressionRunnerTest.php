@@ -16,6 +16,8 @@ use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\ProgressApprovalFlowsTask
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\MessageQueue\ScheduledTask\Registry\TaskRegistry;
+use Shopwell\Core\Framework\Telemetry\Metrics\Meter;
+use Shopwell\Core\Framework\Telemetry\Metrics\Metric\ConfiguredMetric;
 use Shopwell\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseHelper\TestUser;
@@ -24,6 +26,7 @@ use Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Execution\Instance\_f
 use Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Execution\Instance\_fixtures\InstanceFixture;
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Graph\_fixtures\GraphFixture;
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Publication\_fixtures\PublicationFixture;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -125,11 +128,41 @@ class ApprovalProgressionRunnerTest extends TestCase
         static::assertSame('running', $this->instanceStatus($failed));
         static::assertSame('completed', $this->instanceStatus($healthy));
         static::assertSame([$failed], array_column($errors, 'instanceId'));
+        static::assertSame([$failedReleaseId], array_column($errors, 'releaseId'));
+        static::assertSame(array_column($errors, 'executionId'), array_column($errors, 'commandId'));
         static::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM approval_flow_task WHERE status = :status', ['status' => 'approved']));
         $this->connection->update('approval_flow_release', ['contract_json' => $contract], ['id' => Uuid::fromHexToBytes($failedReleaseId)]);
         $this->runtime->get(ProgressApprovalFlowsTaskHandler::class)->run();
         static::assertSame('completed', $this->instanceStatus($failed));
         static::assertSame('completed', $this->instanceStatus($healthy));
+    }
+
+    public function testProgressionMeasuresTimeSinceTheApprovalGroupCompleted(): void
+    {
+        $ready = $this->instance(decided: true);
+        $this->connection->update('approval_flow_execution', ['updated_at' => '2026-11-20 12:00:00.000'], [
+            'instance_id' => Uuid::fromHexToBytes($ready),
+            'node_id' => 'review',
+        ]);
+        $clock = new MockClock('2026-11-20 12:01:15.000 UTC');
+        $metrics = [];
+        $meter = static::createStub(Meter::class);
+        $meter->method('emit')->willReturnCallback(static function (ConfiguredMetric $metric) use (&$metrics): void {
+            $metrics[$metric->name][] = $metric->value instanceof \Closure ? ($metric->value)() : $metric->value;
+        });
+        $runner = new ApprovalProgressionRunner(
+            $this->runtime->get(ApprovalInstanceStore::class),
+            $this->service,
+            static::getContainer()->get('logger'),
+            $meter,
+            $clock,
+        );
+
+        $runner->run();
+        $runner->run();
+
+        static::assertSame('completed', $this->instanceStatus($ready));
+        static::assertSame([75.0], $metrics['approval_flow.progression.delay'] ?? []);
     }
 
     public function testAFullPageOfFailuresDoesNotStarveTheNextPage(): void

@@ -11,6 +11,8 @@ use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Telemetry\Metrics\Meter;
+use Shopwell\Core\Framework\Telemetry\Metrics\Metric\ConfiguredMetric;
 
 /**
  * Delivers committed results at least once; each business owns its transaction and deduplication.
@@ -30,6 +32,7 @@ class ApprovalResultDispatcher
         private readonly EntityRepository $bindings,
         private readonly ApprovalResultHandlerRegistry $handlers,
         private readonly LoggerInterface $logger,
+        private readonly ?Meter $meter = null,
     ) {
     }
 
@@ -41,6 +44,9 @@ class ApprovalResultDispatcher
             $delivery = $this->outbox->claim($context);
             if ($delivery === null) {
                 break;
+            }
+            if ($delivery->attempt > 1) {
+                $this->meter?->emit(new ConfiguredMetric('approval_flow.result.delivery.retry.count', 1));
             }
 
             try {
@@ -60,7 +66,14 @@ class ApprovalResultDispatcher
                 }
             } catch (\Throwable $exception) {
                 $this->outbox->retry($delivery->result->id, $delivery->attempt, $context);
-                $this->logger->error('Approval result delivery failed.', ['resultId' => $delivery->result->id, 'instanceId' => $delivery->result->instanceId, 'exception' => $exception]);
+                $this->logger->error('Approval result delivery failed.', [
+                    'resultId' => $delivery->result->id,
+                    'instanceId' => $delivery->result->instanceId,
+                    'releaseId' => $delivery->result->releaseId,
+                    'commandId' => $delivery->result->commandId,
+                    'attempt' => $delivery->attempt,
+                    'exception' => $exception,
+                ]);
             }
         }
 

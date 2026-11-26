@@ -18,6 +18,8 @@ use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultHandlerRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultOutbox;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Telemetry\Metrics\Meter;
+use Shopwell\Core\Framework\Telemetry\Metrics\Metric\ConfiguredMetric;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
@@ -57,6 +59,23 @@ class ApprovalResultDispatcherTest extends TestCase
 
         static::assertSame(1, $this->dispatcher($outbox, [$handler])->dispatchPending());
         static::assertSame([$this->delivery->result->id], $handler->applied);
+    }
+
+    public function testAReclaimedResultIsCountedAsARetryWhenAttempted(): void
+    {
+        $retry = new ApprovalResultDelivery($this->delivery->result, 2, $this->delivery->leaseUntil);
+        $outbox = static::createStub(ApprovalResultOutbox::class);
+        $outbox->method('claim')->willReturnOnConsecutiveCalls($this->delivery, $retry, null);
+        $outbox->method('acknowledge')->willReturnOnConsecutiveCalls(false, true);
+        $metrics = [];
+        $meter = static::createStub(Meter::class);
+        $meter->method('emit')->willReturnCallback(static function (ConfiguredMetric $metric) use (&$metrics): void {
+            $metrics[$metric->name][] = $metric->value;
+        });
+        $dispatcher = $this->dispatcher($outbox, [new ExpenseResultHandler()], $meter);
+
+        static::assertSame(1, $dispatcher->dispatchPending());
+        static::assertSame([1], $metrics['approval_flow.result.delivery.retry.count'] ?? []);
     }
 
     public function testMissingExactBusinessHandlerDoesNotAcknowledgeTheResult(): void
@@ -128,7 +147,7 @@ class ApprovalResultDispatcherTest extends TestCase
     /**
      * @param list<ApprovalResultHandler> $handlers
      */
-    private function dispatcher(ApprovalResultOutbox $outbox, array $handlers): ApprovalResultDispatcher
+    private function dispatcher(ApprovalResultOutbox $outbox, array $handlers, ?Meter $meter = null): ApprovalResultDispatcher
     {
         return new ApprovalResultDispatcher(
             $outbox,
@@ -136,6 +155,7 @@ class ApprovalResultDispatcherTest extends TestCase
             new StaticEntityRepository([new ApprovalBindingCollection([$this->binding]), new ApprovalBindingCollection([$this->binding])]),
             new ApprovalResultHandlerRegistry($handlers),
             new NullLogger(),
+            $meter,
         );
     }
 }

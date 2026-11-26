@@ -93,6 +93,8 @@ use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\DeliverApprovalResultsTas
 use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\DeliverApprovalResultsTaskHandler;
 use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\ProgressApprovalFlowsTask;
 use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\ProgressApprovalFlowsTaskHandler;
+use Shopwell\Core\Framework\ApprovalFlow\Telemetry\ApprovalFlowHealthCollector;
+use Shopwell\Core\Framework\Telemetry\Metrics\Meter;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -118,7 +120,11 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(ApprovalProgressionRunner::class)->args([
         service(ApprovalInstanceStore::class), service(ApprovalInstanceService::class), service('logger'),
+        service(Meter::class)->nullOnInvalid(), service(ClockInterface::class),
     ]);
+    $services->set(ApprovalFlowHealthCollector::class)
+        ->args([service(ApprovalInstanceStore::class), service(Connection::class), service(ClockInterface::class)])
+        ->tag('shopwell.telemetry.periodic_metric_collector');
     $services->set(ProgressApprovalFlowsTask::class)->tag('shopwell.scheduled.task');
     $services->set(ProgressApprovalFlowsTaskHandler::class)
         ->args([service('scheduled_task.repository'), service('logger'), service(ApprovalProgressionRunner::class)])
@@ -161,7 +167,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(ApprovalResultHandlerRegistry::class)->args([tagged_iterator('approval_flow.result_handler')]);
     $services->set(ApprovalResultDispatcher::class)->args([
         service(ApprovalResultOutbox::class), service('approval_flow_request.repository'), service('approval_flow_binding.repository'),
-        service(ApprovalResultHandlerRegistry::class), service('logger'),
+        service(ApprovalResultHandlerRegistry::class), service('logger'), service(Meter::class)->nullOnInvalid(),
     ]);
     $services->set(ApprovalResultDefinition::class)->tag('shopwell.entity.definition');
     $services->set(ApprovalResultStore::class)->args([
@@ -247,6 +253,7 @@ return static function (ContainerConfigurator $container): void {
             service(ApprovalResultStore::class),
             service(ReturnApprovalHandler::class),
             service(ApprovalTaskAssignments::class),
+            service(Meter::class)->nullOnInvalid(),
         ]);
     $services->set(ApprovalInstanceService::class)
         ->args([service(ApprovalInstanceStore::class)]);
@@ -259,7 +266,7 @@ return static function (ContainerConfigurator $container): void {
         ->args([service(ApprovalReleaseStore::class), service(ApprovalReleaseCompiler::class)]);
     $services->set(ApprovalReleaseLoader::class)
         ->lazy()
-        ->args([service(ApprovalReleaseStore::class), service(ApprovalReleaseCompiler::class), service(GraphJsonDecoder::class)]);
+        ->args([service(ApprovalReleaseStore::class), service(ApprovalReleaseCompiler::class), service(GraphJsonDecoder::class), service(Meter::class)->nullOnInvalid()]);
     $services->set(NodeEffectValidator::class);
     // Resolve deployment artifacts only when a command actually loads a release.
     $services->set(ApprovalNodeEntry::class)

@@ -2,6 +2,12 @@
 
 ## Core
 
+### Approval Flow telemetry
+
+Operators using the experimental `TELEMETRY_METRICS` feature can monitor Approval Flow with the `approval_flow.*` metrics.
+The metrics cover progression delay, backlog size and age, instance lock acquisition and release verification time, and result delivery retries and terminal failures.
+The existing `telemetry.collect_periodic_metrics` scheduled task samples backlog and terminal failures.
+
 ### Moving a category re-indexes its products
 
 Changing the `parentId` of a category now queues the product indexer for all products assigned to that category or one of its descendants.

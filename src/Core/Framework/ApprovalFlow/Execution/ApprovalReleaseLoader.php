@@ -11,6 +11,9 @@ use Shopwell\Core\Framework\ApprovalFlow\Publication\CompiledApprovalRelease;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\NodePlanCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseStore;
 use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Telemetry\Instrumentation\ElapsedTimer;
+use Shopwell\Core\Framework\Telemetry\Metrics\Meter;
+use Shopwell\Core\Framework\Telemetry\Metrics\Metric\ConfiguredMetric;
 
 /**
  * Revalidates persisted compilation content against this deployment, without activation authority.
@@ -31,28 +34,36 @@ class ApprovalReleaseLoader
         private readonly ApprovalReleaseStore $releases,
         private readonly ApprovalReleaseCompiler $compiler,
         private readonly GraphJsonDecoder $jsonDecoder,
+        private readonly ?Meter $meter = null,
     ) {
     }
 
     public function load(string $releaseId): CompiledApprovalRelease
     {
-        $stored = $this->releases->readContent($releaseId);
-        $compiled = $this->compiler->compile(new DraftGraph($stored['graphJson']));
-        $parts = [
-            'graphJson' => [$stored['graphJson'], $compiled->graphJson],
-            'contractJson' => [$stored['contractJson'], $compiled->contractJson],
-            'graphPlanJson' => [$stored['graphPlanJson'], $compiled->graphPlanJson],
-            'nodePlanJson' => [$stored['nodePlanJson'], $compiled->nodePlanJson],
-            'dependenciesJson' => [$stored['dependenciesJson'], $compiled->dependenciesJson],
-            'contentHash' => [$stored['contentHash'], $compiled->hash],
-        ];
-        foreach ($parts as $part => [$expected, $actual]) {
-            if ($expected !== $actual) {
-                throw ApprovalFlowException::releaseVerificationFailed($releaseId, $part);
+        $timer = $this->meter?->isEnabled('approval_flow.release.verification.duration') ? ElapsedTimer::start() : null;
+        try {
+            $stored = $this->releases->readContent($releaseId);
+            $compiled = $this->compiler->compile(new DraftGraph($stored['graphJson']));
+            $parts = [
+                'graphJson' => [$stored['graphJson'], $compiled->graphJson],
+                'contractJson' => [$stored['contractJson'], $compiled->contractJson],
+                'graphPlanJson' => [$stored['graphPlanJson'], $compiled->graphPlanJson],
+                'nodePlanJson' => [$stored['nodePlanJson'], $compiled->nodePlanJson],
+                'dependenciesJson' => [$stored['dependenciesJson'], $compiled->dependenciesJson],
+                'contentHash' => [$stored['contentHash'], $compiled->hash],
+            ];
+            foreach ($parts as $part => [$expected, $actual]) {
+                if ($expected !== $actual) {
+                    throw ApprovalFlowException::releaseVerificationFailed($releaseId, $part);
+                }
+            }
+
+            return $compiled;
+        } finally {
+            if ($timer !== null) {
+                $this->meter?->emit(new ConfiguredMetric('approval_flow.release.verification.duration', $timer->getElapsedMs()));
             }
         }
-
-        return $compiled;
     }
 
     public function loadExecutable(string $releaseId): ExecutableApprovalRelease

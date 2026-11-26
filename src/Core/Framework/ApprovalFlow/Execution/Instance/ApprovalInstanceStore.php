@@ -4,6 +4,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Execution\Instance;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Shopwell\Core\Defaults;
 use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\Api\Context\SystemSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
@@ -22,6 +23,9 @@ use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Telemetry\Instrumentation\ElapsedTimer;
+use Shopwell\Core\Framework\Telemetry\Metrics\Meter;
+use Shopwell\Core\Framework\Telemetry\Metrics\Metric\ConfiguredMetric;
 use Shopwell\Core\Framework\Util\Hasher;
 use Shopwell\Core\Framework\Uuid\Uuid;
 
@@ -66,6 +70,8 @@ class ApprovalInstanceStore
 
     public const ENTER_END = 'enter-end';
 
+    private const READY_PROGRESSION = 'e.status = :completed AND e.approval_policy IS NOT NULL AND e.outcome IS NOT NULL AND e.advanced = 0';
+
     /**
      * @var array<string, true>
      */
@@ -86,13 +92,14 @@ class ApprovalInstanceStore
         private readonly ApprovalResultStore $results,
         private readonly ReturnApprovalHandler $returns,
         private readonly ApprovalTaskAssignments $assignments,
+        private readonly ?Meter $meter = null,
     ) {
     }
 
     /**
      * Candidate discovery only; the command rechecks all state under the instance lock.
      *
-     * @return list<array{instanceId: string, executionId: string, version: int}>
+     * @return list<array{instanceId: string, executionId: string, version: int, releaseId: string, completedAt: ?string}>
      */
     public function pendingProgressions(?string $after, int $limit): array
     {
@@ -100,11 +107,33 @@ class ApprovalInstanceStore
     }
 
     /**
-     * @return array{instanceId: string, executionId: string, version: int}|null
+     * @return array{instanceId: string, executionId: string, version: int, releaseId: string, completedAt: ?string}|null
      */
     public function nextProgression(string $instanceId): ?array
     {
         return $this->findProgressions(null, 1, $instanceId)[0] ?? null;
+    }
+
+    /**
+     * @return array{count: int, oldestSeconds: float}
+     */
+    public function progressionBacklog(\DateTimeImmutable $now): array
+    {
+        $row = $this->connection->fetchAssociative(
+            'SELECT COUNT(*) AS pending_count, TIMESTAMPDIFF(MICROSECOND, MIN(e.updated_at), :now) AS oldest_age
+             FROM approval_flow_instance i INNER JOIN approval_flow_execution e ON e.instance_id = i.id
+             WHERE i.status = :running AND ' . self::READY_PROGRESSION,
+            [
+                'now' => $now->setTimezone(new \DateTimeZone('UTC'))->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+                'running' => ApprovalInstanceStatus::Running->value,
+                'completed' => ApprovalNodeExecutionStatus::Completed->value,
+            ],
+        );
+
+        return [
+            'count' => (int) ($row['pending_count'] ?? 0),
+            'oldestSeconds' => max(0.0, (float) ($row['oldest_age'] ?? 0) / 1_000_000),
+        ];
     }
 
     public function start(string $instanceId, string $commandId, int $expectedVersion, string $actorJson, Context $context): ApprovalInstanceCommandResult
@@ -394,7 +423,7 @@ class ApprovalInstanceStore
     }
 
     /**
-     * @return list<array{instanceId: string, executionId: string, version: int}>
+     * @return list<array{instanceId: string, executionId: string, version: int, releaseId: string, completedAt: ?string}>
      */
     private function findProgressions(?string $after, int $limit, ?string $instanceId = null): array
     {
@@ -409,10 +438,9 @@ class ApprovalInstanceStore
             $parameters['instance'] = Uuid::fromHexToBytes($instanceId);
         }
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT i.id, i.aggregate_version, e.id AS execution_id
+            'SELECT i.id, i.aggregate_version, i.release_id, e.id AS execution_id, e.updated_at
              FROM approval_flow_instance i INNER JOIN approval_flow_execution e ON e.instance_id = i.id
-             WHERE i.status = :running AND e.status = :completed AND e.approval_policy IS NOT NULL AND e.outcome IS NOT NULL
-               AND e.advanced = 0
+             WHERE i.status = :running AND ' . self::READY_PROGRESSION . '
                AND NOT EXISTS (SELECT 1 FROM approval_flow_execution earlier WHERE earlier.instance_id = i.id AND earlier.status = :completed AND earlier.approval_policy IS NOT NULL AND earlier.outcome IS NOT NULL AND earlier.advanced = 0 AND earlier.`sequence` < e.`sequence`)' .
                $cursor . '
              ORDER BY i.id LIMIT :limit',
@@ -421,7 +449,13 @@ class ApprovalInstanceStore
         );
         $pending = [];
         foreach ($rows as $row) {
-            $pending[] = ['instanceId' => Uuid::fromBytesToHex($row['id']), 'executionId' => Uuid::fromBytesToHex($row['execution_id']), 'version' => (int) $row['aggregate_version']];
+            $pending[] = [
+                'instanceId' => Uuid::fromBytesToHex($row['id']),
+                'executionId' => Uuid::fromBytesToHex($row['execution_id']),
+                'version' => (int) $row['aggregate_version'],
+                'releaseId' => Uuid::fromBytesToHex($row['release_id']),
+                'completedAt' => $row['updated_at'],
+            ];
         }
 
         return $pending;
@@ -450,9 +484,17 @@ class ApprovalInstanceStore
             throw ApprovalFlowException::instanceCommandInProgress($instanceId);
         }
         $this->activeCommands[$instanceId] = true;
+        $lockDuration = null;
         try {
-            return RetryableTransaction::transactional($this->connection, function () use ($instanceId, $commandId, $expectedVersion, $operation, $requestHash, $reason, $actorJson, $context, $apply, $authorize, $from): ApprovalInstanceCommandResult {
-                $instance = $this->lockInstance($instanceId);
+            $measureLock = $this->meter?->isEnabled('approval_flow.instance.lock.duration');
+
+            return RetryableTransaction::transactional($this->connection, function () use ($instanceId, $commandId, $expectedVersion, $operation, $requestHash, $reason, $actorJson, $context, $apply, $authorize, $from, $measureLock, &$lockDuration): ApprovalInstanceCommandResult {
+                $lockTimer = $measureLock ? ElapsedTimer::start() : null;
+                try {
+                    $instance = $this->lockInstance($instanceId);
+                } finally {
+                    $lockDuration = $lockTimer?->getElapsedMs();
+                }
                 if ($authorize !== null) {
                     $authorize();
                 }
@@ -475,6 +517,9 @@ class ApprovalInstanceStore
             });
         } finally {
             unset($this->activeCommands[$instanceId]);
+            if ($lockDuration !== null) {
+                $this->meter?->emit(new ConfiguredMetric('approval_flow.instance.lock.duration', $lockDuration));
+            }
         }
     }
 

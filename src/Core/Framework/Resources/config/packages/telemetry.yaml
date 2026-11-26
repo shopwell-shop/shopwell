@@ -288,6 +288,44 @@ shopwell:
                     description: 'Scheduled tasks in the terminal failed state'
                     type: 'gauge'
 
+                approval_flow.progression.delay:
+                    description: 'Time from an approval group decision to a successful scheduled progression attempt'
+                    type: 'histogram'
+                    unit: 's'
+                    parameters:
+                        buckets: [1, 5, 15, 30, 60, 120, 300, 900, 3600]
+
+                approval_flow.progression.backlog.count:
+                    description: 'Completed approval groups awaiting progression in running instances'
+                    type: 'gauge'
+
+                approval_flow.progression.backlog.oldest:
+                    description: 'Age of the oldest recorded approval group decision awaiting progression'
+                    type: 'gauge'
+                    unit: 's'
+
+                approval_flow.instance.lock.duration:
+                    description: 'Time spent attempting to acquire the approval instance row lock for a command, including query time'
+                    type: 'histogram'
+                    unit: 'ms'
+                    parameters:
+                        buckets: [1, 5, 10, 50, 100, 500, 1000, 5000, 30000]
+
+                approval_flow.release.verification.duration:
+                    description: 'Time to read and verify a published approval release, including failed verifications'
+                    type: 'histogram'
+                    unit: 'ms'
+                    parameters:
+                        buckets: [1, 5, 10, 50, 100, 500, 1000, 5000]
+
+                approval_flow.result.delivery.retry.count:
+                    description: 'Approval result delivery attempts after the first claim'
+                    type: 'counter'
+
+                approval_flow.result.delivery.failed.count:
+                    description: 'Approval result deliveries in the terminal failed state'
+                    type: 'gauge'
+
                 messenger.message.handled.count:
                     description: 'Messages handled by the worker, per outcome'
                     type: 'counter'
