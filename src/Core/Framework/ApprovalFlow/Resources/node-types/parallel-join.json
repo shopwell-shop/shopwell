@@ -1,0 +1,6 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:shopwell:approval-flow:node:parallel-join:1.0.0",
+    "type": "object",
+    "additionalProperties": false
+}

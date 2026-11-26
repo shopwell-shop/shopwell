@@ -71,6 +71,10 @@ use Shopwell\Core\Framework\ApprovalFlow\Mutation\GraphMutator;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\CoreNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompilerRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeConfigurationCompiler;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelBindingSubscriber;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelJoinExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelNodeCompiler;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelSplitExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\Artifact\ArtifactManifestLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\GraphPlanCompiler;
@@ -356,12 +360,18 @@ return static function (ContainerConfigurator $container): void {
     $services->set(CoreNodeCompiler::class)
         ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class), tagged_locator('approval_flow.timeout_policy', 'type')])
         ->tag('approval_flow.node_compiler');
+    $services->set(ParallelNodeCompiler::class)
+        ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class)])
+        ->tag('approval_flow.node_compiler');
+    $services->set(ParallelBindingSubscriber::class)->tag('kernel.event_subscriber');
     $services->set(NodeCompilerRegistry::class)
         ->args([tagged_iterator('approval_flow.node_compiler')]);
     $services->set(StartExecutor::class)->tag('approval_flow.node_executor');
     $services->set(ApprovalExecutor::class)->tag('approval_flow.node_executor');
     $services->set(EndExecutor::class)->tag('approval_flow.node_executor');
     $services->set(SubflowExecutor::class)->tag('approval_flow.node_executor');
+    $services->set(ParallelSplitExecutor::class)->tag('approval_flow.node_executor');
+    $services->set(ParallelJoinExecutor::class)->tag('approval_flow.node_executor');
     $services->set(NodeExecutorRegistry::class)
         ->args([tagged_iterator('approval_flow.node_executor')]);
     $services->set(NodeConfigurationCompiler::class)

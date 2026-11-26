@@ -2,6 +2,7 @@
 import './acl';
 import './sw-approval-flow-listing.scss';
 import ApprovalDesignerService from './designer/approval-designer.service';
+import { registerApprovalParallelNodes } from './designer/approval-parallel.extension';
 import ApprovalFlowApiService from './service/approval-flow.api.service';
 import ApprovalFlowDesignApiService from './service/approval-flow-design.api.service';
 import type { SubContainer } from 'src/global.types';
@@ -91,6 +92,8 @@ Shopwell.Service().register('approvalDesignerService', () => {
                     : undefined,
         }),
     });
+
+    registerApprovalParallelNodes(designer);
 
     return designer;
 });

@@ -162,6 +162,8 @@
             "start": "发起",
             "approval": "审批",
             "subflow": "子流程",
+            "parallelSplit": "并行审批",
+            "parallelJoin": "并行汇聚",
             "end": "结束"
         },
         "designer": {
@@ -181,6 +183,7 @@
             "searchNodes": "搜索节点",
             "noMatchingNodes": "未找到匹配的节点",
             "nodeGroupSteps": "流程步骤",
+            "waitForAllBranches": "等待所有分支",
             "nodeType": "节点类型",
             "addNode": "添加节点",
             "undo": "撤销",

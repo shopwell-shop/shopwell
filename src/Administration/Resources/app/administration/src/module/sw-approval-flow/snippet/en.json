@@ -162,6 +162,8 @@
             "start": "Start",
             "approval": "Approval",
             "subflow": "Subflow",
+            "parallelSplit": "Parallel approval",
+            "parallelJoin": "Parallel join",
             "end": "End"
         },
         "designer": {
@@ -181,6 +183,7 @@
             "searchNodes": "Search nodes",
             "noMatchingNodes": "No matching nodes",
             "nodeGroupSteps": "Steps",
+            "waitForAllBranches": "Waits for all branches",
             "nodeType": "Node type",
             "addNode": "Add node",
             "undo": "Undo",

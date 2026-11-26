@@ -1,0 +1,9 @@
+type: core:parallel-split
+version: 1.0.0
+labelSnippet: sw-approval-flow.node.parallelSplit
+configurationSchema: parallel-split.json
+ports:
+  in: input
+  left: output
+  right: output
+allowedEffects: [openScope]

@@ -1,0 +1,13 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:shopwell:approval-flow:node:parallel-split:1.0.0",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "joinNodeId": {
+            "type": "string",
+            "minLength": 1
+        }
+    },
+    "required": ["joinNodeId"]
+}

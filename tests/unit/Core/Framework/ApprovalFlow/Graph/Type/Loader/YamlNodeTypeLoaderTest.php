@@ -11,6 +11,8 @@ use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\CoreNodeType;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeSourceDirectory;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\YamlNodeTypeLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\NodeEffectType;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelJoinConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelSplitConfiguration;
 use Shopwell\Core\Framework\Log\Package;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -46,11 +48,14 @@ class YamlNodeTypeLoaderTest extends TestCase
 
         $types = $loader->load();
 
-        static::assertSame([CoreNodeType::APPROVAL, CoreNodeType::END, CoreNodeType::START, CoreNodeType::SUBFLOW], array_column($types, 'type'));
-        static::assertSame(
-            [[NodeEffectType::RequestApproval], [NodeEffectType::Complete], [NodeEffectType::Advance], [NodeEffectType::CallSubflow, NodeEffectType::Advance]],
-            array_column($types, 'allowedEffects'),
-        );
+        static::assertSame([
+            CoreNodeType::APPROVAL => [NodeEffectType::RequestApproval],
+            CoreNodeType::END => [NodeEffectType::Complete],
+            ParallelJoinConfiguration::TYPE => [NodeEffectType::Wait, NodeEffectType::Advance],
+            ParallelSplitConfiguration::TYPE => [NodeEffectType::OpenScope],
+            CoreNodeType::START => [NodeEffectType::Advance],
+            CoreNodeType::SUBFLOW => [NodeEffectType::CallSubflow, NodeEffectType::Advance],
+        ], array_column($types, 'allowedEffects', 'type'));
         foreach ($types as $type) {
             static::assertSame('1.0.0', $type->version);
             static::assertStringStartsWith('core:', $type->source);
@@ -61,7 +66,7 @@ class YamlNodeTypeLoaderTest extends TestCase
         }
     }
 
-    public function testBuiltInSchemasAcceptSupportedConfigurationsAndRejectMissingRequiredFields(): void
+    public function testBuiltInSchemasValidateTheirConfigurations(): void
     {
         $directory = \dirname(__DIR__, 8) . '/src/Core/Framework/ApprovalFlow/Resources/node-types';
         $loader = new YamlNodeTypeLoader(new Filesystem(), [new NodeTypeSourceDirectory('core', $directory)]);
@@ -69,6 +74,8 @@ class YamlNodeTypeLoaderTest extends TestCase
             'core:start' => '{"businessType":"payment:transfer"}',
             'core:end' => '{"outcome":"approved"}',
             'core:approval' => '{"assignees":[{"kind":"core:users","userIds":["reviewer"]}],"policy":{"kind":"core:all","reject":"veto"},"fields":[],"emptyAssignees":"incident"}',
+            ParallelJoinConfiguration::TYPE => '{}',
+            ParallelSplitConfiguration::TYPE => '{"joinNodeId":"join"}',
             'core:subflow' => '{"releaseId":"0123456789abcdef0123456789abcdef"}',
         ];
         $validator = new Validator();
@@ -78,7 +85,8 @@ class YamlNodeTypeLoaderTest extends TestCase
             $configuration = json_decode($examples[$type->type], flags: \JSON_THROW_ON_ERROR);
 
             static::assertTrue($validator->validate($configuration, $schema)->isValid(), $type->type);
-            static::assertFalse($validator->validate(new \stdClass(), $schema)->isValid(), $type->type);
+            $invalid = $type->type === ParallelJoinConfiguration::TYPE ? (object) ['minimum' => 1] : new \stdClass();
+            static::assertFalse($validator->validate($invalid, $schema)->isValid(), $type->type);
         }
     }
 

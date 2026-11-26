@@ -45,6 +45,12 @@ Approval nodes can define a time limit in minutes.
 The default timeout policy sends a private Administration notification to the current approver.
 Plugins can register timeout handlers with the `approval_flow.timeout_policy` service tag.
 
+### Run two approval branches in parallel
+
+Approval definitions can use `core:parallel-split@1.0.0` and `core:parallel-join@1.0.0` to start two branches and continue after both reach the join.
+A rejection completes the request and cancels outstanding tasks in the other branch.
+Include `ParallelNodeCompiler`, `ParallelSplitExecutor` and `ParallelJoinExecutor` in the Approval Flow artifact manifest when publishing these nodes.
+
 ### Call a published approval subflow
 
 Approval graph definitions can use `core:subflow@1.0.0` with a published `releaseId`.

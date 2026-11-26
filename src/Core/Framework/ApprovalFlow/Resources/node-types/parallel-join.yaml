@@ -1,0 +1,8 @@
+type: core:parallel-join
+version: 1.0.0
+labelSnippet: sw-approval-flow.node.parallelJoin
+configurationSchema: parallel-join.json
+ports:
+  in: input
+  out: output
+allowedEffects: [wait, advance]

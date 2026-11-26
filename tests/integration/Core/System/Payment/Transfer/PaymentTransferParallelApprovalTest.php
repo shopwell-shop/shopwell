@@ -1,0 +1,257 @@
+<?php declare(strict_types=1);
+
+namespace Shopwell\Tests\Integration\Core\System\Payment\Transfer;
+
+use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Shopwell\Core\Framework\Api\Context\AdminApiSource;
+use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
+use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
+use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
+use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCollection;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCompletionReason;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskEntity;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelJoinExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelNodeCompiler;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelSplitExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
+use Shopwell\Core\Framework\Context;
+use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
+use Shopwell\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
+use Shopwell\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopwell\Core\Framework\Test\TestCaseHelper\TestUser;
+use Shopwell\Core\Framework\Uuid\Uuid;
+use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferAmountNodeCompiler;
+use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferAmountNodeExecutor;
+use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalRequestService;
+use Shopwell\Tests\Integration\Core\System\Payment\Transfer\_fixtures\PaymentTransferApprovalFixture;
+use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Publication\_fixtures\PublicationFixture;
+use Symfony\Component\Filesystem\Filesystem;
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+class PaymentTransferParallelApprovalTest extends TestCase
+{
+    use DatabaseTransactionBehaviour;
+    use EnvTestBehaviour;
+    use KernelTestBehaviour;
+
+    private const THRESHOLD = 10_000_000;
+
+    private Filesystem $filesystem;
+
+    private string $directory;
+
+    protected function setUp(): void
+    {
+        $this->filesystem = new Filesystem();
+        $this->directory = sys_get_temp_dir() . '/transfer-parallel-' . Uuid::randomHex();
+        $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [
+            ParallelNodeCompiler::class,
+            ParallelSplitExecutor::class,
+            ParallelJoinExecutor::class,
+            PaymentTransferAmountNodeCompiler::class,
+            PaymentTransferAmountNodeExecutor::class,
+        ]);
+        $this->setEnvVars(['APPROVAL_FLOW_ARTIFACT_MANIFEST' => $manifest]);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->filesystem->remove($this->directory);
+    }
+
+    #[DataProvider('decisions')]
+    public function testParallelReviewCompletesAfterBothApprovalsOrOneRejection(ApprovalOutcome $financeDecision): void
+    {
+        $container = static::getContainer();
+        $connection = $container->get(Connection::class);
+        $finance = TestUser::createNewTestUser($connection)->getUserId();
+        $risk = TestUser::createNewTestUser($connection)->getUserId();
+        $system = Context::createDefaultContext();
+        $release = $this->publish($this->graph($finance, $risk));
+        $container->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $release, 0, 0, $system);
+
+        $transfer = PaymentTransferApprovalFixture::create($container, amount: self::THRESHOLD);
+        $source = new AdminApiSource($finance);
+        $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create']);
+        $request = $container->get(PaymentTransferApprovalRequestService::class)->submit($transfer->id, Context::createDefaultContext($source));
+        $instanceId = $request->getInstanceId();
+        $tasks = $this->tasks($instanceId, $system);
+        static::assertSame(['finance', 'risk'], array_map(static fn (ApprovalTaskEntity $task): ?string => $task->getExecution()?->getNodeId(), $tasks));
+        static::assertSame([$finance, $risk], array_map(static fn (ApprovalTaskEntity $task): string => $task->getAssigneeId(), $tasks));
+        [$financeTask, $riskTask] = $tasks;
+        static::assertSame(ApprovalTaskStatus::Pending, $financeTask->getStatus());
+        static::assertSame(ApprovalTaskStatus::Pending, $riskTask->getStatus());
+
+        $instances = $container->get(ApprovalInstanceService::class);
+        $decision = $instances->decide($instanceId, $financeTask->getId(), Uuid::randomHex(), 2, $financeDecision, '', $this->reviewer($finance));
+        $progress = $instances->progress($instanceId, $financeTask->getExecutionId(), Uuid::randomHex(), $decision->aggregateVersion, $system);
+        if ($financeDecision === ApprovalOutcome::Approved) {
+            static::assertSame(ApprovalInstanceStatus::Running, $progress->status);
+            [, $riskPending] = $this->tasks($instanceId, $system);
+            static::assertSame(ApprovalTaskStatus::Pending, $riskPending->getStatus());
+            static::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM approval_flow_result WHERE instance_id = :id', ['id' => Uuid::fromHexToBytes($instanceId)]));
+
+            $decision = $instances->decide($instanceId, $riskTask->getId(), Uuid::randomHex(), $progress->aggregateVersion, ApprovalOutcome::Approved, '', $this->reviewer($risk));
+            $progress = $instances->progress($instanceId, $riskTask->getExecutionId(), Uuid::randomHex(), $decision->aggregateVersion, $system);
+        } else {
+            [$financeTask, $riskTask] = $this->tasks($instanceId, $system);
+            static::assertSame(ApprovalTaskStatus::Rejected, $financeTask->getStatus());
+            static::assertSame(ApprovalTaskStatus::Cancelled, $riskTask->getStatus());
+            static::assertSame(ApprovalTaskCompletionReason::PROCESS_REJECTED, $riskTask->getCompletionReason());
+        }
+        static::assertSame(ApprovalInstanceStatus::Completed, $progress->status);
+        static::assertSame($financeDecision, $progress->outcome);
+    }
+
+    public static function decisions(): iterable
+    {
+        yield 'both reviewers approve' => [ApprovalOutcome::Approved];
+        yield 'finance vetoes' => [ApprovalOutcome::Rejected];
+    }
+
+    #[DataProvider('invalidScopes')]
+    public function testABindingCannotActivateAnInvalidParallelScope(string $problem): void
+    {
+        $container = static::getContainer();
+        $reviewer = TestUser::createNewTestUser($container->get(Connection::class))->getUserId();
+        $graph = $this->graph($reviewer, $reviewer);
+        if ($problem === 'path escapes') {
+            $graph['connections']['risk']['target'] = 'end';
+        } else {
+            $graph['connections']['standard']['target'] = 'join';
+        }
+        $release = $this->publish($graph);
+
+        $this->expectExceptionObject(ApprovalFlowException::invalidExecutionScope(
+            'split',
+            $problem === 'path escapes'
+                ? 'Selected branches must be disjoint and return before an enclosing boundary or process end.'
+                : 'A parallel join must be reached through its split.',
+        ));
+
+        $container->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $release, 0, 0, Context::createDefaultContext());
+    }
+
+    public static function invalidScopes(): iterable
+    {
+        yield 'one branch skips the join' => ['path escapes'];
+        yield 'an incoming path skips the split' => ['bypass'];
+    }
+
+    /**
+     * @param array{connections: array<array-key, array<string, mixed>>, ...} $graph
+     */
+    private function publish(array $graph): string
+    {
+        $container = static::getContainer();
+        $context = Context::createDefaultContext();
+        $graph['connections'] = array_values($graph['connections']);
+        $draft = $container->get(ApprovalDraftService::class)->create('Transfer parallel approval', json_encode($graph, \JSON_THROW_ON_ERROR), $context);
+        $releases = $container->get(ApprovalReleaseService::class);
+
+        return $releases->publish($draft->definitionId, $draft->revision, $releases->preview($draft, $draft->revision), $context)->id;
+    }
+
+    private function reviewer(string $id): Context
+    {
+        $source = new AdminApiSource($id);
+        $source->setPermissions([ApprovalInstanceService::DECIDE_PRIVILEGE]);
+
+        return Context::createDefaultContext($source);
+    }
+
+    /**
+     * @return list<ApprovalTaskEntity>
+     */
+    private function tasks(string $instanceId, Context $context): array
+    {
+        /** @var EntityRepository<ApprovalTaskCollection> $repository */
+        $repository = static::getContainer()->get('approval_flow_task.repository');
+        $criteria = (new Criteria())
+            ->addAssociation('execution')
+            ->addFilter(new EqualsFilter('execution.instanceId', $instanceId))
+            ->addSorting(new FieldSorting('execution.nodeId'));
+
+        return array_values($repository->search($criteria, $context)->getEntities()->getElements());
+    }
+
+    /**
+     * @return array{connections: array<array-key, array<string, mixed>>, ...}
+     */
+    private function graph(string $finance, string $risk): array
+    {
+        $approval = static fn (string $userId): array => [
+            'assignees' => [['kind' => 'core:users', 'userIds' => [$userId]]],
+            'policy' => ['kind' => 'core:all', 'reject' => 'veto'],
+            'fields' => [],
+            'emptyAssignees' => 'incident',
+        ];
+
+        return [
+            'schemaVersion' => '1.0.0',
+            'id' => 'transfer-parallel',
+            'meta' => ['name' => 'Transfer parallel approval', 'editingMode' => 'oa', 'formSchemaRef' => 'payment:transfer'],
+            'nodes' => [
+                self::node('start', 'core:start', ['businessType' => 'payment:transfer'], ['out' => 'output']),
+                self::node('amount', 'payment:transfer-amount', ['currency' => 'CNY', 'threshold' => self::THRESHOLD], ['in' => 'input', 'below' => 'output', 'atOrAbove' => 'output']),
+                self::node('standard', 'core:approval', $approval($finance), ['in' => 'input', 'out' => 'output']),
+                self::node('split', 'core:parallel-split', ['joinNodeId' => 'join'], ['in' => 'input', 'left' => 'output', 'right' => 'output']),
+                self::node('finance', 'core:approval', $approval($finance), ['in' => 'input', 'out' => 'output']),
+                self::node('risk', 'core:approval', $approval($risk), ['in' => 'input', 'out' => 'output']),
+                self::node('join', 'core:parallel-join', new \stdClass(), ['in' => 'input', 'out' => 'output'], 'many'),
+                self::node('end', 'core:end', ['outcome' => 'approved'], ['in' => 'input'], 'many'),
+            ],
+            'connections' => [
+                self::edge('start', 'amount'),
+                self::edge('amount', 'standard', 'below'),
+                self::edge('amount', 'split', 'atOrAbove'),
+                'standard' => self::edge('standard', 'end'),
+                self::edge('split', 'finance', 'left'),
+                self::edge('split', 'risk', 'right'),
+                self::edge('finance', 'join'),
+                'risk' => self::edge('risk', 'join'),
+                self::edge('join', 'end'),
+            ],
+            'layout' => ['algorithm' => 'core:layered', 'nodes' => []],
+            'extensions' => new \stdClass(),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed>|\stdClass $config
+     * @param array<string, string> $ports
+     *
+     * @return array<string, mixed>
+     */
+    private static function node(string $id, string $type, array|\stdClass $config, array $ports, string $inputCardinality = 'one'): array
+    {
+        $descriptors = [];
+        foreach ($ports as $port => $direction) {
+            $descriptors[] = ['id' => $port, 'direction' => $direction, 'channel' => 'control', 'cardinality' => $direction === 'input' ? $inputCardinality : 'one'];
+        }
+
+        return ['id' => $id, 'type' => $type, 'typeVersion' => '1.0.0', 'config' => $config, 'ports' => $descriptors, 'position' => ['x' => 0, 'y' => 0], 'extensions' => new \stdClass()];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function edge(string $source, string $target, string $sourcePort = 'out'): array
+    {
+        return ['id' => $source . '-' . $target, 'source' => $source, 'target' => $target, 'sourcePort' => $sourcePort, 'targetPort' => 'in', 'condition' => ['kind' => 'always'], 'extensions' => new \stdClass()];
+    }
+}
