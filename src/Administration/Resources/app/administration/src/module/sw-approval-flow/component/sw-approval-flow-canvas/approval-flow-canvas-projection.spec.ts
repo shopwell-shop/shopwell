@@ -91,3 +91,20 @@ describe('approval canvas connections', () => {
         expect(edges[0].target).toEqual({ cell: 'node:end', port: 'in' });
     });
 });
+
+describe('approval canvas node icons', () => {
+    it('places each registered Meteor icon on its own card, including terminals', () => {
+        const { nodes } = projectGraph(graph, {
+            left: { title: 'Approval', icon: 'regular-check-circle' },
+            right: { title: 'Parallel', icon: 'regular-sitemap' },
+            end: { title: 'End', icon: 'regular-flag', shape: 'terminal' },
+        });
+
+        expect(nodes.map((node) => node.attrs?.icon?.['data-approval-node-icon'])).toEqual([
+            'regular-check-circle',
+            'regular-sitemap',
+            'regular-flag',
+        ]);
+        expect(nodes[2].attrs?.symbol).toMatchObject({ width: 16, height: 16, 'pointer-events': 'none' });
+    });
+});

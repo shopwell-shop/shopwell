@@ -16,6 +16,7 @@ import {
     insertionButton,
     projectGraph,
 } from './approval-flow-canvas-projection';
+import { renderCanvasIcons } from './approval-flow-canvas-icons';
 import template from './sw-approval-flow-canvas.html.twig';
 
 Graph.registerRouter(
@@ -83,6 +84,13 @@ function fitCanvas(canvas: Graph, alignTop = false): void {
     if (alignTop) {
         const area = canvas.getContentArea();
         canvas.positionPoint({ x: area.center.x, y: area.y }, '50%', 88);
+    }
+}
+
+function focusCanvasCell(canvas: Graph | undefined, kind: 'node' | 'connection', id: string): void {
+    const cell = canvas?.getCellById(`${kind}:${id}`);
+    if (cell) {
+        canvas?.centerCell(cell);
     }
 }
 
@@ -177,6 +185,7 @@ export default Shopwell.Component.wrapComponentConfig({
         const viewport = ref<HTMLElement>();
         let canvas: Graph | undefined;
         let viewWidth = 0;
+        let disposeIcons: (() => void) | undefined;
 
         const { cells, onKeydown, onNodeClick } = useCanvasControls(props, {
             insertNode: (id, anchor) => emit('insert-node', id, anchor),
@@ -235,6 +244,7 @@ export default Shopwell.Component.wrapComponentConfig({
             const container = viewport.value as HTMLElement;
             const canEdit = () => !props.readOnly;
             canvas = createCanvas(container, () => props.document, canEdit);
+            disposeIcons = renderCanvasIcons(canvas, container);
             viewWidth = container.clientWidth;
             canvas.on('resize', onResize);
             canvas.on('node:click', onNodeClick);
@@ -253,10 +263,12 @@ export default Shopwell.Component.wrapComponentConfig({
             canvas?.off('blank:click', onBlankClick);
             canvas?.off('node:moved', onNodeMoved);
             canvas?.off('edge:connected', onEdgeConnected);
+            disposeIcons?.();
             canvas?.dispose();
         });
 
         expose({
+            focus: (kind: 'node' | 'connection', id: string) => focusCanvasCell(canvas, kind, id),
             fit: () => canvas?.zoomToFit({ padding: 48, maxScale: 1 }),
             zoom: (delta: number) => canvas?.zoom(delta, { minScale: 0.3, maxScale: 2 }),
         });

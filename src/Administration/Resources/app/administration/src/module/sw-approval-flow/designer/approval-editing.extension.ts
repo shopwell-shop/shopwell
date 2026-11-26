@@ -74,11 +74,6 @@ function insertNode(
 }
 
 function removeNode(document: ApprovalDesignGraph, id: string): void {
-    const node = document.nodes.find((item) => item.id === id);
-    if (!node || node.type === 'core:start' || node.type === 'core:end') {
-        return;
-    }
-
     const incoming = document.connections.filter((edge) => edge.target === id);
     const outgoing = document.connections.filter((edge) => edge.source === id);
 
@@ -102,77 +97,95 @@ function removeNode(document: ApprovalDesignGraph, id: string): void {
 }
 
 /** @private */
-export const approvalEditing: CanvasExtension<ApprovalDesignGraph> = {
-    name: 'approval:editing',
-    setup({ commands, ui }) {
-        function register<K extends ApprovalEditCommand>(
-            name: K,
-            edit: (document: ApprovalDesignGraph, payload: ApprovalEditPayloads[K]) => void,
-        ): void {
+export const APPROVAL_EDITING = 'approval:editing';
+
+/** @private */
+export function createApprovalEditing(
+    canRemoveNode: (node: ApprovalDesignNode) => boolean,
+): CanvasExtension<ApprovalDesignGraph> {
+    return {
+        name: APPROVAL_EDITING,
+        setup({ commands, ui }) {
+            function register<K extends ApprovalEditCommand>(
+                name: K,
+                edit: (document: ApprovalDesignGraph, payload: ApprovalEditPayloads[K]) => void,
+            ): void {
+                commands.register({
+                    name,
+                    execute(document, payload) {
+                        edit(document, payload as ApprovalEditPayloads[K]);
+
+                        return document;
+                    },
+                });
+            }
+
+            register('approval:add-node', (document, node) => {
+                document.nodes.push(node);
+            });
+
+            register('approval:insert-node', insertNode);
+
+            register('approval:move-node', (document, { id, position }) => {
+                const node = document.nodes.find((item) => item.id === id);
+                if (node) {
+                    node.position = position;
+                }
+            });
+
+            register('approval:connect', (document, connection) => {
+                if (canConnect(document, connection)) {
+                    document.connections.push(connection);
+                }
+            });
+
+            const canRemove = (document: ApprovalDesignGraph, id: unknown) =>
+                document.nodes.some(
+                    (node) =>
+                        node.id === id && node.type !== 'core:start' && node.type !== 'core:end' && canRemoveNode(node),
+                );
             commands.register({
-                name,
-                execute(document, payload) {
-                    edit(document, payload as ApprovalEditPayloads[K]);
+                name: 'approval:remove-node',
+                canExecute: ({ document }, id) => canRemove(document, id),
+                execute(document, id) {
+                    removeNode(document, id as string);
 
                     return document;
                 },
             });
-        }
+            ui.registerAction({
+                name: 'approval:remove-node',
+                position: 'node-menu',
+                labelKey: 'sw-approval-flow.designer.removeNode',
+                icon: 'regular-trash',
+                order: 100,
+                command: 'approval:remove-node',
+                payload: (_state, { nodeId }) => nodeId,
+                when: ({ document, canEdit }, { nodeId }) => canEdit && canRemove(document, nodeId),
+            });
 
-        register('approval:add-node', (document, node) => {
-            document.nodes.push(node);
-        });
+            register('approval:remove-connection', (document, id) => {
+                document.connections = document.connections.filter((item) => item.id !== id);
+            });
 
-        register('approval:insert-node', insertNode);
+            register('approval:set-configuration', (document, { id, config }) => {
+                const node = document.nodes.find((item) => item.id === id);
+                if (node) {
+                    node.config = config;
+                }
+            });
 
-        register('approval:move-node', (document, { id, position }) => {
-            const node = document.nodes.find((item) => item.id === id);
-            if (node) {
-                node.position = position;
-            }
-        });
+            register('approval:set-business', (document, { type, formSchemaId }) => {
+                const start = document.nodes.find((node) => node.type === 'core:start');
+                if (start) {
+                    start.config.businessType = type;
+                    document.meta.formSchemaRef = formSchemaId;
+                }
+            });
 
-        register('approval:connect', (document, connection) => {
-            if (canConnect(document, connection)) {
-                document.connections.push(connection);
-            }
-        });
-
-        register('approval:remove-node', removeNode);
-        ui.registerAction({
-            name: 'approval:remove-node',
-            position: 'node-menu',
-            labelKey: 'sw-approval-flow.designer.removeNode',
-            icon: 'regular-trash',
-            order: 100,
-            command: 'approval:remove-node',
-            payload: (_state, { nodeId }) => nodeId,
-            when: ({ document, canEdit }, { nodeId }) =>
-                canEdit &&
-                document.nodes.some((node) => node.id === nodeId && node.type !== 'core:start' && node.type !== 'core:end'),
-        });
-
-        register('approval:remove-connection', (document, id) => {
-            document.connections = document.connections.filter((item) => item.id !== id);
-        });
-
-        register('approval:set-configuration', (document, { id, config }) => {
-            const node = document.nodes.find((item) => item.id === id);
-            if (node) {
-                node.config = config;
-            }
-        });
-
-        register('approval:set-business', (document, { type, formSchemaId }) => {
-            const start = document.nodes.find((node) => node.type === 'core:start');
-            if (start) {
-                start.config.businessType = type;
-                document.meta.formSchemaRef = formSchemaId;
-            }
-        });
-
-        register('approval:set-name', (document, name) => {
-            document.meta.name = name;
-        });
-    },
-};
+            register('approval:set-name', (document, name) => {
+                document.meta.name = name;
+            });
+        },
+    };
+}

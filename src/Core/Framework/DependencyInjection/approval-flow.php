@@ -71,7 +71,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Mutation\GraphMutator;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\CoreNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompilerRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeConfigurationCompiler;
-use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelBindingSubscriber;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelGraphValidator;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelJoinExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelSplitExecutor;
@@ -346,7 +346,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(GraphSchemaValidator::class);
     $services->set(GraphJsonDecoder::class);
     $services->set(GraphDiagnostics::class)
-        ->args([service(NodeTypeRegistry::class), service(GraphSchemaValidator::class), $graphSchema, service(GraphJsonDecoder::class)]);
+        ->args([service(NodeTypeRegistry::class), service(GraphSchemaValidator::class), $graphSchema, service(GraphJsonDecoder::class), tagged_iterator('approval_flow.graph_topology_validator')]);
     $services->set(GraphCodec::class)
         ->args([service(GraphDiagnostics::class), service(GraphJsonDecoder::class)]);
     $services->set(GraphPublicationPreflight::class)
@@ -363,7 +363,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(ParallelNodeCompiler::class)
         ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class)])
         ->tag('approval_flow.node_compiler');
-    $services->set(ParallelBindingSubscriber::class)->tag('kernel.event_subscriber');
+    $services->set(ParallelGraphValidator::class)->tag('approval_flow.graph_topology_validator');
     $services->set(NodeCompilerRegistry::class)
         ->args([tagged_iterator('approval_flow.node_compiler')]);
     $services->set(StartExecutor::class)->tag('approval_flow.node_executor');

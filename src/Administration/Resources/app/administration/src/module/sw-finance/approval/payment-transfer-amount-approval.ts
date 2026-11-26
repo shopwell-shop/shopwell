@@ -102,9 +102,9 @@ function insertAmountBranch(document: ApprovalDesignGraph, insertion: ApprovalNo
 /** @private */
 export function registerPaymentTransferAmountApproval(designer: ServiceContainer['approvalDesignerService']): void {
     designer.registerNode(NODE_KEY, {
+        icon: 'regular-money-bill',
         settingsComponent: 'sw-finance-transfer-amount-settings',
         picker: {
-            icon: 'regular-sitemap',
             groupSnippet: `${SNIPPET}.group`,
             when: (document, connectionId) =>
                 isTransfer(document) && (connectionId === undefined || Boolean(findPlacement(document, connectionId))),

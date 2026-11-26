@@ -124,32 +124,38 @@ class PaymentTransferParallelApprovalTest extends TestCase
     }
 
     #[DataProvider('invalidScopes')]
-    public function testABindingCannotActivateAnInvalidParallelScope(string $problem): void
+    public function testDraftDiagnosticsLocateInvalidParallelScopesBeforePublication(string $problem, string $code, string $path): void
     {
         $container = static::getContainer();
+        $context = Context::createDefaultContext();
         $reviewer = TestUser::createNewTestUser($container->get(Connection::class))->getUserId();
         $graph = $this->graph($reviewer, $reviewer);
-        if ($problem === 'path escapes') {
+        if ($problem === 'missing branch') {
+            $graph['connections'] = array_filter(
+                $graph['connections'],
+                static fn (array $connection): bool => $connection['source'] !== 'split' || $connection['sourcePort'] !== 'right',
+            );
+        } elseif ($problem === 'path escapes') {
             $graph['connections']['risk']['target'] = 'end';
         } else {
             $graph['connections']['standard']['target'] = 'join';
         }
-        $release = $this->publish($graph);
+        $graph['connections'] = array_values($graph['connections']);
 
-        $this->expectExceptionObject(ApprovalFlowException::invalidExecutionScope(
-            'split',
-            $problem === 'path escapes'
-                ? 'Selected branches must be disjoint and return before an enclosing boundary or process end.'
-                : 'A parallel join must be reached through its split.',
-        ));
+        $draft = $container->get(ApprovalDraftService::class)->create('Transfer parallel approval', json_encode($graph, \JSON_THROW_ON_ERROR), $context);
+        $violation = $draft->diagnostics->violations[0];
+        static::assertSame($code, $violation->code);
+        static::assertSame($path, $violation->path);
 
-        $container->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $release, 0, 0, Context::createDefaultContext());
+        $this->expectExceptionObject(ApprovalFlowException::publicationGraphInvalid($code, $path, $violation->message));
+        $container->get(ApprovalReleaseService::class)->preview($draft, $draft->revision);
     }
 
     public static function invalidScopes(): iterable
     {
-        yield 'one branch skips the join' => ['path escapes'];
-        yield 'an incoming path skips the split' => ['bypass'];
+        yield 'a split outlet has no branch' => ['missing branch', 'parallel_split_output', '/nodes/3/ports/2'];
+        yield 'one branch skips the join' => ['path escapes', 'parallel_branch_escapes', '/connections/7/target'];
+        yield 'an incoming path skips the split' => ['bypass', 'parallel_branch_entry', '/connections/3/target'];
     }
 
     /**

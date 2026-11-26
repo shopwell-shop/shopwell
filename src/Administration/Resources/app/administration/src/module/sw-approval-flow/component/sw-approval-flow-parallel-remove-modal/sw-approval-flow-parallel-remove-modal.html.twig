@@ -1,0 +1,35 @@
+{% block sw_approval_flow_parallel_remove_modal %}
+<mt-modal-root
+    :is-open="true"
+    @change="!$event && close()"
+>
+    <mt-modal
+        width="s"
+        :title="$t('sw-approval-flow.designer.removeParallel')"
+    >
+        <mt-select
+            v-model="retainedPort"
+            :label="$t('sw-approval-flow.designer.keepParallelBranch')"
+            :options="branchOptions"
+            :hide-clearable-button="true"
+        />
+        <template #footer>
+            <div class="sw-approval-flow-parallel-remove-modal__footer">
+                <mt-button
+                    variant="secondary"
+                    @click="close"
+                >
+                    {{ $t('global.default.cancel') }}
+                </mt-button>
+                <mt-button
+                    variant="critical"
+                    :disabled="!retainedPort"
+                    @click="confirm"
+                >
+                    {{ $t('sw-approval-flow.designer.removeParallelConfirm') }}
+                </mt-button>
+            </div>
+        </template>
+    </mt-modal>
+</mt-modal-root>
+{% endblock %}

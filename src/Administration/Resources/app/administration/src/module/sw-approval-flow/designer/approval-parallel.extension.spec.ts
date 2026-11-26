@@ -126,3 +126,105 @@ describe('approval parallel nodes', () => {
         session.dispose();
     });
 });
+
+function parallelGraph(designer: ApprovalDesignerService): ApprovalDesignGraph {
+    const session = designer.createSession(graph(), {});
+    const split = {
+        id: 'split',
+        type: 'core:parallel-split',
+        typeVersion: '1.0.0',
+        config: {},
+        ports: [input, { ...output, id: 'left' }, { ...output, id: 'right' }],
+        position: { x: 0, y: 0 },
+        extensions: {},
+    };
+    session.execute('approval:insert-parallel', {
+        connectionId: 'upper-branch',
+        nextConnectionId: 'split-finance',
+        node: split,
+    });
+    const document = session.getState().document;
+    session.dispose();
+
+    return document;
+}
+
+describe('removing a parallel approval group', () => {
+    it('keeps the chosen branch, reconnects both sides, and can restore the complete group', () => {
+        const designer = new ApprovalDesignerService();
+        registerApprovalParallelNodes(designer);
+        const original = parallelGraph(designer);
+        const session = designer.createSession(original, {});
+        const rightBranch = original.connections.find((edge) => edge.source === 'split' && edge.sourcePort === 'right')!;
+
+        expect(session.actions('node-menu', { nodeId: 'split' }).map(({ name }) => name)).toEqual([
+            'approval:remove-parallel',
+        ]);
+        expect(session.execute('approval:remove-node', 'split')).toBe(false);
+        expect(session.runAction('approval:remove-parallel', { nodeId: 'split' })).toBe(true);
+        expect(session.activeDialog?.props).toEqual({
+            splitId: 'split',
+            branches: [
+                { port: 'left', nodeCount: 1 },
+                { port: 'right', nodeCount: 1 },
+            ],
+        });
+        expect(session.getState().document).toEqual(original);
+
+        expect(session.execute('approval:collapse-parallel', { splitId: 'split', port: 'right' })).toBe(true);
+        const collapsed = session.getState().document;
+        expect(collapsed.nodes.map(({ id }) => id)).toEqual(['amount', 'end', rightBranch.target]);
+        expect(collapsed.connections).toEqual([
+            expect.objectContaining({
+                id: 'upper-branch',
+                source: 'amount',
+                sourcePort: 'atOrAbove',
+                target: rightBranch.target,
+            }),
+            expect.objectContaining({ id: 'finance-end', source: rightBranch.target, target: 'end' }),
+        ]);
+        expect(session.execute('core:undo')).toBe(true);
+        expect(session.getState().document).toEqual(original);
+        session.dispose();
+    });
+
+    it('keeps both routes when the retained branch has an amount condition', () => {
+        const designer = new ApprovalDesignerService();
+        registerApprovalParallelNodes(designer);
+        const original = parallelGraph(designer);
+        const rightEntry = original.connections.find(({ sourcePort }) => sourcePort === 'right')!;
+        const reviewer = original.nodes.find(({ id }) => id === rightEntry.target)!;
+        const rightExit = original.connections.find(({ source }) => source === reviewer.id)!;
+        const rightAmount = {
+            ...original.nodes[0],
+            id: 'right-amount',
+            ports: [input, { ...output, id: 'below' }, { ...output, id: 'atOrAbove' }],
+        };
+        original.nodes.push(rightAmount, { ...reviewer, id: 'alternate-reviewer' });
+        rightEntry.target = rightAmount.id;
+        original.connections.push(
+            { ...rightEntry, id: 'right-below', source: rightAmount.id, sourcePort: 'below', target: reviewer.id },
+            {
+                ...rightEntry,
+                id: 'right-above',
+                source: rightAmount.id,
+                sourcePort: 'atOrAbove',
+                target: 'alternate-reviewer',
+            },
+            { ...rightExit, id: 'alternate-exit', source: 'alternate-reviewer' },
+        );
+        const session = designer.createSession(original, {});
+
+        expect(session.execute('approval:collapse-parallel', { splitId: 'split', port: 'right' })).toBe(true);
+
+        const document = session.getState().document;
+        expect(
+            document.connections
+                .filter(({ target }) => target === 'end')
+                .map(({ source }) => source)
+                .sort(),
+        ).toEqual(['alternate-reviewer', reviewer.id].sort());
+        expect(document.nodes.find(({ id }) => id === 'end')?.ports[0].cardinality).toBe('many');
+        session.dispose();
+    });
+});

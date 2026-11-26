@@ -126,7 +126,14 @@
                             v-for="(diagnostic, index) in detail.draft.diagnostics"
                             :key="index"
                         >
-                            <strong>{{ $t(`sw-approval-flow.design.category.${diagnostic.category}`) }}</strong> · {{ diagnostic.message }}<small>{{ diagnostic.path }}</small>
+                            <strong>{{ $t(`sw-approval-flow.design.category.${diagnostic.category}`) }}</strong> · {{ diagnostic.message }}
+                            <router-link
+                                v-if="diagnostic.path.startsWith('/nodes/') || diagnostic.path.startsWith('/connections/')"
+                                :to="{ name: 'sw.approval.flow.designer', params: { id: definitionId }, query: { diagnostic: diagnostic.path } }"
+                            >
+                                {{ $t('sw-approval-flow.designer.locateDiagnostic') }}
+                            </router-link>
+                            <small v-else>{{ diagnostic.path }}</small>
                         </li>
                     </ul>
                     <p v-else>

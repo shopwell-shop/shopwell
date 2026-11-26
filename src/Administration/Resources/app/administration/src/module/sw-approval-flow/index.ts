@@ -41,6 +41,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
     const settingsComponent = 'sw-approval-flow-node-settings';
 
     designer.registerNode('core:start@1.0.0', {
+        icon: 'regular-play',
         settingsComponent,
         initialConfiguration: () => ({}),
         view: (node, translate) => ({
@@ -50,8 +51,8 @@ Shopwell.Service().register('approvalDesignerService', () => {
         }),
     });
     designer.registerNode('core:approval@1.0.0', {
+        icon: 'regular-check-circle',
         settingsComponent,
-        picker: { icon: 'regular-check-circle' },
         initialConfiguration: () => ({
             assignees: [{ kind: 'core:users' }],
             policy: { kind: 'core:all', reject: 'veto' },
@@ -71,8 +72,8 @@ Shopwell.Service().register('approvalDesignerService', () => {
         },
     });
     designer.registerNode('core:subflow@1.0.0', {
+        icon: 'regular-flow',
         settingsComponent: 'sw-approval-flow-subflow-settings',
-        picker: { icon: 'regular-flow' },
         initialConfiguration: () => ({}),
         view: (node, translate) => {
             return node.config.releaseId
@@ -81,6 +82,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
         },
     });
     designer.registerNode('core:end@1.0.0', {
+        icon: 'regular-flag',
         settingsComponent,
         initialConfiguration: () => ({ outcome: 'approved' }),
         view: (node, translate) => ({
@@ -110,6 +112,12 @@ Shopwell.Component.register('sw-approval-flow-node-settings', () => import('./co
 Shopwell.Component.register(
     'sw-approval-flow-subflow-settings',
     () => import('./component/sw-approval-flow-subflow-settings'),
+);
+
+/** @private */
+Shopwell.Component.register(
+    'sw-approval-flow-parallel-remove-modal',
+    () => import('./component/sw-approval-flow-parallel-remove-modal'),
 );
 
 /** @private */

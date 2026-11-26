@@ -183,6 +183,23 @@
             "searchNodes": "搜索节点",
             "noMatchingNodes": "未找到匹配的节点",
             "nodeGroupSteps": "流程步骤",
+            "removeParallel": "删除并行结构",
+            "keepParallelBranch": "保留分支",
+            "removeParallelConfirm": "确认删除",
+            "parallelBranch": {
+                "left": "左侧分支（{count} 个节点）",
+                "right": "右侧分支（{count} 个节点）"
+            },
+            "locateDiagnostic": "在画布中定位",
+            "diagnostics": {
+                "parallel_split_pair": "并行分支缺少对应的汇聚节点。",
+                "parallel_split_output": "请为该出口连接一条分支。",
+                "parallel_join_output": "请为汇聚节点连接一个后续步骤。",
+                "parallel_branch_overlap": "并行分支应在汇聚节点处汇合。",
+                "parallel_branch_escapes": "这条路径必须接入对应的汇聚节点。",
+                "parallel_branch_entry": "这条路径必须从并行分支的入口进入。",
+                "parallel_join_pair": "汇聚节点缺少对应的并行入口。"
+            },
             "waitForAllBranches": "等待所有分支",
             "nodeType": "节点类型",
             "addNode": "添加节点",

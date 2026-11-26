@@ -28,7 +28,18 @@ const LABEL_STYLE = {
 const NODE_MARKUP = [
     { tagName: 'rect', selector: 'body' },
     { tagName: 'rect', selector: 'mark' },
-    { tagName: 'path', selector: 'symbol' },
+    {
+        tagName: 'foreignObject',
+        selector: 'symbol',
+        children: [
+            {
+                tagName: 'div',
+                ns: 'http://www.w3.org/1999/xhtml',
+                selector: 'icon',
+                className: 'sw-approval-flow-designer__node-icon',
+            },
+        ],
+    },
     { tagName: 'text', selector: 'title' },
     { tagName: 'text', selector: 'summary' },
     { tagName: 'path', selector: 'chevron' },
@@ -65,15 +76,6 @@ function terminalAttributes(view: ApprovalNodeView, hasActions: boolean): NodeMe
             stroke: NODE_STROKE,
             cursor: 'pointer',
             'data-approval-node': 'terminal',
-        },
-        mark: {
-            x: left + 17,
-            y: middle - 4,
-            width: 8,
-            height: 8,
-            rx: 4,
-            fill: view.tone === 'brand' ? SELECTION_STROKE : CONNECTION_STROKE,
-            stroke: 'none',
         },
         title: {
             ...LABEL_STYLE,
@@ -117,13 +119,6 @@ function stepAttributes(view: ApprovalNodeView, width: number): NodeMetadata['at
             fill: 'color-mix(in srgb, var(--color-interaction-primary-default) 12%, var(--color-background-primary-default))',
             stroke: 'none',
         },
-        symbol: {
-            d: 'M 28 31 H 39 M 28 36 H 39 M 28 41 H 34',
-            fill: 'none',
-            stroke: SELECTION_STROKE,
-            strokeWidth: 1.6,
-            strokeLinecap: 'round',
-        },
         title: {
             ...LABEL_STYLE,
             x: 64,
@@ -163,6 +158,7 @@ function projectNode(
     const width = vertical ? NODE_WIDTH : FREE_NODE_WIDTH;
     const terminal = vertical && view.shape === 'terminal';
     const inset = terminal ? TERMINAL_INSET : 0;
+    const iconSize = terminal ? 16 : 18;
 
     const attrs = terminal ? terminalAttributes(view, Boolean(actionLabel)) : stepAttributes(view, width);
     const right = terminal ? (width + TERMINAL_WIDTH) / 2 : width;
@@ -179,6 +175,14 @@ function projectNode(
         attrs: {
             ...attrs,
             ...actions,
+            symbol: {
+                x: terminal ? (width - TERMINAL_WIDTH) / 2 + 12 : 24,
+                y: (NODE_HEIGHT - iconSize) / 2,
+                width: iconSize,
+                height: iconSize,
+                'pointer-events': 'none',
+            },
+            icon: { 'data-approval-node-icon': view.icon ?? 'regular-square' },
             body: { ...attrs?.body, role: 'button', tabindex: 0, 'aria-label': view.title, 'data-approval-select': node.id },
         },
         ports: {

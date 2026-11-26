@@ -183,6 +183,23 @@
             "searchNodes": "Search nodes",
             "noMatchingNodes": "No matching nodes",
             "nodeGroupSteps": "Steps",
+            "removeParallel": "Remove parallel group",
+            "keepParallelBranch": "Branch to keep",
+            "removeParallelConfirm": "Remove group",
+            "parallelBranch": {
+                "left": "Left branch ({count} step) | Left branch ({count} steps)",
+                "right": "Right branch ({count} step) | Right branch ({count} steps)"
+            },
+            "locateDiagnostic": "Show on canvas",
+            "diagnostics": {
+                "parallel_split_pair": "The parallel split needs a matching join.",
+                "parallel_split_output": "Connect one branch to this parallel output.",
+                "parallel_join_output": "Connect the parallel join to one following step.",
+                "parallel_branch_overlap": "Keep the parallel branches separate until the join.",
+                "parallel_branch_escapes": "This path must reach its parallel join.",
+                "parallel_branch_entry": "Enter this parallel branch through its split.",
+                "parallel_join_pair": "A parallel join needs a matching split."
+            },
             "waitForAllBranches": "Waits for all branches",
             "nodeType": "Node type",
             "addNode": "Add node",

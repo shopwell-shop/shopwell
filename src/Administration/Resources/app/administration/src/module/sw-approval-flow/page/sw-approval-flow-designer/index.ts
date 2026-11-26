@@ -3,6 +3,8 @@ import type { RouteLocationNormalized } from 'vue-router';
 import type { HttpError } from 'src/core/factory/http-client.types';
 import type { ApprovalConnectionEndpoints } from '../../designer/approval-editor-session';
 import { useApprovalEditorSession } from '../../designer/approval-editor-session';
+import { createApprovalDesignGraph } from '../../designer/approval-design-graph';
+import { graphDiagnosticTarget } from '../../designer/approval-graph-diagnostic';
 import { APPROVAL_NODE_STEP } from '../../designer/approval-editing.extension';
 import type { ApprovalNodePickerOption } from '../../component/sw-approval-flow-node-picker';
 import type { ApprovalNodeInsertion, ApprovalNodeView } from '../../designer/approval-designer.service';
@@ -31,6 +33,7 @@ interface NodeOption extends ApprovalNodePickerOption {
 }
 
 interface DesignerCanvas {
+    focus(kind: 'node' | 'connection', id: string): void;
     fit(): void;
     zoom(delta: number): void;
 }
@@ -134,7 +137,14 @@ export default Shopwell.Component.wrapComponentConfig({
                         return this.$te(snippet) ? this.$t(snippet, count ?? 1) : name;
                     });
 
-                    return [node.id, { title: this.$te(label) ? this.$t(label) : key, ...view }];
+                    return [
+                        node.id,
+                        {
+                            title: this.$te(label) ? this.$t(label) : key,
+                            icon: presentation?.icon ?? presentation?.picker?.icon,
+                            ...view,
+                        },
+                    ];
                 }),
             );
         },
@@ -155,7 +165,7 @@ export default Shopwell.Component.wrapComponentConfig({
                     value: descriptor.key,
                     descriptor,
                     label: this.$te(label) ? this.$t(label) : descriptor.key,
-                    icon: picker.icon ?? 'regular-square',
+                    icon: picker.icon ?? presentation.icon ?? 'regular-square',
                     groupSnippet: picker.groupSnippet ?? 'sw-approval-flow.designer.nodeGroupSteps',
                     insertCommand: presentation.insertCommand ?? (inline ? 'approval:insert-node' : undefined),
                     when: picker.when,
@@ -177,6 +187,9 @@ export default Shopwell.Component.wrapComponentConfig({
             const options = connectionId === undefined ? this.nodeOptions : this.insertionOptions;
 
             return options.filter((option) => option.when?.(document, connectionId) ?? true);
+        },
+        activeDialog() {
+            return this.editorState ? this.editorSession?.activeDialog : null;
         },
         nodeActionIds(): string[] {
             if (!this.editorState || !this.editorSession) {
@@ -262,12 +275,16 @@ export default Shopwell.Component.wrapComponentConfig({
 
                 this.catalog = catalog;
                 this.revision = draft?.revision ?? null;
-                const graph = draft ? (JSON.parse(draft.graphJson) as ApprovalDesignGraph) : this.createGraph(catalog);
+                const graph = draft
+                    ? (JSON.parse(draft.graphJson) as ApprovalDesignGraph)
+                    : createApprovalDesignGraph(catalog, this.approvalDesignerService);
                 this.load(
                     this.approvalDesignerService.createSession(graph, { canEdit: () => !this.readOnly }),
                     draft !== null,
                 );
-                if (!draft) {
+                if (draft) {
+                    this.showLoadedDiagnostics(draft.diagnostics, sequence);
+                } else {
                     this.selectNode(graph.nodes.find((node) => node.type === 'core:approval')?.id ?? null);
                 }
             } catch {
@@ -279,6 +296,47 @@ export default Shopwell.Component.wrapComponentConfig({
                     this.isLoading = false;
                 }
             }
+        },
+
+        showLoadedDiagnostics(diagnostics: ApprovalGraphDiagnostic[], sequence: number): void {
+            void this.$nextTick(() => {
+                if (sequence !== this.loadSequence) {
+                    return;
+                }
+
+                this.setDiagnostics(diagnostics);
+                const diagnostic = diagnostics.find(({ path }) => path === this.$route.query.diagnostic);
+                if (diagnostic) {
+                    this.focusDiagnostic(diagnostic.path);
+                }
+            });
+        },
+
+        diagnosticTarget(path: string) {
+            return graphDiagnosticTarget(this.graph, path);
+        },
+
+        diagnosticMessage(diagnostic: ApprovalGraphDiagnostic): string {
+            const key = `sw-approval-flow.designer.diagnostics.${diagnostic.code}`;
+
+            return this.$te(key) ? this.$t(key) : diagnostic.message;
+        },
+
+        focusDiagnostic(path: string): void {
+            const target = this.diagnosticTarget(path);
+            if (!target) {
+                return;
+            }
+
+            if (target.kind === 'node') {
+                this.selectNode(target.id);
+            } else {
+                this.selectConnection(target.id);
+            }
+
+            void this.$nextTick(() => {
+                (this.$refs.canvas as DesignerCanvas | undefined)?.focus(target.kind, target.id);
+            });
         },
 
         async loadDraft(definitionId: string) {
@@ -294,45 +352,14 @@ export default Shopwell.Component.wrapComponentConfig({
                 Shopwell.Context.api,
                 criteria,
             );
-            if (!definition?.draft) {
+            const draft = definition?.draft;
+            if (!draft) {
                 throw new Error('The definition has no draft.');
             }
 
-            return definition.draft;
-        },
+            const diagnostics = await this.approvalFlowDesignApiService.diagnose(draft.graphJson);
 
-        createGraph(catalog: ApprovalDesignCatalog): ApprovalDesignGraph {
-            const business = catalog.businessTypes[0];
-            const startType = catalog.nodeTypes.find((type) => type.key === 'core:start@1.0.0');
-            const endType = catalog.nodeTypes.find((type) => type.key === 'core:end@1.0.0');
-            const approvalType = catalog.nodeTypes.find((type) => type.key === 'core:approval@1.0.0');
-            if (!startType || !endType || !approvalType) {
-                throw new Error('The approval design catalog is missing a built-in node type.');
-            }
-
-            const start = this.approvalDesignerService.createNode(startType, { x: 0, y: 0 });
-            start.config = business ? { businessType: business.type } : {};
-            const approval = this.approvalDesignerService.createNode(approvalType, { x: 0, y: APPROVAL_NODE_STEP });
-            const end = this.approvalDesignerService.createNode(endType, { x: 0, y: APPROVAL_NODE_STEP * 2 });
-            const nodes = [start, approval, end];
-
-            return {
-                id: Shopwell.Utils.createId(),
-                schemaVersion: '1.0.0',
-                meta: { name: '', editingMode: 'oa', formSchemaRef: business?.formSchemaId ?? '' },
-                nodes,
-                connections: nodes.slice(1).map((target, index) => ({
-                    id: Shopwell.Utils.createId(),
-                    source: nodes[index].id,
-                    sourcePort: 'out',
-                    target: target.id,
-                    targetPort: 'in',
-                    condition: { kind: 'always' },
-                    extensions: {},
-                })),
-                layout: { algorithm: 'core:layered', nodes: [] },
-                extensions: {},
-            };
+            return { revision: draft.revision, graphJson: draft.graphJson, diagnostics };
         },
 
         selectNode(id: string | null): void {
@@ -506,8 +533,12 @@ export default Shopwell.Component.wrapComponentConfig({
         onSaved(saved: ApprovalDesignDraft, graphJson: string): void {
             this.acceptSaved(graphJson);
             this.revision = saved.revision;
-            this.diagnostics = saved.diagnostics;
-            this.showDiagnostics = saved.diagnostics.length > 0;
+            this.setDiagnostics(saved.diagnostics);
+        },
+
+        setDiagnostics(diagnostics: ApprovalGraphDiagnostic[]): void {
+            this.diagnostics = diagnostics;
+            this.showDiagnostics = diagnostics.length > 0;
         },
 
         undo(): void {

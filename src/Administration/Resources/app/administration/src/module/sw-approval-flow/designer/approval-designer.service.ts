@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import { CanvasEditorSession } from 'src/core/canvas-editor/canvas-editor-session';
 import type { CanvasExtension, CanvasSessionOptions } from 'src/core/canvas-editor/canvas-extension.types';
-import { approvalEditing } from './approval-editing.extension';
+import { APPROVAL_EDITING, createApprovalEditing } from './approval-editing.extension';
 import type {
     ApprovalDesignGraph,
     ApprovalJsonValue,
@@ -11,6 +11,7 @@ import type {
 /** @public */
 export interface ApprovalNodeView {
     title: string;
+    icon?: string;
     summary?: string;
     outputLabels?: Record<string, string>;
     shape?: 'step' | 'terminal';
@@ -31,6 +32,8 @@ export interface ApprovalNodeInsertion {
  */
 export interface ApprovalNodePresentation {
     settingsComponent: string;
+    /** Meteor icon used on the canvas and by default in the node picker. */
+    icon?: string;
     initialConfiguration: () => Record<string, ApprovalJsonValue>;
     view?: (
         node: ApprovalDesignGraph['nodes'][number],
@@ -43,6 +46,8 @@ export interface ApprovalNodePresentation {
     };
     /** Register this command with the session to insert the node on a connection. */
     insertCommand?: string;
+    /** Set to false when the node provides its own removal action. */
+    removable?: boolean;
     portCardinality?: Record<string, 'one' | 'many'>;
 }
 
@@ -54,7 +59,7 @@ export default class ApprovalDesignerService {
 
     /** Register a contribution for approval designer sessions opened after registration. */
     registerExtension(extension: CanvasExtension<ApprovalDesignGraph>): void {
-        if (extension.name === approvalEditing.name || this.extensions.has(extension.name)) {
+        if (extension.name === APPROVAL_EDITING || this.extensions.has(extension.name)) {
             throw new Error(`Approval designer extension already registered: ${extension.name}`);
         }
 
@@ -63,7 +68,9 @@ export default class ApprovalDesignerService {
 
     createSession(document: ApprovalDesignGraph, options: CanvasSessionOptions): CanvasEditorSession<ApprovalDesignGraph> {
         const session = new CanvasEditorSession(document, options);
-        session.install(approvalEditing);
+        session.install(
+            createApprovalEditing((node) => this.getNode(`${node.type}@${node.typeVersion}`)?.removable !== false),
+        );
 
         for (const extension of this.extensions.values()) {
             session.install(extension);

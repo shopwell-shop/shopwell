@@ -315,9 +315,24 @@
                     v-for="diagnostic in diagnostics"
                     :key="`${diagnostic.path}:${diagnostic.code}`"
                 >
-                    {{ diagnostic.message }}
+                    {{ diagnosticMessage(diagnostic) }}
+                    <mt-button
+                        v-if="diagnosticTarget(diagnostic.path)"
+                        variant="tertiary"
+                        size="small"
+                        @click="focusDiagnostic(diagnostic.path)"
+                    >
+                        {{ $t('sw-approval-flow.designer.locateDiagnostic') }}
+                    </mt-button>
                 </li>
             </ul>
+            <component
+                :is="activeDialog.component.component"
+                v-if="activeDialog && editorSession"
+                :key="activeDialog.component.name"
+                v-bind="activeDialog.props"
+                :context="editorSession.contextForComponent(activeDialog.component.name)"
+            />
         </div>
     </template>
 </sw-page>

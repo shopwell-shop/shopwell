@@ -7,6 +7,7 @@ import type {
     ApprovalDesignDraft,
     ApprovalDesignGraph,
     ApprovalNodeDescriptor,
+    ApprovalGraphDiagnostic,
 } from '../../service/approval-flow-design.api.service';
 
 const definitionId = '11111111111111111111111111111111';
@@ -82,9 +83,12 @@ async function createWrapper(
     document = graph,
     nodeTypes: (ApprovalNodeDescriptor & { presentation?: Partial<ApprovalNodePresentation> })[] = [],
     extension?: CanvasExtension<ApprovalDesignGraph>,
+    diagnostics: ApprovalGraphDiagnostic[] = [],
+    diagnosticPath?: string,
 ) {
     const saveDraft = jest.fn<Promise<ApprovalDesignDraft>, [string, number, string]>();
     const designer = new ApprovalDesignerService();
+    const focusCanvas = jest.fn();
     if (extension) {
         designer.registerExtension(extension);
     }
@@ -111,20 +115,25 @@ async function createWrapper(
                 approvalFlowDesignApiService: {
                     catalog: jest.fn().mockResolvedValue({ nodeTypes, businessTypes: [] }),
                     saveDraft,
+                    diagnose: jest.fn().mockResolvedValue(diagnostics),
                 },
                 acl: { can: () => canEdit },
             },
+            mocks: { $route: { query: { diagnostic: diagnosticPath } } },
             stubs: {
                 'sw-page': {
                     template: '<div><slot name="smart-bar-actions"/><slot name="content"/></div>',
                 },
                 'sw-approval-flow-canvas': {
                     name: 'sw-approval-flow-canvas',
+                    methods: { focus: focusCanvas },
                     props: [
                         'document',
                         'readOnly',
                         'canInsert',
                         'nodeActionIds',
+                        'selectedId',
+                        'selectedConnection',
                     ],
                     template: `<section class="canvas">
                         <button class="move-node" @click="$emit('move-node', 'approval', { x: 50, y: 0 })">Move</button>
@@ -161,7 +170,7 @@ async function createWrapper(
     });
     await flushPromises();
 
-    return { wrapper, saveDraft };
+    return { wrapper, saveDraft, focusCanvas };
 }
 
 function buttonWithLabel(wrapper: Awaited<ReturnType<typeof createWrapper>>['wrapper'], label: string) {
@@ -346,5 +355,36 @@ describe('approval flow designer', () => {
         expect(wrapper.get('.node-count').text()).toBe('3');
         await buttonWithLabel(wrapper, 'undo').trigger('click');
         expect(wrapper.get('.node-count').text()).toBe('2');
+    });
+});
+
+describe('locating approval graph diagnostics', () => {
+    const diagnostics: ApprovalGraphDiagnostic[] = [
+        {
+            category: 'draft',
+            code: 'parallel_branch_escapes',
+            path: '/connections/0/target',
+            message: 'Connect the branch to its join.',
+        },
+        { category: 'draft', code: 'parallel_split_output', path: '/nodes/1/ports/0', message: 'Connect the outlet.' },
+    ];
+
+    it('locates an incoming diagnostic from the definition and selects a node from the diagnostics list', async () => {
+        const { wrapper, focusCanvas } = await createWrapper(
+            true,
+            connectedGraph(),
+            [],
+            undefined,
+            diagnostics,
+            diagnostics[0].path,
+        );
+
+        expect(wrapper.getComponent({ name: 'sw-approval-flow-canvas' }).props('selectedConnection')).toBe('line');
+        expect(focusCanvas).toHaveBeenCalledWith('connection', 'line');
+
+        await wrapper.get('.sw-approval-flow-designer__diagnostics li:nth-child(2) button').trigger('click');
+
+        expect(wrapper.getComponent({ name: 'sw-approval-flow-canvas' }).props('selectedId')).toBe('approval');
+        expect(focusCanvas).toHaveBeenCalledWith('node', 'approval');
     });
 });

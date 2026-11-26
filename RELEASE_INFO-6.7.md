@@ -49,6 +49,7 @@ Plugins can register timeout handlers with the `approval_flow.timeout_policy` se
 
 Approval definitions can use `core:parallel-split@1.0.0` and `core:parallel-join@1.0.0` to start two branches and continue after both reach the join.
 A rejection completes the request and cancels outstanding tasks in the other branch.
+Draft diagnostics identify missing or crossed parallel connections, and publication rejects invalid parallel groups.
 Include `ParallelNodeCompiler`, `ParallelSplitExecutor` and `ParallelJoinExecutor` in the Approval Flow artifact manifest when publishing these nodes.
 
 ### Call a published approval subflow

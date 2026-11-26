@@ -58,11 +58,15 @@ use Shopwell\Core\Framework\Log\Package;
 #[Package('framework')]
 class GraphDiagnostics
 {
+    /**
+     * @param iterable<GraphTopologyValidator> $topologyValidators
+     */
     public function __construct(
         private readonly NodeTypeRegistry $nodeTypes,
         private readonly GraphSchemaValidator $schemas,
         private readonly string $graphSchema,
         private readonly GraphJsonDecoder $jsonDecoder,
+        private readonly iterable $topologyValidators = [],
     ) {
     }
 
@@ -98,6 +102,11 @@ class GraphDiagnostics
         $report = new GraphDiagnosticsReport($violations);
         if (!$report->isWritable()) {
             return $report;
+        }
+        foreach ($this->topologyValidators as $validator) {
+            foreach ($validator->validate($payload) as $violation) {
+                $violations[] = $violation;
+            }
         }
         array_push($violations, ...$this->controlFlowViolations($payload->nodes, $connectionAnalysis['adjacency'], $connectionAnalysis['reverse']));
 
