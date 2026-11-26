@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import type { CanvasExtension } from 'src/core/canvas-editor/canvas-extension.types';
+import type { ApprovalNodeInsertion } from './approval-designer.service';
 import type { ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
 import { canConnect } from './approval-editor-session';
 import type { ApprovalDesignConnection, ApprovalDesignNode } from './approval-editor-session';
@@ -10,7 +11,7 @@ export const APPROVAL_NODE_STEP = 152;
 /** @private */
 export interface ApprovalEditPayloads {
     'approval:add-node': ApprovalDesignNode;
-    'approval:insert-node': { connectionId: string; node: ApprovalDesignNode; nextConnectionId: string };
+    'approval:insert-node': ApprovalNodeInsertion;
     'approval:move-node': { id: string; position: ApprovalDesignNode['position'] };
     'approval:connect': ApprovalDesignConnection;
     'approval:remove-node': string;
@@ -103,7 +104,7 @@ function removeNode(document: ApprovalDesignGraph, id: string): void {
 /** @private */
 export const approvalEditing: CanvasExtension<ApprovalDesignGraph> = {
     name: 'approval:editing',
-    setup({ commands }) {
+    setup({ commands, ui }) {
         function register<K extends ApprovalEditCommand>(
             name: K,
             edit: (document: ApprovalDesignGraph, payload: ApprovalEditPayloads[K]) => void,
@@ -138,6 +139,18 @@ export const approvalEditing: CanvasExtension<ApprovalDesignGraph> = {
         });
 
         register('approval:remove-node', removeNode);
+        ui.registerAction({
+            name: 'approval:remove-node',
+            position: 'node-menu',
+            labelKey: 'sw-approval-flow.designer.removeNode',
+            icon: 'regular-trash',
+            order: 100,
+            command: 'approval:remove-node',
+            payload: (_state, { nodeId }) => nodeId,
+            when: ({ document, canEdit }, { nodeId }) =>
+                canEdit &&
+                document.nodes.some((node) => node.id === nodeId && node.type !== 'core:start' && node.type !== 'core:end'),
+        });
 
         register('approval:remove-connection', (document, id) => {
             document.connections = document.connections.filter((item) => item.id !== id);

@@ -1,11 +1,20 @@
 {% block sw_approval_flow_list %}
-<sw-page
-    class="sw-approval-flow-list"
-    :show-search-bar="false"
->
+<sw-page class="sw-approval-flow-list">
+    <template #search-bar>
+        <sw-search-bar
+            initial-search-type="approval_flow_request"
+            :initial-search="term"
+            :placeholder="$t('sw-approval-flow.list.search')"
+            :type-search-always-in-container="false"
+            @search="onSearch"
+        />
+    </template>
     {# The list routes are tabs of the same page, even when they declare a sidebar parent. #}
     <template #smart-bar-back>
-        <span hidden></span>
+        <span
+            class="sw-approval-flow-list__back-placeholder"
+            hidden
+        ></span>
     </template>
     <template #smart-bar-header>
         <h2>{{ $t('sw-approval-flow.list.title') }} <span
@@ -13,28 +22,51 @@
             class="sw-page__smart-bar-amount"
         >({{ total }})</span></h2>
     </template>
-    <template #smart-bar-actions>
-        <mt-button
-            variant="secondary"
-            :disabled="isLoading"
-            @click="loadRequests"
-        >
-            {{ $t('sw-approval-flow.general.refresh') }}
-        </mt-button>
-    </template>
     <template #content>
         {% block sw_approval_flow_list_content %}
         <div
             v-if="acl.can('approval_flow.viewer')"
             class="sw-approval-flow-list__content sw-approval-flow-listing"
         >
-            <mt-tabs
-                class="sw-approval-flow-list__tabs"
-                :items="tabs"
-                :aria-label="$t('sw-approval-flow.list.title')"
-                :default-item="view"
-                @new-item-active="onViewChange"
-            />
+            <div class="sw-approval-flow-list__toolbar">
+                <div class="sw-approval-flow-list__tabs">
+                    <mt-tabs
+                        :items="tabs"
+                        :aria-label="$t('sw-approval-flow.list.title')"
+                        :default-item="view"
+                        @new-item-active="onViewChange"
+                    />
+                </div>
+                <mt-popover
+                    v-if="view !== 'todo' || status"
+                    :title="$t('sw-approval-flow.list.status')"
+                    width="small"
+                >
+                    <template #trigger="{ toggleFloatingUi, isOpened }">
+                        <mt-button
+                            variant="secondary"
+                            size="default"
+                            :aria-expanded="isOpened"
+                            @click="toggleFloatingUi"
+                        >
+                            <mt-icon
+                                name="solid-filter-s"
+                                size="14px"
+                            />
+                            {{ status ? $t(`sw-approval-flow.status.${status}`) : $t('sw-approval-flow.list.filters') }}
+                        </mt-button>
+                    </template>
+                    <template #popover-items__base="{ toggleFloatingUi }">
+                        <mt-popover-item
+                            v-for="option in statusOptions"
+                            :key="option.value"
+                            :label="option.label"
+                            :type="status === option.value ? 'active' : 'default'"
+                            :on-label-click="() => onStatusChange(option.value, toggleFloatingUi)"
+                        />
+                    </template>
+                </mt-popover>
+            </div>
             <mt-data-table
                 class="sw-approval-flow-list__table sw-approval-flow-listing__table"
                 :data-source="requests"
@@ -42,8 +74,9 @@
                 :caption="$t(`sw-approval-flow.views.${view}`)"
                 layout="full"
                 :is-loading="isLoading"
+                :enable-reload="true"
                 :allow-row-selection="false"
-                :search-value="term"
+                :disable-search="true"
                 :disable-edit="true"
                 :disable-delete="true"
                 :disable-settings-table="true"
@@ -54,44 +87,11 @@
                 :pagination-limit="limit"
                 :pagination-total-items="total"
                 :pagination-options="[10, 25, 50, 100]"
-                @search-value-change="onSearch"
+                @reload="loadRequests"
                 @context-select="$event.key === 'view' && $router.push(detailRoute($event.data.id))"
                 @pagination-current-page-change="onPageChange({ page: $event, limit })"
                 @pagination-limit-change="onPageChange({ page: 1, limit: $event })"
             >
-                <template #toolbar>
-                    <div class="sw-approval-flow-list__tools">
-                        <mt-popover
-                            v-if="view !== 'todo' || status"
-                            :title="$t('sw-approval-flow.list.status')"
-                            width="small"
-                        >
-                            <template #trigger="{ toggleFloatingUi, isOpened }">
-                                <mt-button
-                                    variant="secondary"
-                                    size="default"
-                                    :aria-expanded="isOpened"
-                                    @click="toggleFloatingUi"
-                                >
-                                    <mt-icon
-                                        name="solid-filter-s"
-                                        size="14px"
-                                    />
-                                    {{ status ? $t(`sw-approval-flow.status.${status}`) : $t('sw-approval-flow.list.filters') }}
-                                </mt-button>
-                            </template>
-                            <template #popover-items__base="{ toggleFloatingUi }">
-                                <mt-popover-item
-                                    v-for="option in statusOptions"
-                                    :key="option.value"
-                                    :label="option.label"
-                                    :type="status === option.value ? 'active' : 'default'"
-                                    :on-label-click="() => onStatusChange(option.value, toggleFloatingUi)"
-                                />
-                            </template>
-                        </mt-popover>
-                    </div>
-                </template>
                 {% block sw_approval_flow_list_columns %}
                 <template #column-title="{ data }">
                     <router-link

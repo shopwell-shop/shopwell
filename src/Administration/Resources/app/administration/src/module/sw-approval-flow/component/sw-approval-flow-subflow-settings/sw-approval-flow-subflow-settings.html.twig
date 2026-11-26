@@ -1,0 +1,16 @@
+{% block sw_approval_flow_subflow_settings %}
+<div class="sw-approval-flow-designer__fields">
+    <mt-select
+        :model-value="releaseId"
+        :label="$t('sw-approval-flow.designer.subflowRelease')"
+        :placeholder="$t('sw-approval-flow.designer.selectSubflowRelease')"
+        :options="options"
+        :search-function="searchReleases"
+        :is-loading="isLoading || isLoadingSelection"
+        :disabled="readOnly"
+        :error="fieldError"
+        @paginate="loadMore"
+        @update:model-value="selectRelease"
+    />
+</div>
+{% endblock %}

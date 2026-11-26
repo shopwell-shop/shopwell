@@ -1,0 +1,77 @@
+{% block sw_approval_flow_node_picker %}
+<section
+    ref="panel"
+    class="sw-approval-flow-node-picker"
+    :aria-label="$t('sw-approval-flow.designer.addNode')"
+>
+    <header class="sw-approval-flow-node-picker__header">
+        <h3>{{ $t('sw-approval-flow.designer.addNode') }}</h3>
+        <mt-button
+            square
+            variant="tertiary"
+            size="small"
+            :aria-label="$t('global.default.close')"
+            @keydown.esc.prevent.stop="$emit('close')"
+            @click="$emit('close')"
+        >
+            <mt-icon
+                name="regular-times-xs"
+                size="14px"
+                decorative
+            />
+        </mt-button>
+    </header>
+
+    <div
+        v-if="showSearch"
+        class="sw-approval-flow-node-picker__search"
+    >
+        <mt-search
+            v-model="searchTerm"
+            :placeholder="$t('sw-approval-flow.designer.searchNodes')"
+            size="small"
+            @keydown.esc.prevent.stop="$emit('close')"
+        />
+    </div>
+
+    <div class="sw-approval-flow-node-picker__content">
+        <p
+            v-if="groups.length === 0"
+            class="sw-approval-flow-node-picker__empty"
+            role="status"
+        >
+            {{ $t('sw-approval-flow.designer.noMatchingNodes') }}
+        </p>
+        <div
+            v-for="group in groups"
+            :key="group.snippet"
+            class="sw-approval-flow-node-picker__group"
+        >
+            <h4 v-if="showGroupHeadings">
+                {{ $t(group.snippet) }}
+            </h4>
+            <div class="sw-approval-flow-node-picker__grid">
+                <mt-button
+                    v-for="option in group.options"
+                    :key="option.value"
+                    class="sw-approval-flow-node-picker__option"
+                    variant="tertiary"
+                    size="default"
+                    :data-node-option="option.value"
+                    @keydown.esc.prevent.stop="$emit('close')"
+                    @click="$emit('select', option.value)"
+                >
+                    <span class="sw-approval-flow-node-picker__icon">
+                        <mt-icon
+                            :name="option.icon"
+                            size="18px"
+                            decorative
+                        />
+                    </span>
+                    <span>{{ option.label }}</span>
+                </mt-button>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

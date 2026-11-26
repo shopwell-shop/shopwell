@@ -1,12 +1,18 @@
 .sw-approval-flow-list {
-    &__tabs {
-        min-width: 0;
-        margin-block-end: 0;
+    .sw-page__back-btn-container:has(> &__back-placeholder) {
+        display: none;
     }
 
-    &__tools {
+    &__toolbar {
         display: flex;
         align-items: center;
-        justify-content: flex-end;
+        justify-content: space-between;
+        gap: var(--scale-size-8);
+        min-height: var(--scale-size-40);
+    }
+
+    &__tabs {
+        flex: 1;
+        min-width: 0;
     }
 }

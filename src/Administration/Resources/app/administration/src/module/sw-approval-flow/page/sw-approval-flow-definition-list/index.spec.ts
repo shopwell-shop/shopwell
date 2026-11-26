@@ -26,14 +26,24 @@ async function createWrapper(
             stubs: {
                 'sw-page': {
                     template:
-                        '<div><slot name="smart-bar-header"/><slot name="smart-bar-actions"/><slot name="content"/></div>',
+                        '<div><header><slot name="search-bar"/></header><slot name="smart-bar-header"/><slot name="smart-bar-actions"/><slot name="content"/></div>',
+                },
+                'sw-search-bar': {
+                    name: 'sw-search-bar',
+                    props: ['initialSearch', 'initialSearchType'],
+                    template: `<input :value="initialSearch" @input="$emit('search', $event.target.value)"/>`,
                 },
                 'mt-data-table': {
                     name: 'mt-data-table',
-                    props: ['additionalContextButtons', 'dataSource'],
+                    props: [
+                        'additionalContextButtons',
+                        'dataSource',
+                        'disableSearch',
+                        'enableReload',
+                    ],
                     template: `
                         <section>
-                            <input @input="$emit('search-value-change', $event.target.value)"/>
+                            <button v-if="enableReload" aria-label="reload-data" @click="$emit('reload')"/>
                             <div v-for="item in dataSource" :key="item.id">
                                 <slot name="column-name" :data="item"/>
                                 <button
@@ -95,7 +105,9 @@ describe('approval definition list', () => {
         const { wrapper, push, route } = await createWrapper();
         route.query = { page: '3', limit: '10' };
         await flushPromises();
-        await wrapper.find('input').setValue('转账');
+        expect(wrapper.getComponent({ name: 'mt-data-table' }).props('disableSearch')).toBe(true);
+        expect(wrapper.getComponent({ name: 'sw-search-bar' }).props('initialSearchType')).toBe('approval_flow_definition');
+        await wrapper.get('header input').setValue('转账');
         expect(push).toHaveBeenLastCalledWith({
             name: 'sw.approval.flow.definitions',
             query: { term: '转账', limit: '10' },
@@ -114,6 +126,22 @@ describe('approval definition list', () => {
         await wrapper.find('[role="alert"] button').trigger('click');
         await flushPromises();
         expect(wrapper.find('.empty').exists()).toBe(true);
+    });
+
+    it('reloads the current definition page and search from the table', async () => {
+        const { wrapper, route, search } = await createWrapper();
+        route.query = { term: '采购', page: '2', limit: '10' };
+        await flushPromises();
+        search.mockClear();
+
+        await wrapper.get('[aria-label="reload-data"]').trigger('click');
+
+        expect(search).toHaveBeenCalledTimes(1);
+        expect(search.mock.lastCall?.[0].parse()).toMatchObject({
+            page: 2,
+            limit: 10,
+            filter: [{ type: 'contains', field: 'name', value: '采购' }],
+        });
     });
 
     it('ignores a slower response for an old search', async () => {

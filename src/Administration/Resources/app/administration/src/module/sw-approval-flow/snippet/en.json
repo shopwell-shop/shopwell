@@ -1,4 +1,10 @@
 {
+    "global": {
+        "entities": {
+            "approval_flow_request": "Approval request | Approval requests",
+            "approval_flow_definition": "Flow definition | Flow definitions"
+        }
+    },
     "sw-approval-flow": {
         "notification": {
             "overdue": "You have an overdue approval in My approvals."
@@ -18,6 +24,7 @@
         },
         "list": {
             "title": "My approvals",
+            "search": "Search approval requests",
             "request": "Request",
             "initiator": "Initiated by",
             "status": "Status",
@@ -106,6 +113,7 @@
         },
         "design": {
             "title": "Flow definitions",
+            "search": "Search flow definitions",
             "name": "Flow name",
             "draftRevision": "Draft revision",
             "updatedAt": "Updated",
@@ -159,10 +167,20 @@
         "designer": {
             "timeoutMinutes": "Approval time limit (minutes)",
             "timeoutHelp": "Use 0 for no limit.",
+            "subflowRelease": "Published version",
+            "selectSubflowRelease": "Select a published version",
+            "subflowReleaseOption": "{name} · Revision {revision}",
+            "subflowReleaseDatedOption": "{name} · Revision {revision} · {date}",
+            "subflowReleaseUnavailable": "Could not load the published version.",
+            "subflowReleasesUnavailable": "Could not load published versions.",
+            "subflowReleaseMismatch": "The version must use the same approval business type and form.",
             "title": "Flow designer",
             "create": "Create flow",
             "open": "Design flow",
             "save": "Save draft",
+            "searchNodes": "Search nodes",
+            "noMatchingNodes": "No matching nodes",
+            "nodeGroupSteps": "Steps",
             "nodeType": "Node type",
             "addNode": "Add node",
             "undo": "Undo",

@@ -35,7 +35,7 @@ methods
   definitionRoute(id: string): any  [private]
   loadDefinitions(): Promise<void>  [private]
   onPageChange(arg0: { page: number; limit: number }): void  [private]
-  onSearch(term: string): void  [private]
+  onSearch(value: string): void  [private]
   routeInteger(value: unknown, fallback: number): number  [private]
 
 blocks

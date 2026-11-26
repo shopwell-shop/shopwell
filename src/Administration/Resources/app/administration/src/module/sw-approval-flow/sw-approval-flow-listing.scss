@@ -10,17 +10,6 @@
     &__table {
         flex: 1;
         min-height: 0;
-
-        &.mt-data-table {
-            .mt-data-table__toolbar {
-                min-height: var(--scale-size-40);
-            }
-
-            .mt-data-table__search {
-                flex: 0 1 19rem;
-                min-width: 0;
-            }
-        }
     }
 
     &__link {

@@ -1,4 +1,10 @@
 {
+    "global": {
+        "entities": {
+            "approval_flow_request": "审批申请",
+            "approval_flow_definition": "流程定义"
+        }
+    },
     "sw-approval-flow": {
         "notification": {
             "overdue": "你有一条待办审批已超时，请前往「我的审批」处理。"
@@ -18,6 +24,7 @@
         },
         "list": {
             "title": "我的审批",
+            "search": "搜索审批申请",
             "request": "审批申请",
             "initiator": "发起人",
             "status": "状态",
@@ -106,6 +113,7 @@
         },
         "design": {
             "title": "流程定义",
+            "search": "搜索流程定义",
             "name": "流程名称",
             "draftRevision": "草稿修订",
             "updatedAt": "更新时间",
@@ -159,10 +167,20 @@
         "designer": {
             "timeoutMinutes": "审批时限（分钟）",
             "timeoutHelp": "填 0 表示不限时。",
+            "subflowRelease": "发布版本",
+            "selectSubflowRelease": "选择发布版本",
+            "subflowReleaseOption": "{name} · 修订 {revision}",
+            "subflowReleaseDatedOption": "{name} · 修订 {revision} · {date}",
+            "subflowReleaseUnavailable": "所选发布版本加载失败。",
+            "subflowReleasesUnavailable": "发布版本加载失败。",
+            "subflowReleaseMismatch": "子流程版本须使用相同的审批业务和表单。",
             "title": "流程设计",
             "create": "新建流程",
             "open": "流程设计",
             "save": "保存草稿",
+            "searchNodes": "搜索节点",
+            "noMatchingNodes": "未找到匹配的节点",
+            "nodeGroupSteps": "流程步骤",
             "nodeType": "节点类型",
             "addNode": "添加节点",
             "undo": "撤销",

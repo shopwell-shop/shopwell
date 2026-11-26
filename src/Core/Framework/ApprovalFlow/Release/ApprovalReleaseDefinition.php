@@ -10,6 +10,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\AllowHtml;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\SearchRanking;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\LongTextField;
@@ -62,7 +63,8 @@ class ApprovalReleaseDefinition extends EntityDefinition
             (new LongTextField('dependencies_json', 'dependenciesJson'))->addFlags(new Required(), new AllowHtml(sanitized: false)),
             (new StringField('content_hash', 'contentHash', 64))->addFlags(new Required()),
             new CreatedByField([ApprovalReleaseWriteGuard::WRITE_SCOPE]),
-            new ManyToOneAssociationField('definition', 'definition_id', ApprovalFlowDefinition::class, 'id', false),
+            (new ManyToOneAssociationField('definition', 'definition_id', ApprovalFlowDefinition::class, 'id', false))
+                ->addFlags(new SearchRanking(SearchRanking::ASSOCIATION_SEARCH_RANKING)),
             new ManyToOneAssociationField('createdBy', 'created_by_id', UserDefinition::class, 'id', false),
         ]);
     }

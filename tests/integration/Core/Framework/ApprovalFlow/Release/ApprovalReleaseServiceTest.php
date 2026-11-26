@@ -14,6 +14,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompilerRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\NodePlanCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseDefinition;
+use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseStore;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseWriteGuard;
@@ -104,6 +105,25 @@ class ApprovalReleaseServiceTest extends TestCase
         $this->expectExceptionObject(ApprovalFlowException::draftRevisionConflict($draft->definitionId, 1, 2));
 
         $this->publisher->publish($draft->definitionId, 1, $content->hash, $context);
+    }
+
+    public function testPublishedVersionsCanBeSearchedByTheirDefinitionName(): void
+    {
+        $system = Context::createDefaultContext();
+        $name = 'Financial review ' . Uuid::randomHex();
+        $draft = $this->drafts->create($name, GraphFixture::json(), $system);
+        $other = $this->drafts->create('Manager approval', GraphFixture::json(), $system);
+        $release = $this->publisher->publish($draft->definitionId, $draft->revision, $this->publisher->preview($draft, $draft->revision), $system);
+        $this->publisher->publish($other->definitionId, $other->revision, $this->publisher->preview($other, $other->revision), $system);
+        $repository = static::getContainer()->get(DefinitionInstanceRegistry::class)->getRepository(ApprovalReleaseDefinition::ENTITY_NAME);
+        $criteria = (new Criteria())->addAssociation('definition')->setTerm($name);
+
+        $result = $repository->search($criteria, Context::createDefaultContext(new AdminApiSource(null)))->getEntities();
+
+        static::assertSame([$release->id], array_values($result->getIds()));
+        $found = $result->first();
+        static::assertInstanceOf(ApprovalReleaseEntity::class, $found);
+        static::assertSame($name, $found->getDefinition()?->getName());
     }
 
     public function testChangedArtifactMakesTheEarlierPreviewStaleWithoutWritingARecord(): void

@@ -4,16 +4,30 @@ import type { HttpError } from 'src/core/factory/http-client.types';
 import type { ApprovalConnectionEndpoints } from '../../designer/approval-editor-session';
 import { useApprovalEditorSession } from '../../designer/approval-editor-session';
 import { APPROVAL_NODE_STEP } from '../../designer/approval-editing.extension';
-import type { ApprovalNodeView } from '../../designer/approval-designer.service';
+import type { ApprovalNodePickerOption } from '../../component/sw-approval-flow-node-picker';
+import type { ApprovalNodeInsertion, ApprovalNodeView } from '../../designer/approval-designer.service';
 import type {
     ApprovalDesignCatalog,
     ApprovalDesignDraft,
     ApprovalDesignGraph,
     ApprovalGraphDiagnostic,
+    ApprovalNodeDescriptor,
     ApprovalJsonValue,
 } from '../../service/approval-flow-design.api.service';
 import template from './sw-approval-flow-designer.html.twig';
 import './sw-approval-flow-designer.scss';
+
+const TERMINAL_NODE_TYPES = ['core:start', 'core:end'];
+
+type CanvasMenu = { anchor: HTMLElement | SVGElement } & (
+    | { kind: 'insert'; connectionId: string | null }
+    | { kind: 'node-actions'; nodeId: string }
+);
+
+interface NodeOption extends ApprovalNodePickerOption {
+    descriptor: ApprovalNodeDescriptor;
+    insertCommand?: string;
+}
 
 interface DesignerCanvas {
     fit(): void;
@@ -42,7 +56,7 @@ export default Shopwell.Component.wrapComponentConfig({
             catalog: null as ApprovalDesignCatalog | null,
             diagnostics: [] as ApprovalGraphDiagnostic[],
             revision: null as number | null,
-            selectedType: null as string | null,
+            canvasMenu: null as CanvasMenu | null,
             isLoading: false,
             isSaving: false,
             loadError: false,
@@ -90,6 +104,11 @@ export default Shopwell.Component.wrapComponentConfig({
         selectedNode() {
             return this.graph?.nodes.find((node) => node.id === this.selectedNodeId);
         },
+        businessType(): string | undefined {
+            const type = this.graph?.nodes.find((node) => node.type === 'core:start')?.config.businessType;
+
+            return typeof type === 'string' ? type : undefined;
+        },
         selectedSettings(): string | undefined {
             const node = this.selectedNode;
             if (!node || !this.catalog?.nodeTypes.some((type) => type.key === `${node.type}@${node.typeVersion}`)) {
@@ -118,31 +137,67 @@ export default Shopwell.Component.wrapComponentConfig({
                 }),
             );
         },
-        selectedTypeDescriptor() {
-            return this.catalog?.nodeTypes.find((node) => node.key === this.selectedType);
+        nodeOptions(): NodeOption[] {
+            const options: NodeOption[] = [];
+
+            for (const descriptor of this.catalog?.nodeTypes ?? []) {
+                const presentation = this.approvalDesignerService.getNode(descriptor.key);
+                if (!presentation || TERMINAL_NODE_TYPES.includes(descriptor.type)) {
+                    continue;
+                }
+
+                const ports = Object.values(descriptor.ports);
+                const inline = ports.length === 2 && ports.includes('input') && ports.includes('output');
+                const label = descriptor.labelSnippet;
+                options.push({
+                    value: descriptor.key,
+                    descriptor,
+                    label: this.$te(label) ? this.$t(label) : descriptor.key,
+                    icon: presentation.picker?.icon ?? 'regular-square',
+                    groupSnippet: presentation.picker?.groupSnippet ?? 'sw-approval-flow.designer.nodeGroupSteps',
+                    insertCommand: presentation.insertCommand ?? (inline ? 'approval:insert-node' : undefined),
+                });
+            }
+
+            return options;
         },
-        canInsertNode(): boolean {
-            const ports = Object.values(this.selectedTypeDescriptor?.ports ?? {});
-            return ports.length === 2 && ports.includes('input') && ports.includes('output');
+        insertionOptions() {
+            return this.nodeOptions.filter((option) => option.insertCommand);
         },
-        nodeOptions() {
-            return (this.catalog?.nodeTypes ?? [])
-                .filter(
-                    (type) =>
-                        type.type !== 'core:start' &&
-                        type.type !== 'core:end' &&
-                        this.approvalDesignerService.getNode(type.key),
-                )
-                .map((type) => ({
-                    value: type.key,
-                    label: this.$te(type.labelSnippet) ? this.$t(type.labelSnippet) : type.key,
-                }));
+        pickerOptions() {
+            return this.canvasMenu?.kind === 'insert' && this.canvasMenu.connectionId !== null
+                ? this.insertionOptions
+                : this.nodeOptions;
         },
-        nodeSelectionOptions() {
-            return (this.graph?.nodes ?? []).map((node) => ({
-                value: node.id,
-                label: this.nodeViews[node.id].title,
+        nodeActionIds(): string[] {
+            if (!this.editorState || !this.editorSession) {
+                return [];
+            }
+
+            const session = this.editorSession;
+            return this.editorState.document.nodes
+                .filter(({ id }) => session.actions('node-menu', { nodeId: id }).length > 0)
+                .map(({ id }) => id);
+        },
+        nodeActions() {
+            if (this.canvasMenu?.kind !== 'node-actions' || !this.editorState || !this.editorSession) {
+                return [];
+            }
+
+            const target = { nodeId: this.canvasMenu.nodeId };
+            const session = this.editorSession;
+            return session.actions('node-menu', target).map((action) => ({
+                ...action,
+                disabled: !session.canRunAction(action.name, target),
             }));
+        },
+        showAddNodeButton(): boolean {
+            return (
+                this.nodeOptions.length > 0 &&
+                (this.graph?.meta.editingMode === 'free' ||
+                    !this.graph?.connections.length ||
+                    this.nodeOptions.length !== this.insertionOptions.length)
+            );
         },
     },
 
@@ -154,8 +209,14 @@ export default Shopwell.Component.wrapComponentConfig({
             },
         },
         graph() {
+            this.closeCanvasMenu();
             this.diagnostics = [];
             this.showDiagnostics = false;
+        },
+        readOnly(value: boolean) {
+            if (value) {
+                this.closeCanvasMenu();
+            }
         },
     },
 
@@ -197,9 +258,6 @@ export default Shopwell.Component.wrapComponentConfig({
                     this.approvalDesignerService.createSession(graph, { canEdit: () => !this.readOnly }),
                     draft !== null,
                 );
-                const defaultType =
-                    this.nodeOptions.find((option) => option.value === 'core:approval@1.0.0') ?? this.nodeOptions[0];
-                this.selectedType = defaultType?.value ?? null;
                 if (!draft) {
                     this.selectNode(graph.nodes.find((node) => node.type === 'core:approval')?.id ?? null);
                 }
@@ -281,39 +339,83 @@ export default Shopwell.Component.wrapComponentConfig({
             this.selectNode(null);
         },
 
-        addNode(): void {
-            const descriptor = this.selectedTypeDescriptor;
-            if (!descriptor || !this.graph) {
+        openNodePicker(connectionId: string | null, anchor: HTMLElement | SVGElement): void {
+            if (!this.readOnly) {
+                this.openCanvasMenu({ kind: 'insert', connectionId, anchor });
+            }
+        },
+
+        openNodeActions(nodeId: string, anchor: SVGElement): void {
+            this.openCanvasMenu({ kind: 'node-actions', nodeId, anchor });
+        },
+
+        openCanvasMenu(menu: CanvasMenu): void {
+            const toggle = this.canvasMenu?.anchor === menu.anchor;
+            this.closeCanvasMenu();
+            if (toggle) {
                 return;
             }
 
-            const terminal = this.graph.nodes.find((node) => node.type === 'core:end');
-            const incoming = this.graph.connections.filter((edge) => edge.target === terminal?.id);
-            const connection = this.selectedConnection ?? (incoming.length === 1 ? incoming[0].id : null);
-            if (connection && this.canInsertNode) {
-                this.insertNode(connection);
+            this.canvasMenu = menu;
+            menu.anchor.setAttribute('aria-expanded', 'true');
+            menu.anchor.toggleAttribute('data-menu-open', true);
+            if (menu.kind === 'node-actions') {
+                void this.$nextTick(() => {
+                    const content = this.$refs.canvasMenuContent as HTMLElement | undefined;
+                    content?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
+                });
+            }
+        },
+
+        closeCanvasMenu(restoreFocus = false): void {
+            const anchor = this.canvasMenu?.anchor;
+            if (anchor) {
+                anchor.setAttribute('aria-expanded', 'false');
+                anchor.removeAttribute('data-menu-open');
+                if (restoreFocus) {
+                    anchor.focus();
+                }
+            }
+
+            this.canvasMenu = null;
+        },
+
+        runNodeAction(name: string): void {
+            if (this.canvasMenu?.kind !== 'node-actions') {
                 return;
             }
 
-            const interiorNodes = this.graph.nodes.filter((node) => node.type !== 'core:start' && node.type !== 'core:end');
+            const { nodeId } = this.canvasMenu;
+            this.closeCanvasMenu(true);
+            this.editorSession?.runAction(name, { nodeId });
+        },
+
+        chooseNode(type: string): void {
+            const option = this.pickerOptions.find(({ value }) => value === type);
+            if (this.canvasMenu?.kind !== 'insert' || !option || !this.graph) {
+                return;
+            }
+
+            const { connectionId } = this.canvasMenu;
+            if (connectionId !== null && option.insertCommand) {
+                const node = this.approvalDesignerService.createNode(option.descriptor, { x: 0, y: 0 });
+                const insertion: ApprovalNodeInsertion = { connectionId, node, nextConnectionId: Shopwell.Utils.createId() };
+
+                if (this.editorSession?.execute(option.insertCommand, insertion)) {
+                    this.selectNode(node.id);
+                }
+
+                return;
+            }
+
+            const interiorNodes = this.graph.nodes.filter((node) => !TERMINAL_NODE_TYPES.includes(node.type));
             const lastNode = this.selectedNode ?? interiorNodes.at(-1);
             const position = {
                 x: (lastNode?.position.x ?? 0) + APPROVAL_NODE_STEP * 2,
                 y: lastNode?.position.y ?? 0,
             };
-            const node = this.approvalDesignerService.createNode(descriptor, position);
+            const node = this.approvalDesignerService.createNode(option.descriptor, position);
             if (this.execute('approval:add-node', node)) {
-                this.selectNode(node.id);
-            }
-        },
-
-        insertNode(connectionId: string): void {
-            if (!this.selectedTypeDescriptor || !this.canInsertNode) {
-                return;
-            }
-
-            const node = this.approvalDesignerService.createNode(this.selectedTypeDescriptor, { x: 0, y: 0 });
-            if (this.execute('approval:insert-node', { connectionId, node, nextConnectionId: Shopwell.Utils.createId() })) {
                 this.selectNode(node.id);
             }
         },
@@ -331,10 +433,8 @@ export default Shopwell.Component.wrapComponentConfig({
             });
         },
 
-        removeSelection(): void {
-            if (this.selectedNodeId) {
-                this.execute('approval:remove-node', this.selectedNodeId);
-            } else if (this.selectedConnection) {
+        removeConnection(): void {
+            if (this.selectedConnection) {
                 this.execute('approval:remove-connection', this.selectedConnection);
             }
         },

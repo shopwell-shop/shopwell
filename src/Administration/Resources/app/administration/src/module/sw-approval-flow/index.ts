@@ -50,6 +50,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
     });
     designer.registerNode('core:approval@1.0.0', {
         settingsComponent,
+        picker: { icon: 'regular-check-circle' },
         initialConfiguration: () => ({
             assignees: [{ kind: 'core:users' }],
             policy: { kind: 'core:all', reject: 'veto' },
@@ -66,6 +67,16 @@ Shopwell.Service().register('approvalDesignerService', () => {
                     ? translate('sw-approval-flow.designer.reviewerCount', count)
                     : translate('sw-approval-flow.designer.noReviewers'),
             };
+        },
+    });
+    designer.registerNode('core:subflow@1.0.0', {
+        settingsComponent: 'sw-approval-flow-subflow-settings',
+        picker: { icon: 'regular-flow' },
+        initialConfiguration: () => ({}),
+        view: (node, translate) => {
+            return node.config.releaseId
+                ? { tone: 'brand' }
+                : { tone: 'attention', summary: translate('sw-approval-flow.designer.selectSubflowRelease') };
         },
     });
     designer.registerNode('core:end@1.0.0', {
@@ -89,7 +100,14 @@ Shopwell.Component.register('sw-approval-flow-designer', () => import('./page/sw
 /** @private */
 Shopwell.Component.register('sw-approval-flow-canvas', () => import('./component/sw-approval-flow-canvas'));
 /** @private */
+Shopwell.Component.register('sw-approval-flow-node-picker', () => import('./component/sw-approval-flow-node-picker'));
+/** @private */
 Shopwell.Component.register('sw-approval-flow-node-settings', () => import('./component/sw-approval-flow-node-settings'));
+/** @private */
+Shopwell.Component.register(
+    'sw-approval-flow-subflow-settings',
+    () => import('./component/sw-approval-flow-subflow-settings'),
+);
 
 /** @private */
 Shopwell.Component.register('sw-approval-flow-definition-list', () => import('./page/sw-approval-flow-definition-list'));

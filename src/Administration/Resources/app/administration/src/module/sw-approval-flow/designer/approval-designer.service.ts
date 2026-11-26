@@ -16,6 +16,13 @@ export interface ApprovalNodeView {
     tone?: 'brand' | 'attention' | 'neutral';
 }
 
+/** Payload for a node's connection insertion command. @public */
+export interface ApprovalNodeInsertion {
+    connectionId: string;
+    node: ApprovalDesignGraph['nodes'][number];
+    nextConnectionId: string;
+}
+
 /**
  * Administration extensions register presentation for an exact server-declared node version.
  *
@@ -28,6 +35,12 @@ export interface ApprovalNodePresentation {
         node: ApprovalDesignGraph['nodes'][number],
         translate: (key: string, count?: number) => string,
     ) => Partial<ApprovalNodeView>;
+    picker?: {
+        icon?: string;
+        groupSnippet?: string;
+    };
+    /** Register this command with the session to insert the node on a connection. */
+    insertCommand?: string;
     portCardinality?: Record<string, 'one' | 'many'>;
 }
 

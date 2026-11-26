@@ -29,7 +29,12 @@ async function createWrapper(search = jest.fn().mockResolvedValue({ data: [reque
             stubs: {
                 'sw-page': {
                     template:
-                        '<div><slot name="smart-bar-header"/><slot name="smart-bar-actions"/><slot name="content"/></div>',
+                        '<div><header><slot name="search-bar"/></header><slot name="smart-bar-header"/><slot name="smart-bar-actions"/><slot name="content"/></div>',
+                },
+                'sw-search-bar': {
+                    name: 'sw-search-bar',
+                    props: ['initialSearch', 'initialSearchType'],
+                    template: `<input :value="initialSearch" @input="$emit('search', $event.target.value)"/>`,
                 },
                 'mt-data-table': {
                     name: 'mt-data-table',
@@ -39,11 +44,12 @@ async function createWrapper(search = jest.fn().mockResolvedValue({ data: [reque
                         'currentPage',
                         'paginationTotalItems',
                         'isLoading',
-                        'searchValue',
+                        'disableSearch',
+                        'enableReload',
                     ],
                     template: `
                         <div>
-                            <input class="table-search" :value="searchValue" @input="$emit('search-value-change', $event.target.value)"/>
+                            <button v-if="enableReload" aria-label="reload-data" @click="$emit('reload')"/>
                             <slot name="toolbar"/>
                             <div v-for="data in dataSource" :key="data.id">
                                 <slot name="column-title" :data="data"/>
@@ -144,13 +150,13 @@ describe('personal approval list', () => {
         expect(push).toHaveBeenLastCalledWith({ name: 'sw.approval.flow.started', query: { limit: '10' } });
     });
 
-    it('uses the table search and returns to the first page of filtered results', async () => {
+    it('uses the page header search and returns to the first page of filtered results', async () => {
         const { wrapper, route, search, push } = await createWrapper();
 
         route.query = { term: 'Transfer', status: 'running', page: '3', limit: '10' };
         await flushPromises();
 
-        expect(wrapper.get<HTMLInputElement>('.table-search').element.value).toBe('Transfer');
+        expect(wrapper.get<HTMLInputElement>('header input').element.value).toBe('Transfer');
         expect(search).toHaveBeenLastCalledWith({
             view: 'todo',
             limit: 10,
@@ -159,13 +165,15 @@ describe('personal approval list', () => {
             term: 'Transfer',
         });
 
-        await wrapper.get('.table-search').setValue(' bank transfer ');
+        expect(wrapper.getComponent({ name: 'mt-data-table' }).props('disableSearch')).toBe(true);
+        expect(wrapper.getComponent({ name: 'sw-search-bar' }).props('initialSearchType')).toBe('approval_flow_request');
+        await wrapper.get('header input').setValue(' bank transfer ');
         expect(push).toHaveBeenLastCalledWith({
             name: 'sw.approval.flow.todo',
             query: { limit: '10', status: 'running', term: 'bank transfer' },
         });
 
-        await wrapper.get('.table-search').setValue('');
+        await wrapper.get('header input').setValue('');
         expect(push).toHaveBeenLastCalledWith({
             name: 'sw.approval.flow.todo',
             query: { limit: '10', status: 'running' },
@@ -176,6 +184,18 @@ describe('personal approval list', () => {
         const { wrapper } = await createWrapper(jest.fn().mockResolvedValue({ data: [], meta: { total: 1 } }));
 
         expect(wrapper.get('.next-page').isVisible()).toBe(true);
+    });
+
+    it('reloads the current inbox page and filters from the table', async () => {
+        const { wrapper, route, search } = await createWrapper();
+        route.query = { term: 'Transfer', status: 'running', page: '2', limit: '10' };
+        await flushPromises();
+        search.mockClear();
+
+        await wrapper.get('[aria-label="reload-data"]').trigger('click');
+
+        expect(search).toHaveBeenCalledTimes(1);
+        expect(search).toHaveBeenCalledWith({ view: 'todo', limit: 10, offset: 10, status: 'running', term: 'Transfer' });
     });
 
     it('shows a load error with retry instead of presenting failure as an empty inbox', async () => {

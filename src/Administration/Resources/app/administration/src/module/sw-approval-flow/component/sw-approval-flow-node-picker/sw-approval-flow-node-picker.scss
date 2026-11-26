@@ -1,0 +1,93 @@
+.sw-approval-flow-node-picker {
+    display: flex;
+    flex-direction: column;
+    width: 344px;
+    max-width: calc(100vw - 24px);
+    max-height: min(420px, 45dvh);
+    overflow: hidden;
+    border: 1px solid var(--color-border-primary-default);
+    border-radius: var(--border-radius-l);
+    background: var(--color-elevation-surface-default);
+    box-shadow: 0 8px 16px var(--color-elevation-shadow-default);
+
+    &__header {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: space-between;
+        padding: var(--scale-size-8) var(--scale-size-12) var(--scale-size-8) var(--scale-size-16);
+        border-bottom: 1px solid var(--color-border-primary-default);
+
+        h3 {
+            margin: 0;
+            font-size: var(--font-size-xs);
+            font-weight: var(--font-weight-semibold);
+        }
+    }
+
+    &__search {
+        flex-shrink: 0;
+        padding: var(--scale-size-12) var(--scale-size-12) 0;
+    }
+
+    &__content {
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding: var(--scale-size-12);
+    }
+
+    &__group {
+        & + & {
+            margin-top: var(--scale-size-16);
+        }
+
+        h4 {
+            margin: 0 0 var(--scale-size-8) var(--scale-size-4);
+            color: var(--color-text-secondary-default);
+            font-size: var(--font-size-2xs);
+            font-weight: var(--font-weight-semibold);
+        }
+    }
+
+    &__grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+        gap: var(--scale-size-8);
+    }
+
+    &__option.mt-button {
+        justify-content: flex-start;
+        gap: var(--scale-size-8);
+        width: 100%;
+        min-width: 0;
+        min-height: 48px;
+        height: auto;
+        padding: var(--scale-size-8);
+        border: 1px solid var(--color-border-primary-default);
+        border-radius: var(--border-radius-m);
+        text-align: start;
+        white-space: normal;
+        overflow-wrap: anywhere;
+
+        &:hover {
+            border-color: var(--color-border-brand-default);
+        }
+    }
+
+    &__icon {
+        display: grid;
+        flex: 0 0 28px;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        border-radius: var(--border-radius-s);
+        background: var(--color-background-brand-subtle);
+        color: var(--color-interaction-primary-default);
+    }
+
+    &__empty {
+        margin: var(--scale-size-8) var(--scale-size-4);
+        color: var(--color-text-secondary-default);
+    }
+}

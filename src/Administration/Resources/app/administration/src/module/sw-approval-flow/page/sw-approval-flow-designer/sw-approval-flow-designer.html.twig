@@ -56,7 +56,8 @@
                         ref="canvas"
                         :document="graph"
                         :views="nodeViews"
-                        :can-insert="!readOnly && canInsertNode"
+                        :can-insert="!readOnly && insertionOptions.length > 0"
+                        :node-action-ids="nodeActionIds"
                         :selected-id="selectedNodeId"
                         :selected-connection="selectedConnection"
                         :read-only="readOnly"
@@ -64,7 +65,8 @@
                         @select-connection="selectConnection"
                         @move-node="moveNode"
                         @connect="connect"
-                        @insert-node="insertNode"
+                        @insert-node="openNodePicker"
+                        @open-node-actions="openNodeActions"
                     />
                     {% endblock %}
                     {% block sw_approval_flow_designer_toolbar %}
@@ -76,28 +78,20 @@
                             v-if="canEdit"
                             class="sw-approval-flow-designer__tools"
                         >
-                            <mt-select
-                                v-if="nodeOptions.length > 1"
-                                v-model="selectedType"
-                                class="sw-approval-flow-designer__node-type"
-                                :aria-label="$t('sw-approval-flow.designer.nodeType')"
-                                :hide-clearable-button="true"
-                                :options="nodeOptions"
-                                :disabled="readOnly"
-                            />
                             <mt-button
+                                v-if="showAddNodeButton"
+                                square
                                 size="small"
-                                variant="secondary"
-                                :disabled="readOnly || !selectedType"
-                                @click="addNode"
+                                variant="tertiary"
+                                :aria-label="$t('sw-approval-flow.designer.addNode')"
+                                :title="$t('sw-approval-flow.designer.addNode')"
+                                :disabled="readOnly"
+                                @click="openNodePicker(null, $event.currentTarget)"
                             >
-                                <template #iconFront>
-                                    <mt-icon
-                                        name="regular-plus"
-                                        size="14px"
-                                    />
-                                </template>
-                                {{ $t('sw-approval-flow.designer.addNode') }}
+                                <mt-icon
+                                    name="regular-plus"
+                                    size="16px"
+                                />
                             </mt-button>
                             <mt-button
                                 square
@@ -158,6 +152,54 @@
                             />
                         </mt-button>
                     </div>
+                    {% endblock %}
+                    {% block sw_approval_flow_designer_canvas_menu %}
+                    <mt-floating-ui
+                        v-if="canvasMenu"
+                        is-opened
+                        :anchor-element="canvasMenu.anchor"
+                        :floating-ui-options="{ placement: canvasMenu.kind === 'insert' ? 'right-start' : 'bottom-start' }"
+                        :offset="8"
+                        detached
+                        @close="closeCanvasMenu()"
+                    >
+                        <sw-approval-flow-node-picker
+                            v-if="canvasMenu.kind === 'insert'"
+                            :key="canvasMenu.connectionId ?? 'canvas'"
+                            :options="pickerOptions"
+                            :focus-on-mount="canvasMenu.anchor.matches(':focus-visible')"
+                            @select="chooseNode"
+                            @close="closeCanvasMenu(true)"
+                        />
+                        {% block sw_approval_flow_designer_node_actions %}
+                        <div
+                            v-else
+                            ref="canvasMenuContent"
+                            class="sw-approval-flow-designer__canvas-menu"
+                            role="group"
+                            :aria-label="$t('global.sw-data-grid.actionsMenu')"
+                        >
+                            <mt-button
+                                v-for="action in nodeActions"
+                                :key="action.name"
+                                class="sw-approval-flow-designer__canvas-menu-item"
+                                variant="tertiary"
+                                size="small"
+                                :disabled="action.disabled"
+                                @keydown.esc.prevent.stop="closeCanvasMenu(true)"
+                                @click="runNodeAction(action.name)"
+                            >
+                                <mt-icon
+                                    v-if="action.icon"
+                                    :name="action.icon"
+                                    size="16px"
+                                    decorative
+                                />
+                                {{ $t(action.labelKey) }}
+                            </mt-button>
+                        </div>
+                        {% endblock %}
+                    </mt-floating-ui>
                     {% endblock %}
                     <div class="sw-approval-flow-designer__navigation">
                         <mt-button
@@ -224,7 +266,6 @@
                         </mt-button>
                     </header>
                     <div class="sw-approval-flow-designer__settings-content">
-
                         <mt-text-field
                             v-if="!definitionId"
                             :model-value="graph.meta.name"
@@ -233,20 +274,14 @@
                             maxlength="255"
                             @update:model-value="setName"
                         />
-                        <mt-select
-                            v-if="nodeSelectionOptions.length > 3"
-                            :model-value="selectedNodeId"
-                            :aria-label="$t('sw-approval-flow.designer.selection')"
-                            :placeholder="$t('sw-approval-flow.designer.selection')"
-                            :options="nodeSelectionOptions"
-                            @update:model-value="selectNode"
-                        />
                         <component
                             :is="selectedSettings"
                             v-if="selectedSettings && selectedNode"
                             :key="selectedNode.id"
                             :node="selectedNode"
                             :business-types="catalog?.businessTypes ?? []"
+                            :business-type="businessType"
+                            :form-schema-ref="graph?.meta.formSchemaRef"
                             :read-only="readOnly"
                             @update:configuration="updateConfiguration"
                             @select-business="selectBusiness"
@@ -258,14 +293,14 @@
                             :context="editorSession.contextForComponent(panel.name)"
                         />
                         <mt-button
-                            v-if="canEdit && (selectedConnection || (selectedNode && !['core:start', 'core:end'].includes(selectedNode.type)))"
+                            v-if="canEdit && selectedConnection"
                             size="small"
                             variant="critical"
                             ghost
                             :disabled="readOnly"
-                            @click="removeSelection"
+                            @click="removeConnection"
                         >
-                            {{ $t(selectedConnection ? 'sw-approval-flow.designer.removeConnection' : 'sw-approval-flow.designer.removeNode') }}
+                            {{ $t('sw-approval-flow.designer.removeConnection') }}
                         </mt-button>
                     </div>
                 </aside>

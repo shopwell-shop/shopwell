@@ -1,7 +1,13 @@
 /** @sw-package framework */
 import { flushPromises, shallowMount } from '@vue/test-utils';
+import type { CanvasExtension } from 'src/core/canvas-editor/canvas-extension.types';
+import type { ApprovalNodeInsertion, ApprovalNodePresentation } from '../../designer/approval-designer.service';
 import ApprovalDesignerService from '../../designer/approval-designer.service';
-import type { ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
+import type {
+    ApprovalDesignDraft,
+    ApprovalDesignGraph,
+    ApprovalNodeDescriptor,
+} from '../../service/approval-flow-design.api.service';
 
 const definitionId = '11111111111111111111111111111111';
 const graph: ApprovalDesignGraph = {
@@ -24,8 +30,71 @@ const graph: ApprovalDesignGraph = {
     extensions: {},
 };
 
-async function createWrapper(canEdit = true) {
-    const saveDraft = jest.fn();
+const subflow: ApprovalNodeDescriptor = {
+    type: 'core:subflow',
+    key: 'core:subflow@1.0.0',
+    version: '1.0.0',
+    labelSnippet: 'Subflow',
+    configurationSchema: '{}',
+    configurationSchemaId: '',
+    configurationSchemaHash: '',
+    draftConfigurationSchema: '{}',
+    ports: { in: 'input', out: 'output' },
+    allowedEffects: ['callSubflow', 'advance'],
+};
+
+function connectedGraph(): ApprovalDesignGraph {
+    const entry = {
+        ...graph.nodes[0],
+        id: 'start',
+        type: 'core:start',
+        ports: [
+            { id: 'out', direction: 'output' as const, channel: 'control' as const, cardinality: 'one' as const },
+        ],
+    };
+    const approval = {
+        ...graph.nodes[0],
+        ports: [
+            { id: 'in', direction: 'input' as const, channel: 'control' as const, cardinality: 'one' as const },
+        ],
+        position: { x: 0, y: 152 },
+    };
+    return {
+        ...graph,
+        meta: { ...graph.meta, editingMode: 'oa' },
+        nodes: [entry, approval],
+        connections: [
+            {
+                id: 'line',
+                source: 'start',
+                sourcePort: 'out',
+                target: 'approval',
+                targetPort: 'in',
+                condition: { kind: 'always' },
+                extensions: {},
+            },
+        ],
+    };
+}
+
+async function createWrapper(
+    canEdit = true,
+    document = graph,
+    nodeTypes: (ApprovalNodeDescriptor & { presentation?: Partial<ApprovalNodePresentation> })[] = [],
+    extension?: CanvasExtension<ApprovalDesignGraph>,
+) {
+    const saveDraft = jest.fn<Promise<ApprovalDesignDraft>, [string, number, string]>();
+    const designer = new ApprovalDesignerService();
+    if (extension) {
+        designer.registerExtension(extension);
+    }
+    for (const type of nodeTypes) {
+        designer.registerNode(type.key, {
+            settingsComponent: 'sw-approval-flow-node-settings',
+            initialConfiguration: () => ({}),
+            ...type.presentation,
+        });
+    }
     const component = await wrapTestComponent('sw-approval-flow-designer', { sync: true });
     const wrapper = shallowMount(component, {
         props: { definitionId },
@@ -34,13 +103,13 @@ async function createWrapper(canEdit = true) {
                 repositoryFactory: {
                     create: () => ({
                         get: jest.fn().mockResolvedValue({
-                            draft: { revision: 3, graphJson: JSON.stringify(graph) },
+                            draft: { revision: 3, graphJson: JSON.stringify(document) },
                         }),
                     }),
                 },
-                approvalDesignerService: new ApprovalDesignerService(),
+                approvalDesignerService: designer,
                 approvalFlowDesignApiService: {
-                    catalog: jest.fn().mockResolvedValue({ nodeTypes: [], businessTypes: [] }),
+                    catalog: jest.fn().mockResolvedValue({ nodeTypes, businessTypes: [] }),
                     saveDraft,
                 },
                 acl: { can: () => canEdit },
@@ -51,12 +120,36 @@ async function createWrapper(canEdit = true) {
                 },
                 'sw-approval-flow-canvas': {
                     name: 'sw-approval-flow-canvas',
-                    props: ['document', 'readOnly'],
+                    props: [
+                        'document',
+                        'readOnly',
+                        'canInsert',
+                        'nodeActionIds',
+                    ],
                     template: `<section class="canvas">
                         <button class="move-node" @click="$emit('move-node', 'approval', { x: 50, y: 0 })">Move</button>
+                        <button v-if="canInsert" class="insert-on-line" @click="$emit('insert-node', 'line', $event.currentTarget)">Insert</button>
+                        <button
+                            v-for="nodeId in nodeActionIds"
+                            :key="nodeId"
+                            :data-node-actions="nodeId"
+                            @click="$emit('open-node-actions', nodeId, $event.currentTarget)"
+                        >Actions</button>
                         <output>{{ document.nodes[0].position.x }}</output>
+                        <output class="node-count">{{ document.nodes.length }}</output>
                     </section>`,
                 },
+                'sw-approval-flow-node-settings': true,
+                'sw-approval-flow-node-picker': {
+                    props: ['options'],
+                    template: `<div class="node-picker"><button
+                        v-for="option in options"
+                        :key="option.value"
+                        :data-node-option="option.value"
+                        @click="$emit('select', option.value)"
+                    >{{ option.label }}</button></div>`,
+                },
+                'mt-floating-ui': { template: '<div><slot/></div>' },
                 'mt-button': { template: '<button><slot/></button>' },
                 'mt-banner': { template: '<div role="alert"><slot/></div>' },
                 'mt-select': true,
@@ -101,7 +194,7 @@ describe('approval flow designer', () => {
 
     it('keeps saved edits in the undo history and sends the new revision on the next save', async () => {
         const { wrapper, saveDraft } = await createWrapper();
-        saveDraft.mockResolvedValue({ definitionId, revision: 4, diagnostics: [] });
+        saveDraft.mockResolvedValue({ definitionId, revision: 4, graphJson: JSON.stringify(graph), diagnostics: [] });
         const saveButton = buttonWithLabel(wrapper, 'save');
         const undoButton = buttonWithLabel(wrapper, 'undo');
 
@@ -124,5 +217,134 @@ describe('approval flow designer', () => {
         expect(wrapper.get('output').text()).toBe('0');
         expect(wrapper.text()).not.toContain('sw-approval-flow.designer.save');
         expect(saveDraft).not.toHaveBeenCalled();
+    });
+
+    it('inserts on the chosen line, deletes from the card and allows undo', async () => {
+        const { wrapper, saveDraft } = await createWrapper(true, connectedGraph(), [subflow]);
+        saveDraft.mockResolvedValue({ definitionId, revision: 4, graphJson: JSON.stringify(graph), diagnostics: [] });
+
+        await wrapper.get('.insert-on-line').trigger('click');
+        const option = wrapper.get('.node-picker button');
+        expect(option.text()).toBe(subflow.labelSnippet);
+        await option.trigger('click');
+        expect(wrapper.get('.node-count').text()).toBe('3');
+        expect(wrapper.find('.node-picker').exists()).toBe(false);
+        const cardsWithActions = wrapper.findAll('[data-node-actions]');
+        expect(cardsWithActions).toHaveLength(2);
+        await cardsWithActions[1].trigger('click');
+        const remove = wrapper.get('.sw-approval-flow-designer__canvas-menu button');
+        expect(remove.text()).toBe('sw-approval-flow.designer.removeNode');
+        await remove.trigger('click');
+        expect(wrapper.get('.node-count').text()).toBe('2');
+        await buttonWithLabel(wrapper, 'undo').trigger('click');
+        expect(wrapper.get('.node-count').text()).toBe('3');
+
+        await buttonWithLabel(wrapper, 'save').trigger('click');
+        const [[, , payload]] = saveDraft.mock.calls;
+        const saved = JSON.parse(payload) as ApprovalDesignGraph;
+        const inserted = saved.nodes.find((node) => node.type === subflow.type);
+        expect(saved.connections).toEqual([
+            expect.objectContaining({ source: 'start', target: inserted?.id }),
+            expect.objectContaining({ source: inserted?.id, target: 'approval' }),
+        ]);
+    });
+    it('renders plugin actions for their target node and dispatches them through the session', async () => {
+        const inspect = jest.fn();
+        const extension: CanvasExtension<ApprovalDesignGraph> = {
+            name: 'example:approval-actions',
+            setup({ commands, ui }) {
+                commands.register({
+                    name: 'example:inspect',
+                    mutatesDocument: false,
+                    execute(document, payload) {
+                        inspect(payload);
+
+                        return document;
+                    },
+                });
+                ui.registerAction({
+                    name: 'example:inspect',
+                    position: 'node-menu',
+                    labelKey: 'example.approval.inspect',
+                    command: 'example:inspect',
+                    order: 10,
+                    when: (_state, { nodeId }) => nodeId === 'plugin-node',
+                });
+            },
+        };
+        const { wrapper } = await createWrapper(
+            true,
+            {
+                ...graph,
+                nodes: [graph.nodes[0], { ...graph.nodes[0], id: 'plugin-node' }],
+            },
+            [],
+            extension,
+        );
+
+        await wrapper.get('[data-node-actions="approval"]').trigger('click');
+        expect(wrapper.findAll('.sw-approval-flow-designer__canvas-menu button').map((button) => button.text())).toEqual([
+            'sw-approval-flow.designer.removeNode',
+        ]);
+
+        await wrapper.get('[data-node-actions="plugin-node"]').trigger('click');
+        const actions = wrapper.findAll('.sw-approval-flow-designer__canvas-menu button');
+        expect(actions.map((button) => button.text())).toEqual([
+            'example.approval.inspect',
+            'sw-approval-flow.designer.removeNode',
+        ]);
+        await actions[0].trigger('click');
+
+        expect(inspect).toHaveBeenCalledWith({ nodeId: 'plugin-node' });
+        expect(wrapper.find('.sw-approval-flow-designer__canvas-menu').exists()).toBe(false);
+    });
+
+    it('routes a multi-output node through its registered insertion command', async () => {
+        const insert = jest.fn();
+        const extension: CanvasExtension<ApprovalDesignGraph> = {
+            name: 'example:conditional-routing',
+            setup({ commands }) {
+                commands.register({
+                    name: 'example:insert-condition',
+                    execute(document, payload) {
+                        const { node, connectionId, nextConnectionId } = payload as ApprovalNodeInsertion;
+                        insert(connectionId, node.ports);
+                        const [line] = document.connections;
+                        document.nodes.push(node);
+                        document.connections.push({
+                            ...line,
+                            id: nextConnectionId,
+                            source: node.id,
+                            sourcePort: 'yes',
+                        });
+                        line.target = node.id;
+                        line.targetPort = 'in';
+
+                        return document;
+                    },
+                });
+            },
+        };
+        const condition = {
+            ...subflow,
+            type: 'example:condition',
+            key: 'example:condition@1.0.0',
+            labelSnippet: 'Conditional branch',
+            ports: { in: 'input', yes: 'output', no: 'output' } as const,
+            presentation: { insertCommand: 'example:insert-condition' },
+        };
+        const { wrapper } = await createWrapper(true, connectedGraph(), [condition], extension);
+
+        await wrapper.get('.insert-on-line').trigger('click');
+        await wrapper.get('[data-node-option="example:condition@1.0.0"]').trigger('click');
+
+        expect(insert).toHaveBeenCalledWith('line', [
+            expect.objectContaining({ id: 'in', direction: 'input' }),
+            expect.objectContaining({ id: 'yes', direction: 'output' }),
+            expect.objectContaining({ id: 'no', direction: 'output' }),
+        ]);
+        expect(wrapper.get('.node-count').text()).toBe('3');
+        await buttonWithLabel(wrapper, 'undo').trigger('click');
+        expect(wrapper.get('.node-count').text()).toBe('2');
     });
 });

@@ -130,10 +130,11 @@ export default Shopwell.Component.wrapComponentConfig({
                 }
             }
         },
-        onSearch(term: string): void {
+        onSearch(value: string): void {
+            const term = value.trim();
             void this.$router.push({
                 name: 'sw.approval.flow.definitions',
-                query: { term, limit: String(this.limit) },
+                query: { limit: String(this.limit), ...(term ? { term } : {}) },
             });
         },
         onPageChange({ page, limit }: { page: number; limit: number }): void {

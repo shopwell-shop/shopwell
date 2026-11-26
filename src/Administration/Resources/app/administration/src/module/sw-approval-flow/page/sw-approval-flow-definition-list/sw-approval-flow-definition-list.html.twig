@@ -1,8 +1,14 @@
 {% block sw_approval_flow_definition_list %}
-<sw-page
-    class="sw-approval-flow-definition-list"
-    :show-search-bar="false"
->
+<sw-page class="sw-approval-flow-definition-list">
+    <template #search-bar>
+        <sw-search-bar
+            initial-search-type="approval_flow_definition"
+            :initial-search="term"
+            :placeholder="$t('sw-approval-flow.design.search')"
+            :type-search-always-in-container="false"
+            @search="onSearch"
+        />
+    </template>
     <template #smart-bar-header>
         <h2>{{ $t('sw-approval-flow.design.title') }} <span
             v-if="!isLoading && !hasError"
@@ -10,13 +16,6 @@
         >({{ total }})</span></h2>
     </template>
     <template #smart-bar-actions>
-        <mt-button
-            variant="secondary"
-            :disabled="isLoading"
-            @click="loadDefinitions"
-        >
-            {{ $t('sw-approval-flow.general.refresh') }}
-        </mt-button>
         <mt-button
             is="router-link"
             v-if="acl.can('approval_flow_definition.creator')"
@@ -39,6 +38,7 @@
                 :caption="$t('sw-approval-flow.design.title')"
                 layout="full"
                 :is-loading="isLoading"
+                :enable-reload="true"
                 :allow-row-selection="false"
                 :disable-edit="true"
                 :disable-delete="true"
@@ -50,8 +50,8 @@
                 :pagination-limit="limit"
                 :pagination-total-items="total"
                 :pagination-options="[10, 25, 50, 100]"
-                :search-value="term"
-                @search-value-change="onSearch"
+                :disable-search="true"
+                @reload="loadDefinitions"
                 @context-select="$event.key === 'view' && $router.push(definitionRoute($event.data.id))"
                 @pagination-current-page-change="onPageChange({ page: $event, limit })"
                 @pagination-limit-change="onPageChange({ page: 1, limit: $event })"
