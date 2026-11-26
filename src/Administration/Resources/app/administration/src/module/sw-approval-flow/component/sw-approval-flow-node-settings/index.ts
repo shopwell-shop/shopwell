@@ -3,7 +3,12 @@ import type { PropType } from 'vue';
 import type Repository from 'src/core/data/repository.data';
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
 import type { ApprovalBusinessDescriptor, ApprovalJsonValue } from '../../service/approval-flow-design.api.service';
-import { assigneeSources, isInitiatorSource } from '../../designer/approval-assignee-sources';
+import {
+    assigneeSources,
+    isInitiatorSource,
+    reviewerRoleIds,
+    withReviewerRoles,
+} from '../../designer/approval-assignee-sources';
 import template from './sw-approval-flow-node-settings.html.twig';
 
 type ApprovalTimeout = { minutes: number; policy: string };
@@ -25,6 +30,20 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         canReadUsers(): boolean {
             return this.acl.can('user:read');
+        },
+        roleRepository(): Repository<'acl_role'> {
+            return this.repositoryFactory.create('acl_role');
+        },
+        roleCriteria() {
+            const { Criteria } = Shopwell.Data;
+
+            return new Criteria(1, 25)
+                .addFilter(Criteria.equals('app.id', null))
+                .addFilter(Criteria.equals('deletedAt', null))
+                .addSorting(Criteria.sort('name', 'ASC'));
+        },
+        roleIds(): string[] {
+            return reviewerRoleIds(this.node);
         },
         reviewerCriteria() {
             const { Criteria } = Shopwell.Data;
@@ -100,6 +119,9 @@ export default Shopwell.Component.wrapComponentConfig({
                 sources.unshift({ kind: 'core:users', userIds });
             }
             this.update('assignees', sources.length ? sources : [{ kind: 'core:users' }]);
+        },
+        updateReviewerRoles(ids: string[]): void {
+            this.update('assignees', withReviewerRoles(this.node, ids));
         },
         updateInitiator(enabled: boolean): void {
             const sources = assigneeSources(this.node).filter(

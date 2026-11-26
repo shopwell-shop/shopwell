@@ -63,6 +63,14 @@ The development baseline updates the published schema for `core:approval@1.0.0`.
 Existing releases containing that node fail frozen contract verification on this baseline.
 Republish and activate the definition for new requests.
 
+### Assign approvals by Administration role
+
+Designers can select Administration roles alongside fixed users and the requester.
+Register `RoleAssigneeSource` in the deployment artifact manifest to publish nodes using `acl:roles@1.0.0`.
+Each node entry resolves the active members of the selected roles and creates one task per distinct reviewer.
+Membership changes apply to subsequent node entries.
+Assigned users need the usual approval privileges to handle their tasks.
+
 ### Call a published approval subflow
 
 Approval graph definitions can use `core:subflow@1.0.0` with a published `releaseId`.

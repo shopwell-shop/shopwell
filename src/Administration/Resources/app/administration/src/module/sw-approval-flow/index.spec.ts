@@ -57,6 +57,9 @@ describe('approval flow module registration', () => {
                 'approval_flow_draft:read',
                 'approval_flow_release:read',
             ]);
+            expect(privileges.getPrivilegeRole('approval_flow_definition.editor')?.privileges).toEqual(
+                expect.arrayContaining(['acl_role:read', 'app:read']),
+            );
             expect(privileges.getPrivilegeRole('approval_flow.viewer')?.privileges).toEqual(['approval_flow:access']);
             expect(privileges.getPrivilegeRole('approval_flow.editor')).toMatchObject({
                 privileges: ['approval_flow_task:decide'],

@@ -356,6 +356,7 @@
             "extends": null,
             "blocks": [
                 "sw_approval_flow_node_settings",
+                "sw_approval_flow_node_settings_reviewer_roles",
                 "sw_approval_flow_node_settings_timeout"
             ]
         },

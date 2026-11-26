@@ -5,6 +5,7 @@ namespace Shopwell\Tests\Integration\Core\System\Payment\Transfer;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopwell\Core\Framework\Api\Acl\Role\RoleAssigneeSource;
 use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
@@ -21,6 +22,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelJoinExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelSplitExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
+use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -61,6 +63,7 @@ class PaymentTransferParallelApprovalTest extends TestCase
         $this->directory = sys_get_temp_dir() . '/transfer-parallel-' . Uuid::randomHex();
         $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [
             InitiatorAssigneeSource::class,
+            RoleAssigneeSource::class,
             ParallelNodeCompiler::class,
             ParallelSplitExecutor::class,
             ParallelJoinExecutor::class,
@@ -143,6 +146,72 @@ class PaymentTransferParallelApprovalTest extends TestCase
 
             static::assertEqualsCanonicalizing($requester === $finance ? [$finance] : [$finance, $requester], array_map(static fn (ApprovalTaskEntity $task): string => $task->getAssigneeId(), $tasks));
         }
+    }
+
+    public function testRoleMembersAreResolvedAtEachNodeEntry(): void
+    {
+        $container = static::getContainer();
+        $connection = $container->get(Connection::class);
+        $system = Context::createDefaultContext();
+        $finance = TestUser::createNewTestUser($connection, [ApprovalInstanceService::DECIDE_PRIVILEGE]);
+        $backup = TestUser::createNewTestUser($connection, [ApprovalInstanceService::DECIDE_PRIVILEGE]);
+        $financeRole = $finance->getAclRoleId();
+        $backupRole = $backup->getAclRoleId();
+        static::assertNotNull($financeRole);
+        static::assertNotNull($backupRole);
+
+        $users = $container->get('user.repository');
+        $users->update([
+            ['id' => $finance->getUserId(), 'aclRoles' => [['id' => $backupRole]]],
+            ['id' => $backup->getUserId(), 'active' => false],
+        ], $system);
+        $graph = $this->graph($finance->getUserId(), $backup->getUserId());
+        $graph['nodes'][2]['config']['assignees'] = [
+            ['kind' => 'acl:roles', 'version' => '1.0.0', 'options' => ['roleIds' => [$financeRole, $backupRole]]],
+        ];
+        $release = $this->publish($graph);
+        $container->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $release, 0, 0, $system);
+
+        $source = new AdminApiSource($finance->getUserId());
+        $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create']);
+        $requester = Context::createDefaultContext($source);
+        $requests = $container->get(PaymentTransferApprovalRequestService::class);
+        $first = PaymentTransferApprovalFixture::create($container, amount: self::THRESHOLD - 1);
+        $firstRequest = $requests->submit($first->id, $requester);
+        $firstTasks = $this->tasks($firstRequest->getInstanceId(), $system);
+        static::assertCount(1, $firstTasks);
+        static::assertSame($finance->getUserId(), $firstTasks[0]->getAssigneeId());
+
+        $container->get('acl_user_role.repository')->delete([
+            ['userId' => $finance->getUserId(), 'aclRoleId' => $financeRole],
+            ['userId' => $finance->getUserId(), 'aclRoleId' => $backupRole],
+        ], $system);
+        $users->update([['id' => $backup->getUserId(), 'active' => true]], $system);
+        $second = PaymentTransferApprovalFixture::create($container, amount: self::THRESHOLD - 1);
+        $secondRequest = $requests->submit($second->id, $requester);
+        $secondTasks = $this->tasks($secondRequest->getInstanceId(), $system);
+        static::assertCount(1, $secondTasks);
+        static::assertSame($backup->getUserId(), $secondTasks[0]->getAssigneeId());
+        $originalTasks = $this->tasks($firstRequest->getInstanceId(), $system);
+        static::assertCount(1, $originalTasks);
+        static::assertSame($firstTasks[0]->getId(), $originalTasks[0]->getId());
+        static::assertSame($finance->getUserId(), $originalTasks[0]->getAssigneeId());
+
+        $users->update([['id' => $backup->getUserId(), 'active' => false]], $system);
+        $third = PaymentTransferApprovalFixture::create($container, amount: self::THRESHOLD - 1);
+        try {
+            $requests->submit($third->id, $requester);
+            static::fail('A transfer with no active reviewers must not start approval.');
+        } catch (ApprovalFlowException $exception) {
+            static::assertSame(ApprovalFlowException::emptyApprovalAssignees()->getErrorCode(), $exception->getErrorCode());
+        }
+        static::assertNull($container->get(ApprovalRequestService::class)->find('payment:transfer', $third->id, 1, $requester));
+
+        $users->update([['id' => $backup->getUserId(), 'active' => true]], $system);
+        $retried = $requests->submit($third->id, $requester);
+        $tasks = $this->tasks($retried->getInstanceId(), $system);
+        static::assertCount(1, $tasks);
+        static::assertSame($backup->getUserId(), $tasks[0]->getAssigneeId());
     }
 
     public static function decisions(): iterable

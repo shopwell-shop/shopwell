@@ -10,6 +10,7 @@ use Shopwell\Core\Framework\Api\Acl\AclVersionMergeValidator;
 use Shopwell\Core\Framework\Api\Acl\AclWriteValidator;
 use Shopwell\Core\Framework\Api\Acl\Role\AclRoleDefinition;
 use Shopwell\Core\Framework\Api\Acl\Role\AclUserRoleDefinition;
+use Shopwell\Core\Framework\Api\Acl\Role\RoleAssigneeSource;
 use Shopwell\Core\Framework\Api\Controller\AclController;
 use Shopwell\Core\Framework\Api\EventListener\Acl\CreditOrderLineItemListener;
 use Shopwell\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
@@ -25,6 +26,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(AclUserRoleDefinition::class)
         ->tag('shopwell.entity.definition');
+
+    $services->set(RoleAssigneeSource::class)
+        ->args([service(Connection::class)])
+        ->tag('approval_flow.assignee_source', ['identity' => RoleAssigneeSource::IDENTITY]);
 
     $services->set(AclWriteValidator::class)
         ->args([

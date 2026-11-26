@@ -26,6 +26,18 @@
                 {{ item.username }}
             </template>
         </sw-entity-multi-id-select>
+        {% block sw_approval_flow_node_settings_reviewer_roles %}
+        <sw-entity-multi-id-select
+            v-if="acl.can('acl_role:read') && acl.can('app:read')"
+            :repository="roleRepository"
+            :criteria="roleCriteria"
+            :value="roleIds"
+            label-property="name"
+            :label="$t('sw-approval-flow.designer.reviewerRoles')"
+            :disabled="readOnly"
+            @update:value="updateReviewerRoles"
+        />
+        {% endblock %}
         <mt-switch
             :model-value="includeInitiator"
             :label="$t('sw-approval-flow.designer.includeInitiator')"

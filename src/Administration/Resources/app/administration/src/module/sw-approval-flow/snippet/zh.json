@@ -213,6 +213,7 @@
             "removeNode": "删除节点",
             "removeConnection": "删除连线",
             "businessType": "审批业务",
+            "reviewerRoles": "审批角色",
             "includeInitiator": "发起人参与审批",
             "initiator": "流程发起人",
             "dynamicReviewers": "按规则确定审批人",

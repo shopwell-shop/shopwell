@@ -19,7 +19,12 @@ Shopwell.Service('privileges').addPrivilegeMappingEntry({
             dependencies: [],
         },
         editor: {
-            privileges: ['approval_flow_draft:update', 'user:read'],
+            privileges: [
+                'approval_flow_draft:update',
+                'user:read',
+                'acl_role:read',
+                'app:read',
+            ],
             dependencies: ['approval_flow_definition.viewer'],
         },
         creator: {

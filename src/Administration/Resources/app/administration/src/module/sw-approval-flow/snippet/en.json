@@ -213,6 +213,7 @@
             "removeNode": "Remove node",
             "removeConnection": "Remove connection",
             "businessType": "Business type",
+            "reviewerRoles": "Approver roles",
             "includeInitiator": "Include the requester",
             "initiator": "Requester",
             "dynamicReviewers": "Rule-based approvers",
