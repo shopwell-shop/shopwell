@@ -38,8 +38,8 @@ use Shopwell\Core\System\User\UserCollection;
  *
  * @phpstan-type RequestSummary array{id: string, title: string, businessType: string, businessId: string, submissionRound: int, instanceId: string, initiatorId: string, initiatorName: string|null, createdAt: string|null, status: string, outcome: string|null, aggregateVersion: int}
  * @phpstan-type ExecutionSummary array{id: string, nodeId: string, sequence: int, status: string, outcome: string|null}
- * @phpstan-type TaskSummary array{id: string, executionId: string, assigneeId: string, status: string, blockedTaskId: ?string}
- * @phpstan-type AddSignSummary array{taskId: string, addedTaskId: string, reason: string, addedAt: string|null, aggregateVersion: int}
+ * @phpstan-type TaskSummary array{id: string, executionId: string, assigneeId: string, status: string, blockedTaskId: ?string, afterTaskId: ?string}
+ * @phpstan-type AddSignSummary array{taskId: string, addedTaskId: string, position: 'before'|'after', reason: string, addedAt: string|null, aggregateVersion: int}
  * @phpstan-type TransferSummary array{taskId: string, replacementTaskId: string, reason: string, transferredAt: string|null, aggregateVersion: int}
  * @phpstan-type ReturnSummary array{taskId: string, targetExecutionId: string, reason: string, returnedAt: string|null, aggregateVersion: int}
  * @phpstan-type DecisionSummary array{taskId: string, nodeId: string, assigneeId: string, decision: string, reason: string, decidedAt: string|null, aggregateVersion: int}
@@ -138,6 +138,7 @@ class ApprovalRequestQuery
                 ApprovalInstanceStore::RETURN_APPROVAL,
                 ApprovalInstanceStore::TRANSFER_TASK,
                 ApprovalInstanceStore::ADD_SIGN,
+                ApprovalInstanceStore::APPROVE_AND_ADD_SIGN,
             ]),
         );
         $operations = $this->operations->search($operationCriteria, $context)->getEntities();
@@ -159,6 +160,7 @@ class ApprovalRequestQuery
                     'assigneeId' => $task->getAssigneeId(),
                     'status' => $task->getStatus()->value,
                     'blockedTaskId' => $task->getBlockedTaskId(),
+                    'afterTaskId' => $task->getAfterTaskId(),
                 ];
                 if ($task->getAssigneeId() === $userId) {
                     $assignedNodeIds[] = $execution->getNodeId();
@@ -212,12 +214,14 @@ class ApprovalRequestQuery
             \assert($executionTasks !== null);
             foreach ($executionTasks as $task) {
                 $blockedTaskId = $task->getBlockedTaskId();
+                $sourceTaskId = $blockedTaskId ?? $task->getAfterTaskId();
                 $addition = $task->getAddedByCommandId();
                 if ($addition !== null) {
-                    \assert($blockedTaskId !== null);
+                    \assert($sourceTaskId !== null);
                     $receipt = $receipts[$addition];
                     $addSigns[] = [
-                        'taskId' => $blockedTaskId,
+                        'taskId' => $sourceTaskId,
+                        'position' => $blockedTaskId === null ? 'after' : 'before',
                         'addedTaskId' => $task->getId(),
                         'reason' => $receipt->getReason(),
                         'addedAt' => $receipt->getCreatedAt()?->format(\DATE_ATOM),

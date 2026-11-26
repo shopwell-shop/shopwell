@@ -265,7 +265,8 @@
                     "executionId",
                     "assigneeId",
                     "status",
-                    "blockedTaskId"
+                    "blockedTaskId",
+                    "afterTaskId"
                 ],
                 "properties": {
                     "id": {
@@ -293,6 +294,13 @@
                             "null"
                         ],
                         "description": "Original task held by this preliminary review."
+                    },
+                    "afterTaskId": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Original task that recorded approval before this follow-up review."
                     }
                 }
             },
@@ -532,7 +540,8 @@
                     "addedTaskId",
                     "reason",
                     "addedAt",
-                    "aggregateVersion"
+                    "aggregateVersion",
+                    "position"
                 ],
                 "properties": {
                     "taskId": {
@@ -555,6 +564,13 @@
                     },
                     "aggregateVersion": {
                         "type": "integer"
+                    },
+                    "position": {
+                        "type": "string",
+                        "enum": [
+                            "before",
+                            "after"
+                        ]
                     }
                 }
             }

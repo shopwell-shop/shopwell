@@ -4,6 +4,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Execution\Task;
 
 use Doctrine\DBAL\Connection;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
+use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceWriteGuard;
 use Shopwell\Core\Framework\Context;
@@ -90,6 +91,7 @@ class ApprovalTaskAssignments
                 'assigneeId' => $assigneeId,
                 'replacesTaskId' => $taskId,
                 'blockedTaskId' => $task['blockedTaskId'],
+                'afterTaskId' => $task['afterTaskId'],
                 'status' => ApprovalTaskStatus::Pending->value,
             ]], $writeContext);
         });
@@ -105,12 +107,29 @@ class ApprovalTaskAssignments
         $this->writeGuard->write($context, function (Context $writeContext) use ($taskId): void {
             $this->tasks->update([['id' => $taskId, 'status' => ApprovalTaskStatus::Blocked->value]], $writeContext);
         });
-        $this->writeGuard->write($context, function (Context $writeContext) use ($execution, $assigneeId, $taskId, $commandId): void {
+        $this->createAddedTask($execution->id, $assigneeId, $commandId, $context, blockedTaskId: $taskId);
+    }
+
+    public function approveAndAddSign(string $instanceId, string $taskId, string $commandId, string $assigneeId, Context $context): void
+    {
+        $execution = $this->decisions->pendingPrimaryExecution($instanceId, $taskId);
+        if (!$this->isEligible($execution->id, $assigneeId)) {
+            throw ApprovalFlowException::addSignAssigneeUnavailable($assigneeId);
+        }
+
+        $this->createAddedTask($execution->id, $assigneeId, $commandId, $context, afterTaskId: $taskId);
+        $this->decisions->decide($instanceId, $taskId, $commandId, ApprovalOutcome::Approved, $context);
+    }
+
+    private function createAddedTask(string $executionId, string $assigneeId, string $commandId, Context $context, ?string $blockedTaskId = null, ?string $afterTaskId = null): void
+    {
+        $this->writeGuard->write($context, function (Context $writeContext) use ($executionId, $assigneeId, $commandId, $blockedTaskId, $afterTaskId): void {
             $this->tasks->create([[
                 'id' => Uuid::randomHex(),
-                'executionId' => $execution->id,
+                'executionId' => $executionId,
                 'assigneeId' => $assigneeId,
-                'blockedTaskId' => $taskId,
+                'blockedTaskId' => $blockedTaskId,
+                'afterTaskId' => $afterTaskId,
                 'addedByCommandId' => $commandId,
                 'status' => ApprovalTaskStatus::Pending->value,
             ]], $writeContext);

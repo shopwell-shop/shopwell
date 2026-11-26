@@ -364,6 +364,72 @@ class ApprovalTaskControllerTest extends TestCase
         yield 'one existing opinion cannot skip the additional review' => ['approved', 'core:any'];
     }
 
+    #[DataProvider('outcomes')]
+    public function testPostApprovalRecordsTheOriginalOpinionAndWaitsForTheAddedReviewer(string $outcome): void
+    {
+        $connection = static::getContainer()->get(Connection::class);
+        $permissions = [ApprovalInstanceService::DECIDE_PRIVILEGE, 'approval_flow:access'];
+        $owner = TestUser::createNewTestUser($connection, $permissions);
+        $peer = TestUser::createNewTestUser($connection, $permissions);
+        $signer = TestUser::createNewTestUser($connection, $permissions);
+        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(GraphFixture::json()));
+        $graph->nodes[1]->config->assignees = [[
+            'kind' => 'core:users',
+            'userIds' => [$owner->getUserId(), $peer->getUserId()],
+        ]];
+        $graph->nodes[1]->config->policy = ['kind' => 'core:any', 'reject' => 'veto'];
+        [$request, , $executionId] = $this->createRequest($owner->getUserId(), json_encode($graph, \JSON_THROW_ON_ERROR));
+        $instanceId = $request->getInstanceId();
+        $detailPath = '/api/_action/approval-flow/requests/' . $request->getId();
+        $browser = $this->getBrowser(authorized: false);
+        $owner->authorizeBrowser($browser);
+        $browser->request('GET', $detailPath);
+        $detail = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $tasks = array_column($detail['tasks'], 'id', 'assigneeId');
+        $ownerTask = $tasks[$owner->getUserId()];
+        $peerTask = $tasks[$peer->getUserId()];
+        $path = '/api/_action/approval-flow/instances/' . $instanceId . '/tasks/' . $ownerTask . '/approve-and-add-sign';
+        $payload = ['commandId' => Uuid::randomHex(), 'expectedVersion' => 2, 'assigneeId' => $signer->getUserId(), 'reason' => 'The amount is correct. Please verify the recipient.'];
+        $browser->jsonRequest('POST', $path, array_replace($payload, ['assigneeId' => $peer->getUserId()]));
+        $this->assertError($browser, 409, ApprovalFlowException::ADD_SIGN_ASSIGNEE_UNAVAILABLE);
+        $browser->jsonRequest('POST', $path, $payload);
+        static::assertSame(200, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        $receipt = $browser->getResponse()->getContent();
+        $browser->jsonRequest('POST', $path, $payload);
+        static::assertSame($receipt, $browser->getResponse()->getContent());
+
+        $browser->request('GET', $detailPath);
+        $detail = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $tasks = array_column($detail['tasks'], null, 'assigneeId');
+        $signerTask = $tasks[$signer->getUserId()]['id'];
+        static::assertCount(3, $detail['tasks']);
+        static::assertSame('approved', $tasks[$owner->getUserId()]['status']);
+        static::assertSame('pending', $tasks[$peer->getUserId()]['status']);
+        static::assertSame('pending', $tasks[$signer->getUserId()]['status']);
+        static::assertSame($ownerTask, $tasks[$signer->getUserId()]['afterTaskId']);
+        static::assertSame([$payload['reason']], array_column($detail['decisions'], 'reason'));
+        static::assertSame([$signerTask], array_column($detail['addSigns'], 'addedTaskId'));
+        static::assertSame(['after'], array_column($detail['addSigns'], 'position'));
+
+        $peer->authorizeBrowser($browser);
+        $browser->jsonRequest('POST', $this->path($instanceId, $peerTask), array_replace($this->payload(), ['expectedVersion' => 3]));
+        static::assertSame(200, $browser->getResponse()->getStatusCode());
+        $browser->request('GET', $detailPath);
+        $detail = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame('awaiting_approval', array_column($detail['executions'], 'status', 'id')[$executionId]);
+        static::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM approval_flow_result'));
+
+        $signer->authorizeBrowser($browser);
+        $browser->jsonRequest('POST', $this->path($instanceId, $signerTask), array_replace($this->payload(), ['expectedVersion' => 4, 'outcome' => $outcome]));
+        static::assertSame(200, $browser->getResponse()->getStatusCode());
+        $receipt = $this->runtime->get(ApprovalInstanceService::class)->progress($instanceId, $executionId, Uuid::randomHex(), 5, Context::createDefaultContext());
+        static::assertSame($outcome, $receipt->outcome?->value);
+
+        $browser->request('GET', $detailPath);
+        $detail = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame([$ownerTask, $peerTask, $signerTask], array_column($detail['decisions'], 'taskId'));
+    }
+
     public static function outcomes(): iterable
     {
         yield 'approved' => ['approved'];

@@ -446,6 +446,73 @@
                     }
                 }
             }
+        },
+        "/_action/approval-flow/instances/{instanceId}/tasks/{taskId}/approve-and-add-sign": {
+            "post": {
+                "summary": "Approve a task and add a follow-up reviewer",
+                "description": "Records the original approval and opens a follow-up review in one command. The group cannot finish successfully until the additional reviewer approves. Replaying the same command returns the original receipt.",
+                "operationId": "approveTaskAndAddReviewer",
+                "tags": [
+                    "Approval Flow"
+                ],
+                "parameters": [
+                    {
+                        "name": "instanceId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{32}$"
+                        }
+                    },
+                    {
+                        "name": "taskId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{32}$"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ApprovalTransferRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Committed approval and follow-up review receipt.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApprovalDecisionReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed input"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    },
+                    "403": {
+                        "description": "Decision privilege or active personal task assignment required"
+                    },
+                    "404": {
+                        "description": "Instance or task not found"
+                    },
+                    "409": {
+                        "description": "Version, task state, assignee eligibility or command identity conflict"
+                    }
+                }
+            }
         }
     },
     "components": {

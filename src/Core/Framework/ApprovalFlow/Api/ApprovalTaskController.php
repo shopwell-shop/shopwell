@@ -5,6 +5,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Api;
 use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Operation\ApprovalInstanceCommandResult;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ProgressApprovalInstanceMessage;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
@@ -51,18 +52,7 @@ class ApprovalTaskController
             $context,
         );
 
-        // A caller-owned transaction can still roll back. The scheduled scan will discover committed work.
-        if (!$this->connection->isTransactionActive()) {
-            try {
-                $this->messageBus->dispatch(new ProgressApprovalInstanceMessage($instanceId));
-            } catch (\Throwable $exception) {
-                $this->logger->warning('Could not queue approval progression.', [
-                    'instanceId' => $instanceId,
-                    'commandId' => $receipt->commandId,
-                    'exception' => $exception,
-                ]);
-            }
-        }
+        $this->queueProgression($receipt);
 
         return new JsonResponse($receipt);
     }
@@ -134,5 +124,43 @@ class ApprovalTaskController
             $payload->reason,
             $context,
         ));
+    }
+
+    #[Route(path: '/api/_action/approval-flow/instances/{instanceId}/tasks/{taskId}/approve-and-add-sign', name: 'api.action.approval_flow.task.approve_and_add_sign', defaults: [PlatformRequest::ATTRIBUTE_ACL => [ApprovalInstanceService::DECIDE_PRIVILEGE]], methods: [Request::METHOD_POST])]
+    public function approveAndAddSign(
+        string $instanceId,
+        string $taskId,
+        #[MapRequestPayload(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]
+        ApprovalTaskAssignmentRequest $payload,
+        Context $context,
+    ): JsonResponse {
+        $receipt = $this->instances->approveAndAddSign(
+            $instanceId,
+            $taskId,
+            $payload->commandId,
+            $payload->expectedVersion,
+            $payload->assigneeId,
+            $payload->reason,
+            $context,
+        );
+        $this->queueProgression($receipt);
+
+        return new JsonResponse($receipt);
+    }
+
+    private function queueProgression(ApprovalInstanceCommandResult $receipt): void
+    {
+        // A caller-owned transaction can still roll back. The scheduled scan will discover committed work.
+        if (!$this->connection->isTransactionActive()) {
+            try {
+                $this->messageBus->dispatch(new ProgressApprovalInstanceMessage($receipt->instanceId));
+            } catch (\Throwable $exception) {
+                $this->logger->warning('Could not queue approval progression.', [
+                    'instanceId' => $receipt->instanceId,
+                    'commandId' => $receipt->commandId,
+                    'exception' => $exception,
+                ]);
+            }
+        }
     }
 }

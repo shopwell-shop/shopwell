@@ -49,10 +49,12 @@ export interface ApprovalDetail {
         assigneeId: string;
         status: 'pending' | 'blocked' | 'approved' | 'rejected' | 'cancelled';
         blockedTaskId: string | null;
+        afterTaskId: string | null;
     }[];
     addSigns: {
         taskId: string;
         addedTaskId: string;
+        position: 'before' | 'after';
         reason: string;
         addedAt: string | null;
         aggregateVersion: number;
@@ -210,6 +212,20 @@ export default class ApprovalFlowApiService extends ApiService {
         return this.httpClient
             .post<ApprovalDecisionReceipt>(
                 `/_action/approval-flow/instances/${instanceId}/tasks/${taskId}/add-sign`,
+                command,
+                { headers: this.getBasicHeaders() },
+            )
+            .then((response) => response.data);
+    }
+
+    approveAndAddSign(
+        instanceId: string,
+        taskId: string,
+        command: ApprovalTaskAssignment,
+    ): Promise<ApprovalDecisionReceipt> {
+        return this.httpClient
+            .post<ApprovalDecisionReceipt>(
+                `/_action/approval-flow/instances/${instanceId}/tasks/${taskId}/approve-and-add-sign`,
                 command,
                 { headers: this.getBasicHeaders() },
             )

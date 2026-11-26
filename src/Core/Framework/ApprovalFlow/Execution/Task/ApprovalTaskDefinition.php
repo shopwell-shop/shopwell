@@ -47,6 +47,7 @@ class ApprovalTaskDefinition extends EntityDefinition
             (new IdField('assignee_id', 'assigneeId'))->addFlags(new Required()),
             (new EnumField('status', 'status', ApprovalTaskStatus::Pending))->addFlags(new Required()),
             new FkField('blocked_task_id', 'blockedTaskId', self::class),
+            new FkField('after_task_id', 'afterTaskId', self::class),
             new IdField('added_by_command_id', 'addedByCommandId'),
             new FkField('replaces_task_id', 'replacesTaskId', self::class),
             new IdField('completion_command_id', 'completionCommandId'),

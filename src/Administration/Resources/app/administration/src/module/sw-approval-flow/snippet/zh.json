@@ -55,6 +55,7 @@
             "filtered": "没有符合筛选条件的申请"
         },
         "detail": {
+            "addedPostSigner": "请{name}后续审批",
             "addedSigner": "请{name}先审批",
             "transferredTo": "转交给{name}",
             "returnedTo": "退回至{step}",
@@ -74,6 +75,10 @@
             "notFilled": "未填写"
         },
         "decision": {
+            "postSign": "后加签",
+            "postSignTarget": "加签人",
+            "postSignReason": "同意理由",
+            "approveAndAddSign": "同意并加签",
             "addSign": "前加签",
             "addSignTarget": "加签人",
             "addSignReason": "加签原因",

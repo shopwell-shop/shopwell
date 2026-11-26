@@ -425,6 +425,17 @@ The added review is a prerequisite outside the original vote count.
 Request detail exposes the added review and its reason in `addSigns`.
 The added reviewer can decide or transfer their own task.
 
+### Adding a follow-up reviewer
+
+The assigned approver can record an approval and open a follow-up review with `POST /api/_action/approval-flow/instances/{instanceId}/tasks/{taskId}/approve-and-add-sign`.
+Use the same reviewer search and command fields as for a preliminary review.
+Both changes are committed together under the task command's expected version.
+The reason is recorded with the original opinion and associated with the added review.
+While an added follow-up review is pending, an approved group outcome waits.
+When the review is approved, the original vote set is evaluated again.
+A rejection follows the same veto path as a preliminary review.
+The request detail identifies the order in `addSigns[].position`.
+
 ## Scope execution intents and snapshots
 
 `OpenScopeEffect` and `WaitEffect` are supported public node intents alongside advance, approval request and completion.

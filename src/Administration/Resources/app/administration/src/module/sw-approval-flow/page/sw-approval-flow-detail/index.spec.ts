@@ -25,7 +25,16 @@ const detail: ApprovalDetail = {
     },
     participantNames: { author: 'Alice', reviewer: 'Li' },
     executions: [{ id: 'execution', nodeId: 'review', sequence: 2, status: 'awaiting_approval', outcome: null }],
-    tasks: [{ id: 'task', executionId: 'execution', assigneeId: 'reviewer', status: 'approved', blockedTaskId: null }],
+    tasks: [
+        {
+            id: 'task',
+            executionId: 'execution',
+            assigneeId: 'reviewer',
+            status: 'approved',
+            blockedTaskId: null,
+            afterTaskId: null,
+        },
+    ],
     returns: [],
     transfers: [],
     addSigns: [],
@@ -148,7 +157,14 @@ describe('approval detail', () => {
             ...detail,
             tasks: [
                 ...detail.tasks,
-                { id: 'later', executionId: 'execution', assigneeId: 'reviewer', status: 'pending', blockedTaskId: null },
+                {
+                    id: 'later',
+                    executionId: 'execution',
+                    assigneeId: 'reviewer',
+                    status: 'pending',
+                    blockedTaskId: null,
+                    afterTaskId: null,
+                },
             ],
         };
         const returned: ApprovalDetail = {
@@ -178,6 +194,35 @@ describe('approval detail', () => {
             'Reviewed the amount.',
             'Check the payee.',
         ]);
+    });
+
+    it('shows the approval opinion and the follow-up assignment from the same command', async () => {
+        const { wrapper } = await createWrapper(
+            jest.fn().mockResolvedValue({
+                ...detail,
+                participantNames: { ...detail.participantNames, signer: 'Lin' },
+                tasks: [
+                    ...detail.tasks,
+                    { ...detail.tasks[0], id: 'added', assigneeId: 'signer', status: 'pending', afterTaskId: 'task' },
+                ],
+                addSigns: [
+                    {
+                        taskId: 'task',
+                        addedTaskId: 'added',
+                        position: 'after',
+                        reason: detail.decisions[0].reason,
+                        addedAt: detail.decisions[0].decidedAt,
+                        aggregateVersion: detail.decisions[0].aggregateVersion,
+                    },
+                ],
+            }),
+        );
+
+        const history = wrapper.findAll('.sw-approval-flow-detail__decisions li');
+        expect(history).toHaveLength(2);
+        expect(history[0].text()).toContain('Reviewed the amount.');
+        expect(history[1].text()).toContain('sw-approval-flow.detail.addedPostSigner');
+        expect(history[1].find('p').exists()).toBe(false);
     });
 
     it.each(['holder', 'signer'])('shows the right actions for a preliminary review %s', async (role) => {

@@ -34,6 +34,12 @@ While a stored file is kept, the document also keeps its order version and confi
 The missing file is rendered from the current order.
 To get fresh files for an existing document, generate a new document instead of regenerating it.
 
+### Approve a task and add a follow-up reviewer
+
+The `approve-and-add-sign` Admin API action records the original opinion and opens a follow-up review.
+The group waits for the additional reviewer before it can finish successfully.
+Request detail identifies the review order in `addSigns[].position`.
+
 ### Add a preliminary approval reviewer
 
 The approval task's `add-sign` Admin API action opens a preliminary review and holds the original task.

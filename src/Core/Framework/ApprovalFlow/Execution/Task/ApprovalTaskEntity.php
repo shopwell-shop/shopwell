@@ -23,6 +23,8 @@ class ApprovalTaskEntity extends Entity
 
     protected ?string $blockedTaskId = null;
 
+    protected ?string $afterTaskId = null;
+
     protected ?string $addedByCommandId = null;
 
     protected ?string $replacesTaskId = null;
@@ -101,6 +103,16 @@ class ApprovalTaskEntity extends Entity
     public function setBlockedTaskId(?string $blockedTaskId): void
     {
         $this->blockedTaskId = $blockedTaskId;
+    }
+
+    public function getAfterTaskId(): ?string
+    {
+        return $this->afterTaskId;
+    }
+
+    public function setAfterTaskId(?string $afterTaskId): void
+    {
+        $this->afterTaskId = $afterTaskId;
     }
 
     public function getAddedByCommandId(): ?string

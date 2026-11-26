@@ -55,6 +55,7 @@
             "filtered": "No requests match these filters"
         },
         "detail": {
+            "addedPostSigner": "Added {name} for a follow-up review",
             "addedSigner": "Added {name} for preliminary review",
             "transferredTo": "Transferred to {name}",
             "returnedTo": "Returned to {step}",
@@ -74,6 +75,10 @@
             "notFilled": "Not provided"
         },
         "decision": {
+            "postSign": "Add a follow-up reviewer",
+            "postSignTarget": "Follow-up reviewer",
+            "postSignReason": "Approval reason",
+            "approveAndAddSign": "Approve and add reviewer",
             "addSign": "Add reviewer",
             "addSignTarget": "Preliminary reviewer",
             "addSignReason": "Reason for adding a reviewer",

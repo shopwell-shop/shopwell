@@ -37,9 +37,11 @@ export default Shopwell.Component.wrapComponentConfig({
         taskId: { type: String, required: true },
         expectedVersion: { type: Number, required: true },
         action: { type: String as PropType<ApprovalTaskAction>, required: true },
+        allowPostApproval: { type: Boolean, default: false },
     },
     data(): {
         reason: string;
+        addReviewer: boolean;
         command: TaskCommand | null;
         targetId: string | null;
         targetOptions: TargetOption[];
@@ -51,6 +53,7 @@ export default Shopwell.Component.wrapComponentConfig({
     } {
         return {
             reason: '',
+            addReviewer: false,
             command: null,
             targetId: null,
             targetOptions: [],
@@ -65,14 +68,17 @@ export default Shopwell.Component.wrapComponentConfig({
         isReturn(): boolean {
             return this.action === 'return';
         },
+        showPostApprovalOption(): boolean {
+            return this.action === 'approved' && this.allowPostApproval;
+        },
         needsReviewer(): boolean {
-            return this.action === 'transfer' || this.action === 'addSign';
+            return this.action === 'transfer' || this.action === 'addSign' || this.addReviewer;
         },
         needsTarget(): boolean {
             return this.isReturn || this.needsReviewer;
         },
         actionInput(): TaskActionInput | null {
-            if (this.action === 'approved' || this.action === 'rejected') {
+            if (!this.needsTarget && (this.action === 'approved' || this.action === 'rejected')) {
                 return { outcome: this.action, reason: this.reason };
             }
 
@@ -99,11 +105,18 @@ export default Shopwell.Component.wrapComponentConfig({
         this.isActive = false;
     },
     methods: {
+        onPostApprovalChange(enabled: boolean): void {
+            this.addReviewer = enabled;
+            this.targetId = null;
+            if (enabled && !this.targetOptions.length && !this.isLoadingTargets) {
+                void this.loadTargets();
+            }
+        },
         async loadTargets(): Promise<void> {
             this.isLoadingTargets = true;
             try {
                 const options = this.needsReviewer
-                    ? await this.findTransferTargets('')
+                    ? await this.findReviewerOptions('')
                     : (await this.approvalFlowApiService.returnTargets(this.instanceId, this.taskId)).map((target) => ({
                           value: target.executionId,
                           label: this.$t('sw-approval-flow.detail.step', { number: target.sequence }),
@@ -121,14 +134,14 @@ export default Shopwell.Component.wrapComponentConfig({
                 }
             }
         },
-        async findTransferTargets(term: string): Promise<TargetOption[]> {
+        async findReviewerOptions(term: string): Promise<TargetOption[]> {
             const candidates = await this.approvalFlowApiService.transferCandidates(this.instanceId, this.taskId, term);
             return candidates.map((candidate) => ({ value: candidate.id, label: candidate.name }));
         },
-        async searchTransferTargets({ searchTerm }: { searchTerm: string }): Promise<TargetOption[] | undefined> {
+        async searchReviewers({ searchTerm }: { searchTerm: string }): Promise<TargetOption[] | undefined> {
             const revision = ++this.searchRevision;
             try {
-                const options = await this.findTransferTargets(searchTerm);
+                const options = await this.findReviewerOptions(searchTerm);
                 if (this.isActive && revision === this.searchRevision) {
                     return options;
                 }
@@ -147,9 +160,14 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         submitCommand(command: TaskCommand): Promise<unknown> {
             if ('assigneeId' in command) {
-                return this.action === 'addSign'
-                    ? this.approvalFlowApiService.addSign(this.instanceId, this.taskId, command)
-                    : this.approvalFlowApiService.transferTask(this.instanceId, this.taskId, command);
+                if (this.addReviewer) {
+                    return this.approvalFlowApiService.approveAndAddSign(this.instanceId, this.taskId, command);
+                }
+                if (this.action === 'addSign') {
+                    return this.approvalFlowApiService.addSign(this.instanceId, this.taskId, command);
+                }
+
+                return this.approvalFlowApiService.transferTask(this.instanceId, this.taskId, command);
             }
             if ('targetExecutionId' in command) {
                 return this.approvalFlowApiService.returnTask(this.instanceId, this.taskId, command);

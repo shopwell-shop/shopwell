@@ -5,9 +5,10 @@ async function createWrapper(
     decide = jest.fn().mockResolvedValue({ aggregateVersion: 4 }),
     action = 'approved',
     actions: Record<string, jest.Mock> = {},
+    allowPostApproval = false,
 ) {
     const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-decision-modal', { sync: true }), {
-        props: { instanceId: 'instance', taskId: 'task', expectedVersion: 3, action },
+        props: { instanceId: 'instance', taskId: 'task', expectedVersion: 3, action, allowPostApproval },
         global: {
             provide: { approvalFlowApiService: { decide, ...actions } },
             stubs: {
@@ -17,6 +18,10 @@ async function createWrapper(
                 'mt-select': {
                     props: ['modelValue', 'options', 'disabled'],
                     template: `<select :value="modelValue" :disabled="disabled" @change="$emit('update:modelValue', $event.target.value || null)"><option value=""/><option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option></select>`,
+                },
+                'mt-switch': {
+                    props: ['modelValue', 'disabled'],
+                    template: `<input type="checkbox" :checked="modelValue" :disabled="disabled" @change="$emit('update:modelValue', $event.target.checked)">`,
                 },
                 'mt-textarea': {
                     props: ['modelValue', 'disabled'],
@@ -101,6 +106,36 @@ describe('personal approval decision confirmation', () => {
             expectedVersion: 3,
             assigneeId: 'reviewer',
             reason: 'Please review.',
+        });
+        expect(wrapper.emitted('completed')).toHaveLength(1);
+    });
+
+    it('can add a reviewer while submitting an approval', async () => {
+        const approveAndAddSign = jest.fn().mockResolvedValue({});
+        const transferCandidates = jest.fn().mockResolvedValue([{ id: 'reviewer', name: 'Lin' }]);
+        const { wrapper, decide } = await createWrapper(
+            undefined,
+            'approved',
+            { approveAndAddSign, transferCandidates },
+            true,
+        );
+
+        await wrapper.find('[data-testid="decision-post-sign"]').setValue(true);
+        await flushPromises();
+        expect(transferCandidates).toHaveBeenCalledWith('instance', 'task', '');
+        const submit = wrapper.find('[data-testid="decision-submit"]');
+        expect(submit.attributes('disabled')).toBeDefined();
+        await wrapper.find('select').setValue('reviewer');
+        await wrapper.find('textarea').setValue('Please verify the recipient.');
+        await submit.trigger('click');
+        await flushPromises();
+
+        expect(decide).not.toHaveBeenCalled();
+        expect(approveAndAddSign).toHaveBeenCalledWith('instance', 'task', {
+            commandId: expect.stringMatching(/^[a-f0-9]{32}$/) as string,
+            expectedVersion: 3,
+            assigneeId: 'reviewer',
+            reason: 'Please verify the recipient.',
         });
         expect(wrapper.emitted('completed')).toHaveLength(1);
     });

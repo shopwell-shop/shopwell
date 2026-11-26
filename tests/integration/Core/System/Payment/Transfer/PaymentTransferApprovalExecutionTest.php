@@ -180,6 +180,33 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         static::assertSame(1, static::getContainer()->get(PaymentTransferService::class)->getById($this->transfer->id)->submitAttempts);
     }
 
+    public function testPayoutWaitsForAFollowUpApprovalEvenAfterTheOriginalOpinionIsRecorded(): void
+    {
+        $permissions = [ApprovalInstanceService::DECIDE_PRIVILEGE, 'approval_flow:access'];
+        $user = TestUser::createNewTestUser($this->connection, $permissions);
+        $source = new AdminApiSource($user->getUserId());
+        $source->setPermissions($permissions);
+        $signer = Context::createDefaultContext($source);
+        $system = Context::createDefaultContext();
+        $instanceId = $this->request->getInstanceId();
+        $instances = $this->runtime->get(ApprovalInstanceService::class);
+        $original = $this->pendingReview();
+        $instances->approveAndAddSign($instanceId, $original['taskId'], Uuid::randomHex(), 2, $user->getUserId(), 'Verify the recipient after my approval.', $this->reviewerContext());
+
+        $this->assertClaimBlocked('pending');
+        $additional = $this->pendingReview();
+        static::assertNotSame($original['taskId'], $additional['taskId']);
+        static::assertSame($original['executionId'], $additional['executionId']);
+
+        $instances->decide($instanceId, $additional['taskId'], Uuid::randomHex(), 3, ApprovalOutcome::Approved, '', $signer);
+        $instances->progress($instanceId, $additional['executionId'], Uuid::randomHex(), 4, $system);
+        $this->assertClaimBlocked('pending');
+        static::getContainer()->get(PaymentTransferApprovalResultHandler::class)->handle($this->approvalResult(), $this->request, $system);
+        static::getContainer()->get(PaymentTransferResultBooker::class)->claim($this->transfer);
+
+        static::assertSame(1, static::getContainer()->get(PaymentTransferService::class)->getById($this->transfer->id)->submitAttempts);
+    }
+
     public function testWithdrawalCancelsBothTasksDuringPreliminaryReview(): void
     {
         $signer = TestUser::createNewTestUser($this->connection, [ApprovalInstanceService::DECIDE_PRIVILEGE, 'approval_flow:access']);

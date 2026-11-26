@@ -100,7 +100,7 @@
                             data-testid="decision-approve"
                             variant="primary"
                             size="small"
-                            @click="openDecision(task.id, 'approved')"
+                            @click="openDecision(task.id, 'approved', !task.isAdditionalReview)"
                         >
                             {{ $t('sw-approval-flow.decision.approved') }}
                         </mt-button>
@@ -113,7 +113,7 @@
                             {{ $t('sw-approval-flow.decision.rejected') }}
                         </mt-button>
                         <mt-button
-                            v-if="!task.isPreApproval"
+                            v-if="!task.isAdditionalReview"
                             data-testid="decision-return"
                             variant="secondary"
                             size="small"
@@ -130,7 +130,7 @@
                             {{ $t('sw-approval-flow.decision.transfer') }}
                         </mt-button>
                         <mt-button
-                            v-if="!task.isPreApproval"
+                            v-if="!task.isAdditionalReview"
                             data-testid="decision-add-sign"
                             variant="secondary"
                             size="small"
@@ -177,10 +177,12 @@
                     >
                         <li
                             v-for="entry in history"
-                            :key="entry.aggregateVersion"
+                            :key="entry.key"
                         >
                             <div><strong>{{ personName(entry.assigneeId) }}</strong> · {{ entry.label }}<time :datetime="entry.recordedAt">{{ date(entry.recordedAt) }}</time></div>
-                            <p>{{ entry.reason || $t('sw-approval-flow.detail.noComment') }}</p>
+                            <p v-if="entry.reason !== null">
+                                {{ entry.reason || $t('sw-approval-flow.detail.noComment') }}
+                            </p>
                         </li>
                     </ol>
                     <p v-else>
@@ -197,6 +199,7 @@
             :task-id="decisionTarget.taskId"
             :expected-version="decisionTarget.expectedVersion"
             :action="decisionTarget.action"
+            :allow-post-approval="decisionTarget.allowPostApproval"
             @close="decisionTarget = null"
             @completed="onDecisionCompleted"
             @refresh="refreshAfterDecision"

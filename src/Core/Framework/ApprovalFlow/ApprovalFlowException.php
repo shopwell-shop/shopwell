@@ -436,7 +436,7 @@ class ApprovalFlowException extends HttpException
 
     public static function primaryTaskRequired(string $taskId): self
     {
-        return new self(Response::HTTP_CONFLICT, self::PRIMARY_TASK_REQUIRED, 'This action requires an original approval task. Task "{{ taskId }}" was added for preliminary approval.', ['taskId' => $taskId]);
+        return new self(Response::HTTP_CONFLICT, self::PRIMARY_TASK_REQUIRED, 'This action requires an original approval task. Task "{{ taskId }}" was added for an additional review.', ['taskId' => $taskId]);
     }
 
     public static function transferAssigneeUnavailable(string $assigneeId): self

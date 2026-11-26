@@ -16,6 +16,7 @@ inject
 
 props
   action: ApprovalTaskAction  [private]
+  allowPostApproval?: boolean  default=false  [private]
   expectedVersion: number  [private]
   instanceId: string  [private]
   taskId: string  [private]
@@ -26,6 +27,7 @@ emits
   refresh(...args: any[])  [private]
 
 data
+  addReviewer: any  [private]
   command: any  [private]
   failure: any  [private]
   isActive: any  [private]
@@ -43,13 +45,15 @@ computed
   isReturn: boolean  [private]
   needsReviewer: boolean  [private]
   needsTarget: boolean  [private]
+  showPostApprovalOption: boolean  [private]
 
 methods
   close(): void  [private]
-  findTransferTargets(term: string): Promise<TargetOption[]>  [private]
+  findReviewerOptions(term: string): Promise<TargetOption[]>  [private]
   loadTargets(): Promise<void>  [private]
+  onPostApprovalChange(enabled: boolean): void  [private]
   rememberTarget(option: TargetOption): void  [private]
-  searchTransferTargets(arg0: { searchTerm: string }): Promise<TargetOption[] | undefined>  [private]
+  searchReviewers(arg0: { searchTerm: string }): Promise<TargetOption[] | undefined>  [private]
   submit(): Promise<void>  [private]
   submitCommand(command: TaskCommand): Promise<unknown>  [private]
 

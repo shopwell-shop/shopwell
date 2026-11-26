@@ -6,16 +6,24 @@
     @modal-close="close"
 >
     {% block sw_approval_flow_decision_modal_content %}
-    <sw-loader v-if="isLoadingTargets" />
+    <mt-switch
+        v-if="showPostApprovalOption"
+        data-testid="decision-post-sign"
+        :label="$t('sw-approval-flow.decision.postSign')"
+        :model-value="addReviewer"
+        :disabled="command !== null"
+        @update:model-value="onPostApprovalChange"
+    />
+    <sw-loader v-if="needsTarget && isLoadingTargets" />
     <p v-else-if="!needsTarget">
         {{ $t('sw-approval-flow.decision.confirmation') }}
     </p>
     <mt-select
-        v-else-if="needsReviewer || targetOptions.length"
+        v-else-if="needsTarget && (needsReviewer || targetOptions.length)"
         v-model="targetId"
-        :label="$t(`sw-approval-flow.decision.${action}Target`)"
+        :label="$t(`sw-approval-flow.decision.${addReviewer ? 'postSign' : action}Target`)"
         :options="targetOptions"
-        :search-function="needsReviewer ? searchTransferTargets : undefined"
+        :search-function="needsReviewer ? searchReviewers : undefined"
         :disabled="command !== null"
         required
         @item-add="rememberTarget"
@@ -26,7 +34,7 @@
     <mt-textarea
         v-if="!isReturn || targetOptions.length"
         v-model="reason"
-        :label="$t(needsTarget ? `sw-approval-flow.decision.${action}Reason` : 'sw-approval-flow.decision.reason')"
+        :label="$t(needsTarget ? `sw-approval-flow.decision.${addReviewer ? 'postSign' : action}Reason` : 'sw-approval-flow.decision.reason')"
         :disabled="command !== null"
         :max-length="1000"
         :required="needsTarget"
@@ -58,7 +66,7 @@
             :disabled="!canSubmit"
             @click="submit"
         >
-            {{ canRetry ? $t('sw-approval-flow.general.retry') : $t(`sw-approval-flow.decision.${action}`) }}
+            {{ canRetry ? $t('sw-approval-flow.general.retry') : $t(`sw-approval-flow.decision.${addReviewer ? 'approveAndAddSign' : action}`) }}
         </mt-button>
         <mt-button
             v-else-if="failure"

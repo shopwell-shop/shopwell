@@ -68,6 +68,8 @@ class ApprovalInstanceStore
 
     public const ADD_SIGN = 'add-sign';
 
+    public const APPROVE_AND_ADD_SIGN = 'approve-and-add-sign';
+
     public const ADVANCE_APPROVAL = 'advance-approval';
 
     public const ENTER_END = 'enter-end';
@@ -328,7 +330,7 @@ class ApprovalInstanceStore
     }
 
     /**
-     * @param self::TRANSFER_TASK|self::ADD_SIGN $operation
+     * @param self::TRANSFER_TASK|self::ADD_SIGN|self::APPROVE_AND_ADD_SIGN $operation
      */
     public function assignTask(string $operation, string $instanceId, string $taskId, string $commandId, int $expectedVersion, string $assigneeId, string $reason, string $userId, Context $context): ApprovalInstanceCommandResult
     {
@@ -352,11 +354,11 @@ class ApprovalInstanceStore
             $actorJson,
             $context,
             function () use ($operation, $instanceId, $taskId, $commandId, $assigneeId, $context): ApprovalInstanceStatus {
-                if ($operation === self::ADD_SIGN) {
-                    $this->assignments->addSign($instanceId, $taskId, $commandId, $assigneeId, $context);
-                } else {
-                    $this->assignments->transfer($instanceId, $taskId, $commandId, $assigneeId, $context);
-                }
+                match ($operation) {
+                    self::ADD_SIGN => $this->assignments->addSign($instanceId, $taskId, $commandId, $assigneeId, $context),
+                    self::APPROVE_AND_ADD_SIGN => $this->assignments->approveAndAddSign($instanceId, $taskId, $commandId, $assigneeId, $context),
+                    self::TRANSFER_TASK => $this->assignments->transfer($instanceId, $taskId, $commandId, $assigneeId, $context),
+                };
 
                 return ApprovalInstanceStatus::Running;
             },

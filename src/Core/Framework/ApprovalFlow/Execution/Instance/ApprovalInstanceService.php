@@ -137,8 +137,13 @@ class ApprovalInstanceService
         return $this->assignTask(ApprovalInstanceStore::ADD_SIGN, $instanceId, $taskId, $commandId, $expectedVersion, $assigneeId, $reason, $context);
     }
 
+    public function approveAndAddSign(string $instanceId, string $taskId, string $commandId, int $expectedVersion, string $assigneeId, string $reason, Context $context): ApprovalInstanceCommandResult
+    {
+        return $this->assignTask(ApprovalInstanceStore::APPROVE_AND_ADD_SIGN, $instanceId, $taskId, $commandId, $expectedVersion, $assigneeId, $reason, $context);
+    }
+
     /**
-     * @param ApprovalInstanceStore::TRANSFER_TASK|ApprovalInstanceStore::ADD_SIGN $operation
+     * @param ApprovalInstanceStore::TRANSFER_TASK|ApprovalInstanceStore::ADD_SIGN|ApprovalInstanceStore::APPROVE_AND_ADD_SIGN $operation
      */
     private function assignTask(string $operation, string $instanceId, string $taskId, string $commandId, int $expectedVersion, string $assigneeId, string $reason, Context $context): ApprovalInstanceCommandResult
     {

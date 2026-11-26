@@ -20,8 +20,8 @@ use Shopwell\Core\Framework\Uuid\Uuid;
  *
  * @internal
  *
- * @phpstan-type GroupTask array{id: string, status: ApprovalTaskStatus, isPreApproval: bool}
- * @phpstan-type TaskRow array{assignee_id: string, execution_id: string, status: string, release_id: string, blocked_task_id: ?string}
+ * @phpstan-type GroupTask array{id: string, status: ApprovalTaskStatus, isAdditionalReview: bool}
+ * @phpstan-type TaskRow array{assignee_id: string, execution_id: string, status: string, release_id: string, blocked_task_id: ?string, after_task_id: ?string}
  *
  * @codeCoverageIgnore
  *
@@ -60,7 +60,7 @@ class ApprovalTaskDecisionStore
     }
 
     /**
-     * @return array{execution: ApprovalExecutionState, blockedTaskId: ?string}
+     * @return array{execution: ApprovalExecutionState, blockedTaskId: ?string, afterTaskId: ?string}
      */
     public function pendingTask(string $instanceId, string $taskId): array
     {
@@ -69,13 +69,14 @@ class ApprovalTaskDecisionStore
         return [
             'execution' => $this->requirePendingExecution($instanceId, $taskId, $task),
             'blockedTaskId' => $task['blocked_task_id'] === null ? null : Uuid::fromBytesToHex($task['blocked_task_id']),
+            'afterTaskId' => $task['after_task_id'] === null ? null : Uuid::fromBytesToHex($task['after_task_id']),
         ];
     }
 
     public function pendingPrimaryExecution(string $instanceId, string $taskId): ApprovalExecutionState
     {
         $task = $this->pendingTask($instanceId, $taskId);
-        if ($task['blockedTaskId'] !== null) {
+        if ($task['blockedTaskId'] !== null || $task['afterTaskId'] !== null) {
             throw ApprovalFlowException::primaryTaskRequired($taskId);
         }
 
@@ -106,9 +107,20 @@ class ApprovalTaskDecisionStore
         }
 
         $group = $this->group($task['execution_id']);
-        $outcome = $blockedTaskId !== null
-            ? ApprovalOutcome::Rejected
-            : $this->evaluateGroup($execution, Uuid::fromBytesToHex($task['release_id']), $taskId, $decisionStatus, $group);
+        $afterTaskId = $task['after_task_id'];
+        if (($blockedTaskId !== null || $afterTaskId !== null) && $decision === ApprovalOutcome::Rejected) {
+            $outcome = ApprovalOutcome::Rejected;
+        } else {
+            $outcome = $this->evaluateGroup(
+                $execution,
+                Uuid::fromBytesToHex($task['release_id']),
+                $taskId,
+                $afterTaskId === null,
+                $decisionStatus,
+                $group,
+            );
+        }
+
         if ($outcome !== null) {
             $updates = [...$updates, ...$this->closeGroupTasks($group, $taskId, $commandId)];
         }
@@ -131,7 +143,7 @@ class ApprovalTaskDecisionStore
     private function group(string $executionId): array
     {
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT id, status, blocked_task_id FROM approval_flow_task
+            'SELECT id, status, blocked_task_id IS NOT NULL OR after_task_id IS NOT NULL AS is_additional_review FROM approval_flow_task
              WHERE execution_id = :execution AND NOT (completion_reason <=> :transferred) ORDER BY id FOR UPDATE',
             ['execution' => $executionId, 'transferred' => ApprovalTaskCompletionReason::TRANSFERRED],
         );
@@ -139,14 +151,14 @@ class ApprovalTaskDecisionStore
         return array_map(static fn (array $row): array => [
             'id' => Uuid::fromBytesToHex($row['id']),
             'status' => ApprovalTaskStatus::from($row['status']),
-            'isPreApproval' => $row['blocked_task_id'] !== null,
+            'isAdditionalReview' => (bool) $row['is_additional_review'],
         ], $rows);
     }
 
     /**
      * @param list<GroupTask> $group
      */
-    private function evaluateGroup(ApprovalExecutionState $execution, string $releaseId, string $taskId, ApprovalTaskStatus $decision, array $group): ?ApprovalOutcome
+    private function evaluateGroup(ApprovalExecutionState $execution, string $releaseId, string $taskId, bool $isPrimary, ApprovalTaskStatus $decision, array $group): ?ApprovalOutcome
     {
         $policy = $execution->approvalPolicy;
         $version = $execution->approvalPolicyVersion;
@@ -154,25 +166,27 @@ class ApprovalTaskDecisionStore
             throw ApprovalFlowException::invalidApprovalEntry($execution->id, 'The execution is missing its approval policy.');
         }
 
-        $statuses = [$decision];
-        $hasPreApproval = false;
+        $statuses = $isPrimary ? [$decision] : [];
+        $hasOpenReview = false;
         foreach ($group as $member) {
-            if ($member['id'] === $taskId || $member['isPreApproval']) {
+            $status = $member['status'];
+            if ($member['isAdditionalReview']) {
+                if ($member['id'] !== $taskId && $status->isOpen()) {
+                    $hasOpenReview = true;
+                }
+                continue;
+            }
+            if ($member['id'] === $taskId) {
                 continue;
             }
 
-            $status = $member['status'];
-            if ($status === ApprovalTaskStatus::Blocked) {
-                $hasPreApproval = true;
-                $status = ApprovalTaskStatus::Pending;
-            }
-
-            $statuses[] = $status;
+            $statuses[] = $status === ApprovalTaskStatus::Blocked ? ApprovalTaskStatus::Pending : $status;
         }
+        // A follow-up task has an approved primary task, so the original vote set is nonempty.
+        \assert($statuses !== []);
         $outcome = $this->evaluator->evaluate($releaseId, $policy, $version, $statuses);
 
-        // The group can still veto while a preliminary review is open.
-        return $hasPreApproval && $outcome === ApprovalOutcome::Approved ? null : $outcome;
+        return $hasOpenReview && $outcome === ApprovalOutcome::Approved ? null : $outcome;
     }
 
     /**
@@ -234,7 +248,7 @@ class ApprovalTaskDecisionStore
     private function readTask(string $instanceId, string $taskId): array
     {
         $task = $this->connection->fetchAssociative(
-            'SELECT task.assignee_id, task.execution_id, task.status, task.blocked_task_id, instance.release_id
+            'SELECT task.assignee_id, task.execution_id, task.status, task.blocked_task_id, task.after_task_id, instance.release_id
              FROM approval_flow_task task INNER JOIN approval_flow_execution execution ON execution.id = task.execution_id
              INNER JOIN approval_flow_instance instance ON instance.id = execution.instance_id
              WHERE task.id = :task AND execution.instance_id = :instance FOR UPDATE',
@@ -251,6 +265,7 @@ class ApprovalTaskDecisionStore
             'status' => $task['status'],
             'release_id' => $task['release_id'],
             'blocked_task_id' => $task['blocked_task_id'],
+            'after_task_id' => $task['after_task_id'],
         ];
     }
 

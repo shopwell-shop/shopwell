@@ -4,7 +4,13 @@ import type { ApprovalDetail, ApprovalTaskAction, FormValue } from '../../servic
 import template from './sw-approval-flow-detail.html.twig';
 import './sw-approval-flow-detail.scss';
 
-type TaskActionTarget = { instanceId: string; taskId: string; expectedVersion: number; action: ApprovalTaskAction };
+type TaskActionTarget = {
+    instanceId: string;
+    taskId: string;
+    expectedVersion: number;
+    action: ApprovalTaskAction;
+    allowPostApproval: boolean;
+};
 
 type FormRow = { path: string; value: FormValue };
 
@@ -53,7 +59,11 @@ export default Shopwell.Component.wrapComponentConfig({
             return this.steps.flatMap((step) =>
                 step.tasks
                     .filter((task) => task.status === 'pending' && task.assigneeId === userId)
-                    .map((task) => ({ id: task.id, sequence: step.sequence, isPreApproval: task.blockedTaskId !== null })),
+                    .map((task) => ({
+                        id: task.id,
+                        sequence: step.sequence,
+                        isAdditionalReview: task.blockedTaskId !== null || task.afterTaskId !== null,
+                    })),
             );
         },
         backRoute() {
@@ -83,7 +93,7 @@ export default Shopwell.Component.wrapComponentConfig({
             const assignees = new Map(this.detail.tasks.map((task) => [task.id, task.assigneeId]));
             const sequences = new Map(this.detail.executions.map((execution) => [execution.id, execution.sequence]));
             const opinions = this.detail.decisions.map((decision) => ({
-                taskId: decision.taskId,
+                key: `decision-${decision.taskId}`,
                 assigneeId: decision.assigneeId,
                 label: this.$t(`sw-approval-flow.taskStatus.${decision.decision}`),
                 reason: decision.reason,
@@ -91,7 +101,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 aggregateVersion: decision.aggregateVersion,
             }));
             const returns = this.detail.returns.map((returned) => ({
-                taskId: returned.taskId,
+                key: `return-${returned.taskId}`,
                 assigneeId: assignees.get(returned.taskId),
                 label: this.$t('sw-approval-flow.detail.returnedTo', {
                     step: this.$t('sw-approval-flow.detail.step', { number: sequences.get(returned.targetExecutionId) }),
@@ -101,7 +111,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 aggregateVersion: returned.aggregateVersion,
             }));
             const transfers = this.detail.transfers.map((transfer) => ({
-                taskId: transfer.taskId,
+                key: `transfer-${transfer.taskId}`,
                 assigneeId: assignees.get(transfer.taskId),
                 label: this.$t('sw-approval-flow.detail.transferredTo', {
                     name: this.personName(assignees.get(transfer.replacementTaskId)),
@@ -111,12 +121,17 @@ export default Shopwell.Component.wrapComponentConfig({
                 aggregateVersion: transfer.aggregateVersion,
             }));
             const addSigns = this.detail.addSigns.map((entry) => ({
-                taskId: entry.taskId,
+                key: `add-sign-${entry.addedTaskId}`,
                 assigneeId: assignees.get(entry.taskId),
-                label: this.$t('sw-approval-flow.detail.addedSigner', {
-                    name: this.personName(assignees.get(entry.addedTaskId)),
-                }),
-                reason: entry.reason,
+                label: this.$t(
+                    entry.position === 'after'
+                        ? 'sw-approval-flow.detail.addedPostSigner'
+                        : 'sw-approval-flow.detail.addedSigner',
+                    {
+                        name: this.personName(assignees.get(entry.addedTaskId)),
+                    },
+                ),
+                reason: entry.position === 'after' ? null : entry.reason,
                 recordedAt: entry.addedAt,
                 aggregateVersion: entry.aggregateVersion,
             }));
@@ -151,7 +166,7 @@ export default Shopwell.Component.wrapComponentConfig({
         this.loadRevision += 1;
     },
     methods: {
-        openDecision(taskId: string, action: ApprovalTaskAction): void {
+        openDecision(taskId: string, action: ApprovalTaskAction, allowPostApproval = false): void {
             if (!this.detail) {
                 return;
             }
@@ -161,6 +176,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 taskId,
                 expectedVersion: this.detail.request.aggregateVersion,
                 action,
+                allowPostApproval,
             };
         },
         onDecisionCompleted(): void {
