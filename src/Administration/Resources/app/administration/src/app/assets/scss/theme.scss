@@ -316,9 +316,14 @@
         line-height: var(--font-line-height-xs);
     }
 
+    .sw-select.sw-single-select :is(.sw-single-select__selection-text, .sw-single-select__selection-input),
     .sw-select.sw-entity-single-select .sw-entity-single-select__selection-input {
         padding-block: calc((var(--sw-admin-control-height) - 2px - var(--font-line-height-xs)) / 2);
         line-height: var(--font-line-height-xs);
+    }
+
+    .sw-select.sw-single-select :is(.sw-single-select__selection-text, .sw-single-select__selection-input) {
+        min-height: calc(var(--sw-admin-control-height) - 2px);
     }
 
     .mt-select .mt-select__select-indicator-hitbox {
