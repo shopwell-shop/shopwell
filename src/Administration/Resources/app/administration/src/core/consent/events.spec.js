@@ -1,5 +1,7 @@
 import { ConsentEvent, dispatchConsentEvent, isConsentEvent, isConsentEventType } from './events';
 
+const consent = { name: 'extension_consent', scopeName: 'system', status: 'accepted' };
+
 describe('src/core/consent/events.ts', () => {
     beforeEach(() => {
         jest.clearAllMocks();
@@ -11,27 +13,18 @@ describe('src/core/consent/events.ts', () => {
     });
 
     it('creates a consent event with timestamp', () => {
-        const consentEvent = new ConsentEvent('consent_modal_viewed', {
-            option: ['product_analytics'],
-        });
+        const consentEvent = new ConsentEvent('consent_status_change', consent);
 
-        expect(consentEvent.eventName).toBe('consent_modal_viewed');
-        expect(consentEvent.eventProperties).toEqual({
-            option: ['product_analytics'],
-        });
+        expect(consentEvent.eventName).toBe('consent_status_change');
+        expect(consentEvent.eventProperties).toEqual(consent);
         expect(consentEvent.timestamp).toBeInstanceOf(Date);
     });
 
     it('creates consent events with strictly increasing timestamps', () => {
         jest.setSystemTime(new Date('2026-01-01T10:00:00.000Z'));
 
-        const firstEvent = new ConsentEvent('consent_modal_viewed', {
-            option: ['product_analytics'],
-        });
-        const secondEvent = new ConsentEvent('consent_option_changed', {
-            option: 'product_analytics',
-            state: 'enabled',
-        });
+        const firstEvent = new ConsentEvent('consent_status_change', consent);
+        const secondEvent = new ConsentEvent('consent_status_change', consent);
 
         expect(secondEvent.timestamp.getTime()).toBe(firstEvent.timestamp.getTime() + 1);
     });
@@ -39,40 +32,32 @@ describe('src/core/consent/events.ts', () => {
     it('dispatches consent events', () => {
         const emitSpy = jest.spyOn(Shopwell.Utils.EventBus, 'emit');
 
-        dispatchConsentEvent('consent_modal_viewed', {
-            consents_shown: ['product_analytics', 'backend_data'],
-        });
+        dispatchConsentEvent('consent_status_change', consent);
 
         expect(emitSpy).toHaveBeenCalledWith('consent', expect.any(ConsentEvent));
         expect(emitSpy.mock.calls[0][1]).toMatchObject({
-            eventName: 'consent_modal_viewed',
-            eventProperties: {
-                consents_shown: ['product_analytics', 'backend_data'],
-            },
+            eventName: 'consent_status_change',
+            eventProperties: consent,
         });
     });
 
     describe('isConsentEvent', () => {
         it('checks the prototype', () => {
-            expect(isConsentEvent(new ConsentEvent('consent_modal_viewed', { consents_shown: ['product_analytics'] }))).toBe(
-                true,
-            );
+            expect(isConsentEvent(new ConsentEvent('consent_status_change', consent))).toBe(true);
 
             expect(
                 isConsentEvent({
-                    eventName: 'consent_modal_viewed',
-                    eventProperties: { consents_shown: ['product_analytics'] },
+                    eventName: 'consent_status_change',
+                    eventProperties: consent,
                 }),
             ).toBe(false);
         });
 
         it('compares the eventName property', () => {
-            const event = new ConsentEvent('consent_modal_viewed', {
-                consents_shown: ['product_analytics'],
-            });
+            const event = new ConsentEvent('consent_status_change', consent);
 
-            expect(isConsentEventType(event, 'consent_modal_viewed')).toBe(true);
-            expect(isConsentEventType(event, 'consent_modal_decision')).toBe(false);
+            expect(isConsentEventType(event, 'consent_status_change')).toBe(true);
+            expect(isConsentEventType(event, 'unknown_event')).toBe(false);
         });
     });
 });

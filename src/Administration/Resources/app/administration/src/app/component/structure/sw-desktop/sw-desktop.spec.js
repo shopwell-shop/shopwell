@@ -149,8 +149,6 @@ async function createWrapper({ checkShopId = jest.fn(() => Promise.resolve()) } 
                 'sw-sidebar-renderer': true,
                 'sw-error-boundary': true,
                 'sw-settings-services-grant-permissions-modal': true,
-                'sw-settings-usage-data-consent-modal': true,
-                'sw-settings-usage-data-consent-modal-data-provider': true,
                 'sw-extension-floating-section': true,
                 'sw-request-consent-modal': true,
             },
@@ -277,38 +275,6 @@ describe('src/app/component/structure/sw-desktop', () => {
         await flushPromises();
 
         expect(checkShopIdSpy).not.toHaveBeenCalled();
-    });
-
-    it('should not render consent modal provider while shop ID check is pending', async () => {
-        const checkShopId = jest.fn(() => new Promise(() => {}));
-
-        const wrapper = await createWrapper({ checkShopId });
-
-        expect(checkShopId).toHaveBeenCalledTimes(1);
-        expect(wrapper.find('sw-settings-usage-data-consent-modal-data-provider-stub').exists()).toBe(false);
-    });
-
-    it('should render consent modal provider after shop ID check resolves without changes', async () => {
-        const wrapper = await createWrapper({
-            checkShopId: jest.fn(() => Promise.resolve(null)),
-        });
-
-        await flushPromises();
-
-        expect(wrapper.vm.isShopIdCheckPending).toBe(false);
-        expect(wrapper.vm.shopIdCheck).toBeNull();
-        expect(wrapper.vm.showUsageDataConsentModalDataProvider).toBe(true);
-    });
-
-    it('should not render consent modal provider while shop ID change modal is shown', async () => {
-        const wrapper = await createWrapper({
-            checkShopId: jest.fn(() => Promise.resolve({ apps: [], fingerprints: {} })),
-        });
-
-        await flushPromises();
-
-        expect(wrapper.find('sw-app-shop-id-change-modal-stub').exists()).toBe(true);
-        expect(wrapper.find('sw-settings-usage-data-consent-modal-data-provider-stub').exists()).toBe(false);
     });
 
     it('shows the APP_URL warning once no shop ID change is pending', async () => {

@@ -85,8 +85,6 @@ class AdministrationControllerTest extends TestCase
 
     private string $refreshTokenTtl;
 
-    private string $analyticsGatewayUrl;
-
     private IdsCollection $ids;
 
     protected function setUp(): void
@@ -103,7 +101,6 @@ class AdministrationControllerTest extends TestCase
         $this->serviceRegistryUrl = 'https://registry.services.shopwell.cn';
         $this->languageRepository = static::createStub(EntityRepository::class);
         $this->refreshTokenTtl = 'P1W';
-        $this->analyticsGatewayUrl = 'https://analytics-gateway.test.com';
 
         $this->ids = new IdsCollection();
     }
@@ -140,7 +137,6 @@ class AdministrationControllerTest extends TestCase
                     'refreshTokenTtl' => 7 * 86400 * 1000,
                     'productStreamIndexingEnabled' => true,
                     'hideUpdateModule' => true,
-                    'analyticsGatewayUrl' => $this->analyticsGatewayUrl,
                 ]
             );
 
@@ -775,7 +771,6 @@ class AdministrationControllerTest extends TestCase
             $fileSystemOperator ?? $this->fileSystemOperator,
             $this->serviceRegistryUrl,
             $languageRepository ?? $this->languageRepository,
-            $this->analyticsGatewayUrl,
             $customerEmailUniqueChecker,
             $this->refreshTokenTtl,
         );

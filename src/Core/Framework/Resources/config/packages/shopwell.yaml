@@ -1,7 +1,6 @@
 parameters:
     default_cdn_strategy: "id"
     env(APP_URL): ''
-    env(PRODUCT_ANALYTICS_GATEWAY_URL): 'https://product-analytics-gateway.services.shopwell.cn'
     APP_URL: "%env(string:APP_URL)%"
     env(REDIS_PREFIX): ''
     env(SHOPWELL_DISABLE_UPDATE_CHECK): ''
@@ -753,13 +752,6 @@ shopwell:
 
     stock:
         enable_stock_management: true
-
-    usage_data:
-        collection_enabled: true
-        gateway:
-            dispatch_enabled: true
-            base_uri: 'https://data.shopwell.cn'
-            batch_size: 50
 
     feature_toggle:
         enable: true

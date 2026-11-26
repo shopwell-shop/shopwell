@@ -45,8 +45,8 @@ describe('src/app/init/tabs.init', () => {
                 component: { template: '<div></div>' },
             },
             {
-                name: 'sw.settings.usage.data.index',
-                path: '/sw/settings/usage/data/index',
+                name: 'sw.settings.example.index',
+                path: '/sw/settings/example/index',
                 component: { template: '<div></div>' },
             },
             {
@@ -89,11 +89,11 @@ describe('src/app/init/tabs.init', () => {
             },
         });
 
-        Shopwell.Module.register('sw-settings-usage-data', {
+        Shopwell.Module.register('sw-settings-example', {
             type: 'core',
-            name: 'usage-data',
-            title: 'sw-settings-usage-data.general.mainMenuItemGeneral',
-            description: 'sw-settings-usage-data.general.description',
+            name: 'settings-example',
+            title: 'sw-settings-example.general.mainMenuItemGeneral',
+            description: 'sw-settings-example.general.description',
             version: '1.0.0',
             targetVersion: '1.0.0',
             color: 'var(--sw-color-module-neutral-default)',
@@ -102,18 +102,18 @@ describe('src/app/init/tabs.init', () => {
             entity: 'store_settings',
             routes: {
                 index: {
-                    component: 'sw-settings-usage-data',
+                    component: 'sw-settings-example',
                     path: 'index',
                     meta: {
                         // Do not use parentPath here to test the fallback
                         privilege: 'system.system_config',
                     },
                     redirect: {
-                        name: 'sw.settings.usage.data.index.general',
+                        name: 'sw.settings.example.index.general',
                     },
                     children: {
                         general: {
-                            component: 'sw-settings-usage-data-general',
+                            component: 'sw-settings-example-general',
                             path: 'general',
                             meta: {
                                 parentPath: 'sw.settings.index.system',
@@ -202,13 +202,13 @@ describe('src/app/init/tabs.init', () => {
         await Shopwell.Application._resolveViewInitialized();
 
         // Visit the route and expect that the interceptor redirects the route
-        await routerMock.push('/sw/settings/usage/data/index/route-example-component-section-id');
+        await routerMock.push('/sw/settings/example/index/route-example-component-section-id');
 
         // Check if route was created correctly
-        expect(routerMock.resolve('/sw/settings/usage/data/index/route-example-component-section-id').matched[1]).toEqual(
+        expect(routerMock.resolve('/sw/settings/example/index/route-example-component-section-id').matched[1]).toEqual(
             expect.objectContaining({
-                name: 'sw.settings.usage.data.index.route-example-component-section-id',
-                path: '/sw/settings/usage/data/index/route-example-component-section-id',
+                name: 'sw.settings.example.index.route-example-component-section-id',
+                path: '/sw/settings/example/index/route-example-component-section-id',
             }),
         );
     });
@@ -259,18 +259,18 @@ describe('src/app/init/tabs.init', () => {
         await Shopwell.Application._resolveViewInitialized();
 
         // Visit the route and expect that the interceptor redirects the route
-        await routerMock.push('/sw/settings/usage/data/index/route-example-component-section-id');
+        await routerMock.push('/sw/settings/example/index/route-example-component-section-id');
 
         // Check if route was created correctly
-        expect(routerMock.resolve('/sw/settings/usage/data/index/route-example-component-section-id').matched[1]).toEqual(
+        expect(routerMock.resolve('/sw/settings/example/index/route-example-component-section-id').matched[1]).toEqual(
             expect.objectContaining({
                 meta: expect.objectContaining({
-                    parentPath: 'sw.settings.usage.data.index',
+                    parentPath: 'sw.settings.example.index',
                     $module: expect.objectContaining({
                         type: 'core',
-                        name: 'usage-data',
-                        title: 'sw-settings-usage-data.general.mainMenuItemGeneral',
-                        description: 'sw-settings-usage-data.general.description',
+                        name: 'settings-example',
+                        title: 'sw-settings-example.general.mainMenuItemGeneral',
+                        description: 'sw-settings-example.general.description',
                         version: '1.0.0',
                         targetVersion: '1.0.0',
                         color: 'var(--sw-color-module-neutral-default)',

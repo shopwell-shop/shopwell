@@ -26,7 +26,7 @@ The actual sequence (simplified) derived from `index.ts`, `core/shopwell.ts`, `a
 3. `index.ts` then dynamically imports `app/main.ts` which:
    * Registers pre-initializers (`init-pre`: `apiServices`, `state`, `store`).
    * Registers main initializers (`init`: router, http client, repository factory, locale, base components, directives, filters, core module routes, context, shortcuts, etc.).
-   * Registers post-initializers (`init-post`: language loader, user information, worker, usage-data).
+   * Registers post-initializers (`init-post`: language loader, user information, worker).
    * Registers many service providers (feature, loginService, menuService, privileges, acl, entityMapping, etc.).
    * Creates & assigns the view adapter (VueAdapter) to `Application`.
 4. `index.ts` calls `window.startApplication()` (mapped to `Shopwell.Application.start(config)` by the shell) passing runtime contexts.

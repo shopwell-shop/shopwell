@@ -2,6 +2,11 @@
 
 ## Core
 
+### Usage data collection removed
+
+Shopwell removed the Administration data-sharing settings and stopped sending shop entity data and Administration usage analytics to the Shopwell gateways.
+Remove any `shopwell.usage_data` configuration and references to the `backend_data` and `product_analytics` consents.
+
 ### Approval Flow wakes progression after a decision
 
 The Administration decision action asks the existing async Messenger worker to advance the affected approval instance after the decision commits.

@@ -66,17 +66,6 @@ When scope implementations cannot resolve to an ID from the context, they must t
    - Identifier: literal `system` (global scope).
    - Actor: the current Admin API user id who performed the action.
 
- ## Bundled consents
- - Backend data
-   - File: `src/Core/System/Consent/Definition/BackendData.php`
-   - Scope: `system`
-   - Description: System-wide consent to collect or process backend-related data.
-
- - ProductAnalytics
-   - File: `src/Core/System/Consent/Definition/ProductAnalytics.php`
-   - Scope: `admin_user`
-   - Description: Per-admin-user consent for Admin usage tracking.
-
 ## PHP API's
 
 The main API of the module is the `ConsentService` class.

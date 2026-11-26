@@ -1,26 +1,6 @@
 .sw-settings-index {
     &__card-view {
         background-color: var(--color-elevation-surface-default);
-
-        /**
-        * @deprecated tag:v6.8.0 - Will be removed
-        */
-        .sw-settings__content-rename-banner {
-            margin: -16px auto 32px;
-            align-items: center;
-        }
-
-        .sw-settings__content-change-notices {
-            margin: -16px auto 32px;
-
-            .sw-dismissible-notices__notice {
-                align-items: center;
-
-                &:not(:last-child) {
-                    margin-bottom: var(--scale-size-16);
-                }
-            }
-        }
     }
 
     .sw-settings__card--hero {

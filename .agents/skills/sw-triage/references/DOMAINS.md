@@ -36,7 +36,7 @@ Then map the package key → label using the table below.
 | `discovery` | `domain/discovery` | |
 | `checkout` | `domain/checkout` | |
 | `after-sales` | `domain/crm-after-sales` | Naming mismatch on purpose: package is `after-sales`, label is `crm-after-sales`. |
-| `data-services` | `service/data-intelligence` | Currently only `src/Core/System/Consent/`, `src/Core/System/UsageData/`, and a few migrations carry this key. |
+| `data-services` | `service/data-intelligence` | Currently only `src/Core/System/Consent/` and a few migrations carry this key. |
 | `fundamentals@framework` | `domain/framework` | "Fundamentals" topic currently owned by the framework team. |
 | `fundamentals@discovery` | `domain/discovery` | "Fundamentals" topic currently owned by the discovery team (Country, Language). |
 | `fundamentals@after-sales` | `domain/crm-after-sales` | "Fundamentals" topic currently owned by the after-sales team (ImportExport, Rule). |
@@ -77,7 +77,7 @@ The Package distribution per top-level directory (counts from `rg "#\[Package\("
 
 | Subdir | Dominant package | Label |
 |---|---|---|
-| `Consent/`, `UsageData/` | data-services | `service/data-intelligence` |
+| `Consent/` | data-services | `service/data-intelligence` |
 | `Country/` | fundamentals@discovery | `domain/discovery` |
 | `Currency/` | fundamentals@framework | `domain/framework` |
 | `CustomEntity/`, `CustomField/` | framework | `domain/framework` |
@@ -160,7 +160,7 @@ These labels exist on `shopwell/shopwell` but have no `#[Package(...)]` counterp
 - **Currencies** → backend `src/Core/System/Currency/` is `fundamentals@framework` → `domain/framework`; admin `sw-settings-currency` is also `fundamentals@framework` → `domain/framework`. Consistent.
 - **Tags** → backend `src/Core/System/Tag/` is `fundamentals@framework` → `domain/framework`. BUT admin `sw-settings-tag` is `inventory` → `domain/inventory`. **Read the marker on the touched file.**
 - **NumberRange** → backend is `framework`; admin `sw-settings-number-range` is `inventory`. Same split as Tags.
-- **UsageData / Consent** → backend `src/Core/System/UsageData/` and `Consent/` are `data-services` → `service/data-intelligence`. BUT admin `sw-settings-usage-data` is `framework` → `domain/framework`.
+- **Consent** → `src/Core/System/Consent/` → `data-services` → `service/data-intelligence`.
 - **Languages, Countries** → backend `src/Core/System/Language/` and `Country/` are `fundamentals@discovery` → `domain/discovery`. Admin `sw-settings-language` and `sw-settings-country` likewise discovery. Consistent.
 - **Customer Groups** → both backend and admin (`sw-settings-customer-group`) are `discovery` → `domain/discovery`.
 - **Theme** → compilation/config/build (`src/Storefront/Theme/`) is `framework`. Theme **management UI** in Admin follows the marker on the specific module.

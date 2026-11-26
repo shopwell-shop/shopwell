@@ -61,7 +61,6 @@ class MessageGroupResolver
         'Storefront\\Theme\\' => 'system', // theme compilation
         'MessageQueue\\ScheduledTask\\Register' => 'system',
         'Service\\Message\\' => 'system',
-        'System\\UsageData\\' => 'system',
     ];
 
     public function __construct(private readonly LabelMappingRegistry $mappings)

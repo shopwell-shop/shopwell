@@ -17,30 +17,30 @@ class ConsentDefinitionRegistryTest extends TestCase
 {
     public function testAllReturnsDefinitionsKeyedByName(): void
     {
-        $backendData = new TestDefinition('backend_data', 'system');
-        $productAnalytics = new TestDefinition('product_analytics', 'admin_user');
-        $registry = new ConsentDefinitionRegistry([$backendData, $productAnalytics]);
+        $systemConsent = new TestDefinition('system_consent', 'system');
+        $userConsent = new TestDefinition('user_consent', 'admin_user');
+        $registry = new ConsentDefinitionRegistry([$systemConsent, $userConsent]);
 
         static::assertSame([
-            'backend_data' => $backendData,
-            'product_analytics' => $productAnalytics,
+            'system_consent' => $systemConsent,
+            'user_consent' => $userConsent,
         ], $registry->all());
     }
 
     public function testGetReturnsDefinitionByName(): void
     {
-        $backendData = new TestDefinition('backend_data', 'system');
-        $registry = new ConsentDefinitionRegistry([$backendData]);
+        $systemConsent = new TestDefinition('system_consent', 'system');
+        $registry = new ConsentDefinitionRegistry([$systemConsent]);
 
-        static::assertSame($backendData, $registry->get('backend_data'));
+        static::assertSame($systemConsent, $registry->get('system_consent'));
     }
 
     public function testGetThrowsIfDefinitionDoesNotExist(): void
     {
         $registry = new ConsentDefinitionRegistry([]);
 
-        $this->expectExceptionObject(ConsentException::notFound('backend_data'));
+        $this->expectExceptionObject(ConsentException::notFound('system_consent'));
 
-        $registry->get('backend_data');
+        $registry->get('system_consent');
     }
 }

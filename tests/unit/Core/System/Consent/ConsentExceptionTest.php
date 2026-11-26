@@ -71,13 +71,13 @@ class ConsentExceptionTest extends TestCase
 
     public function testInvalidRevision(): void
     {
-        $e = ConsentException::invalidRevision('product_analytics', '1.0.0', '2.0.0');
+        $e = ConsentException::invalidRevision('user_consent', '1.0.0', '2.0.0');
 
         static::assertSame(Response::HTTP_BAD_REQUEST, $e->getStatusCode());
         static::assertSame(ConsentException::INVALID_REVISION, $e->getErrorCode());
-        static::assertSame('Cannot accept consent "product_analytics" for revision "1.0.0". The latest revision is "2.0.0".', $e->getMessage());
+        static::assertSame('Cannot accept consent "user_consent" for revision "1.0.0". The latest revision is "2.0.0".', $e->getMessage());
         static::assertSame([
-            'consent' => 'product_analytics',
+            'consent' => 'user_consent',
             'providedRevision' => '1.0.0',
             'latestRevision' => '2.0.0',
         ], $e->getParameters());

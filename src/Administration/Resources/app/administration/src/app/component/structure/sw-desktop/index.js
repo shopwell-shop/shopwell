@@ -52,10 +52,6 @@ export default {
             return Shopwell.Store.get('context').app.config.settings?.enableStagingMode === true;
         },
 
-        showUsageDataConsentModalDataProvider() {
-            return !this.isShopIdCheckPending && this.shopIdCheck === null;
-        },
-
         showWrongAppUrlModal() {
             return !this.isShopIdCheckPending && this.shopIdCheck === null;
         },

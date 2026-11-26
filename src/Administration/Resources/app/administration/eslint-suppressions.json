@@ -1988,7 +1988,7 @@
   },
   "src/app/component/structure/sw-desktop/sw-desktop.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 15
+      "count": 12
     }
   },
   "src/app/component/structure/sw-discard-changes-modal/index.js": {
@@ -2528,14 +2528,6 @@
   },
   "src/app/init-post/language.init.ts": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
-    }
-  },
-  "src/app/init-post/product-analytics.init.ts": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     }
   },
@@ -4440,7 +4432,7 @@
   },
   "src/core/service/util.service.ts": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 6
+      "count": 5
     }
   },
   "src/core/service/utils/debug.utils.ts": {
@@ -11402,16 +11394,6 @@
       "count": 15
     }
   },
-  "src/module/sw-settings-usage-data/component/sw-settings-usage-data-consent-modal/sw-settings-usage-data-consent-modal.spec/opt-out-info.spec.js": {
-    "sw-test-rules/no-vm-access": {
-      "count": 1
-    }
-  },
-  "src/module/sw-settings-usage-data/page/sw-settings-usage-data/sw-settings-usage-data.spec.js": {
-    "sw-test-rules/no-vm-access": {
-      "count": 1
-    }
-  },
   "src/module/sw-settings-user-permission/index.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 2
@@ -11499,17 +11481,12 @@
       "count": 2
     }
   },
-  "src/module/sw-settings/page/sw-settings-index/index.ts": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    }
-  },
   "src/module/sw-settings/page/sw-settings-index/sw-settings-index.spec.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
     "sw-test-rules/no-vm-access": {
-      "count": 23
+      "count": 15
     }
   },
   "src/module/sw-sso-error/index.js": {

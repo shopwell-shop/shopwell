@@ -1,6 +1,3 @@
-parameters:
-    env(PRODUCT_ANALYTICS_GATEWAY_URL): ''
-
 shopwell:
     filesystem:
         private:

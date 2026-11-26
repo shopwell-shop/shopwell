@@ -7,7 +7,7 @@ import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import TimezoneService from 'src/core/service/timezone.service';
-import useAdminLayout from 'src/app/composables/use-admin-layout';
+import useAdminLayout, { USER_NAVIGATION_LAYOUT_CONFIG_KEY } from 'src/app/composables/use-admin-layout';
 import useTheme, { USER_THEME_CONFIG_KEY } from 'src/app/composables/use-theme';
 import useModuleIconColors, { USER_MODULE_ICON_COLORS_CONFIG_KEY } from 'src/app/composables/use-module-icon-colors';
 import 'src/module/sw-profile/store/sw-profile.store';
@@ -222,7 +222,7 @@ describe('src/module/sw-profile/page/sw-profile-index', () => {
 
         const tabItems = wrapper.findAllComponents({ name: 'sw-tabs-item' });
 
-        expect(tabItems).toHaveLength(4);
+        expect(tabItems).toHaveLength(3);
         expect(tabItems[0].props('route')).toStrictEqual({ name: 'sw.profile.index.general' });
         expect(tabItems[0].props('title')).toBe('sw-profile.tabGeneral.title');
         expect(tabItems[0].text()).toBe('sw-profile.tabGeneral.title');
@@ -231,13 +231,9 @@ describe('src/module/sw-profile/page/sw-profile-index', () => {
         expect(tabItems[1].props('title')).toBe('sw-profile.tabSearchPreferences.title');
         expect(tabItems[1].text()).toBe('sw-profile.tabSearchPreferences.title');
 
-        expect(tabItems[2].props('route')).toStrictEqual({ name: 'sw.profile.index.privacyPreferences' });
-        expect(tabItems[2].props('title')).toBe('sw-profile.tabPrivacyPreferences.title');
-        expect(tabItems[2].text()).toBe('sw-profile.tabPrivacyPreferences.title');
-
-        expect(tabItems[3].props('route')).toStrictEqual({ name: 'sw.profile.index.oauth2Login' });
-        expect(tabItems[3].props('title')).toBe('sw-profile.tabOAuth2Login.title');
-        expect(tabItems[3].text()).toBe('sw-profile.tabOAuth2Login.title');
+        expect(tabItems[2].props('route')).toStrictEqual({ name: 'sw.profile.index.oauth2Login' });
+        expect(tabItems[2].props('title')).toBe('sw-profile.tabOAuth2Login.title');
+        expect(tabItems[2].text()).toBe('sw-profile.tabOAuth2Login.title');
     });
 
     it('should render meteor tabs when the major feature flag is active', async () => {
@@ -262,11 +258,6 @@ describe('src/module/sw-profile/page/sw-profile-index', () => {
                 onClick: expect.any(Function),
             }),
             expect.objectContaining({
-                label: 'sw-profile.tabPrivacyPreferences.title',
-                name: 'sw.profile.index.privacyPreferences',
-                onClick: expect.any(Function),
-            }),
-            expect.objectContaining({
                 label: 'sw-profile.tabOAuth2Login.title',
                 name: 'sw.profile.index.oauth2Login',
                 onClick: expect.any(Function),
@@ -283,13 +274,13 @@ describe('src/module/sw-profile/page/sw-profile-index', () => {
         await flushPromises();
 
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
-        const privacyTab = tabs.props('items').find((item) => {
-            return item.name === 'sw.profile.index.privacyPreferences';
+        const oauthTab = tabs.props('items').find((item) => {
+            return item.name === 'sw.profile.index.oauth2Login';
         });
 
-        privacyTab.onClick();
+        oauthTab.onClick();
 
-        expect(routerPush).toHaveBeenCalledWith({ name: 'sw.profile.index.privacyPreferences' });
+        expect(routerPush).toHaveBeenCalledWith({ name: 'sw.profile.index.oauth2Login' });
     });
 
     it('should not be able to save own user', async () => {
@@ -503,7 +494,9 @@ describe('src/module/sw-profile/page/sw-profile-index', () => {
 
         beforeEach(async () => {
             Shopwell.Store.get('session').currentUser = { id: '87923' };
-            Shopwell.Service('userConfigService').search.mockResolvedValue({ data: {} });
+            Shopwell.Service('userConfigService').search.mockResolvedValue({
+                data: { [USER_NAVIGATION_LAYOUT_CONFIG_KEY]: { layout: 'top' } },
+            });
             await useAdminLayout().loadUserLayout();
         });
 

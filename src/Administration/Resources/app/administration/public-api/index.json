@@ -10860,12 +10860,6 @@
                 "sw_profile_index_oauth2_login_remove_modal_footer_confirm"
             ]
         },
-        "sw-profile-index-privacy-preferences": {
-            "file": "module/sw-profile/view/sw-profile-index-privacy-preferences",
-            "visibility": "private",
-            "extends": null,
-            "blocks": []
-        },
         "sw-profile-index-search-preferences": {
             "file": "module/sw-profile/view/sw-profile-index-search-preferences",
             "visibility": "private",
@@ -15368,34 +15362,6 @@
             "blocks": [
                 "sw_settings_units"
             ]
-        },
-        "sw-settings-usage-data": {
-            "file": "module/sw-settings-usage-data/page/sw-settings-usage-data",
-            "visibility": "private",
-            "extends": null,
-            "blocks": [
-                "sw_settings_usage_data"
-            ]
-        },
-        "sw-settings-usage-data-consent-modal-data-provider": {
-            "file": "module/sw-settings-usage-data/component/sw-settings-usage-data-consent-modal-data-provider",
-            "visibility": "private",
-            "extends": null,
-            "blocks": []
-        },
-        "sw-settings-usage-data-general": {
-            "file": "module/sw-settings-usage-data/view/sw-settings-usage-data-general",
-            "visibility": "private",
-            "extends": null,
-            "blocks": [
-                "sw_settings_usage_data_general"
-            ]
-        },
-        "sw-settings-usage-data-profile-consent": {
-            "file": "module/sw-settings-usage-data/component/sw-settings-usage-data-profile-consent",
-            "visibility": "private",
-            "extends": null,
-            "blocks": []
         },
         "sw-settings-user-permission": {
             "file": "module/sw-settings-user-permission/page/sw-settings-user-permission",

@@ -81,7 +81,6 @@ const modules = [
     'sw-settings-tag',
     'sw-settings-tax',
     'sw-settings-units',
-    'sw-settings-usage-data',
     'sw-settings-user-permission',
     'sw-user',
 ];
@@ -122,6 +121,14 @@ describe('business navigation with approval and content articles', () => {
             };
         });
     }
+
+    it('keeps product units in settings after removing usage data', () => {
+        const menuIds = entries().map(({ id }) => id);
+
+        expect(menuIds).toContain('sw-settings-units');
+        expect(menuIds).not.toContain('sw-settings-usage-data');
+        expect(Shopwell.Module.getModuleRegistry().has('sw-settings-usage-data')).toBe(false);
+    });
 
     it('binds every XML page to a registered route with the matching navigation permission', () => {
         const registeredRoutes = new Set(

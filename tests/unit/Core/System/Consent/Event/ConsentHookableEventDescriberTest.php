@@ -20,15 +20,15 @@ class ConsentHookableEventDescriberTest extends TestCase
     public function testResolveReturnsConsentWebhookPrivileges(): void
     {
         $resolver = new ConsentHookableEventDescriber(new ConsentDefinitionRegistry([
-            new TestDefinition('backend_data', 'system'),
-            new TestDefinition('product_analytics', 'admin_user'),
+            new TestDefinition('system_consent', 'system'),
+            new TestDefinition('user_consent', 'admin_user'),
         ]));
 
         static::assertEquals([
-            new HookableEventDescription('consent.backend_data.accepted', 'Fires when the backend_data consent is accepted.', ['consent:backend_data:read']),
-            new HookableEventDescription('consent.backend_data.revoked', 'Fires when the backend_data consent is revoked.', ['consent:backend_data:read']),
-            new HookableEventDescription('consent.product_analytics.accepted', 'Fires when the product_analytics consent is accepted.', ['consent:product_analytics:read']),
-            new HookableEventDescription('consent.product_analytics.revoked', 'Fires when the product_analytics consent is revoked.', ['consent:product_analytics:read']),
+            new HookableEventDescription('consent.system_consent.accepted', 'Fires when the system_consent consent is accepted.', ['consent:system_consent:read']),
+            new HookableEventDescription('consent.system_consent.revoked', 'Fires when the system_consent consent is revoked.', ['consent:system_consent:read']),
+            new HookableEventDescription('consent.user_consent.accepted', 'Fires when the user_consent consent is accepted.', ['consent:user_consent:read']),
+            new HookableEventDescription('consent.user_consent.revoked', 'Fires when the user_consent consent is revoked.', ['consent:user_consent:read']),
         ], $resolver->describe());
     }
 }

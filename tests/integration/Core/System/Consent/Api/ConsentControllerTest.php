@@ -2,6 +2,7 @@
 
 namespace Shopwell\Tests\Integration\Core\System\Consent\Api;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
@@ -41,15 +42,24 @@ class ConsentControllerTest extends TestCase
         static::assertSame(Response::HTTP_NOT_FOUND, $browser->getResponse()->getStatusCode());
     }
 
-    public function testAcceptConsentRejectsExplicitRevisionForNonRevisionedConsent(): void
+    #[DataProvider('removedUsageDataConsents')]
+    public function testRemovedUsageDataConsentCannotBeAccepted(string $consent): void
     {
         $browser = $this->getBrowser(true);
         $browser->jsonRequest('POST', '/api/consents/accept', [
-            'consent' => 'backend_data',
-            'revision' => '1.0.0',
+            'consent' => $consent,
         ]);
 
-        static::assertSame(Response::HTTP_BAD_REQUEST, $browser->getResponse()->getStatusCode());
+        static::assertSame(Response::HTTP_NOT_FOUND, $browser->getResponse()->getStatusCode());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function removedUsageDataConsents(): iterable
+    {
+        yield 'shop entity data' => ['backend_data'];
+        yield 'Administration usage analytics' => ['product_analytics'];
     }
 
     public function testRevokeConsentRequiresAuthentication(): void

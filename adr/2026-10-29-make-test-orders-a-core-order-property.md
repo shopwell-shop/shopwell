@@ -79,7 +79,7 @@ What a test order changes, all keyed on `order.isTest`:
   Mail templates get the flag and print a test marker.
 * **Admin.** A badge in the order list, shown by default, with a filter to hide them.
   A banner in the detail, the dashboard statistics exclude test orders, and sales channels get an "open storefront in test mode" button.
-* **Analytics and GMV.** Usage data collection, Shopwell Analytics and Commercial's licensing turnover report, the GMV collection, skip test orders.
+* **Analytics and GMV.** Shopwell Analytics and Commercial's licensing turnover report, the GMV collection, skip test orders.
   The GMV collectors filter on the column instead of the SaaS custom field they check today.
 
 Deferred to later iterations: a sales channel setting that marks every order in the channel as a test order and lets a test session pass maintenance mode, a cleanup action that deletes all test orders before go-live, and the Rufus switch-over.

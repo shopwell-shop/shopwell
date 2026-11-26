@@ -4,7 +4,6 @@
  * @sw-package framework
  */
 import { mount } from '@vue/test-utils';
-import { allowDeprecation } from 'test/_helper_/deprecations';
 
 async function createWrapper(
     privileges = [
@@ -147,7 +146,6 @@ async function createWrapper(
                         template: '<a><slot></slot></a>',
                     },
                     'sw-extension-component-section': true,
-                    'sw-dismissible-notices': true,
                 },
                 provide: {
                     acl: {
@@ -165,7 +163,6 @@ async function createWrapper(
 
 describe('module/sw-settings/page/sw-settings-index', () => {
     beforeEach(async () => {
-        allowDeprecation('sw-settings-index.onCloseSettingRenameBanner() is deprecated');
         Shopwell.Store.get('settingsItems').settingsGroups = {};
         Shopwell.Store.get('adminMenuConfig').$reset();
         jest.spyOn(Shopwell.Store.get('adminMenuConfig'), 'loadVisibleTree').mockResolvedValue();
@@ -389,128 +386,11 @@ describe('module/sw-settings/page/sw-settings-index', () => {
         expect(barSetting).toBeDefined();
     });
 
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed
-     */
-    // @deprecated tag:v6.8.0 - The test will be removed with the settings rename banner.
-    it.deprecated('v6.8.0.0')('should load user config for banner on created', async () => {
-        await createWrapper();
-
-        expect(Shopwell.Service('userConfigService').search).toHaveBeenCalledWith(['settings.hideRenameBanner']);
-    });
-
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed
-     */
-    // @deprecated tag:v6.8.0 - The test will be removed with the settings rename banner.
-    it.deprecated('v6.8.0.0')('should show banner by default when no config is set', async () => {
+    it('renders settings without a rename notice', async () => {
         const wrapper = await createWrapper();
 
-        await flushPromises();
-
-        expect(wrapper.vm.hideSettingRenameBanner).toBe(false);
+        expect(wrapper.find('.sw-settings__content-change-notices').exists()).toBe(false);
     });
-
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed
-     */
-    // @deprecated tag:v6.8.0 - The test will be removed with the settings rename banner.
-    it.deprecated('v6.8.0.0')('should hide banner when config is set to true', async () => {
-        Shopwell.Service('userConfigService').search.mockResolvedValueOnce({
-            data: {
-                'settings.hideRenameBanner': {
-                    value: true,
-                },
-            },
-        });
-        const wrapper = await createWrapper();
-
-        await flushPromises();
-
-        expect(wrapper.vm.hideSettingRenameBanner).toBe(true);
-    });
-
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed
-     */
-    // @deprecated tag:v6.8.0 - The test will be removed with the settings rename banner.
-    it.deprecated('v6.8.0.0')('should show banner when config is set to false', async () => {
-        Shopwell.Service('userConfigService').search.mockResolvedValueOnce({
-            data: {
-                'settings.hideRenameBanner': {
-                    value: false,
-                },
-            },
-        });
-        const wrapper = await createWrapper();
-
-        await flushPromises();
-
-        expect(wrapper.vm.hideSettingRenameBanner).toBe(false);
-    });
-
-    /**
-     * @deprecated tag:v6.8.0 - Will be removed
-     */
-    // @deprecated tag:v6.8.0 - The test will be removed with the settings rename banner.
-    it.deprecated('v6.8.0.0')('should toggle banner visibility and save config', async () => {
-        Shopwell.Service('userConfigService').search.mockResolvedValueOnce({
-            data: {
-                'settings.hideRenameBanner': {
-                    value: true,
-                },
-            },
-        });
-        const wrapper = await createWrapper();
-
-        await flushPromises();
-
-        expect(wrapper.vm.hideSettingRenameBanner).toBe(true);
-
-        await wrapper.vm.onCloseSettingRenameBanner();
-
-        expect(wrapper.vm.hideSettingRenameBanner).toBe(true);
-        expect(Shopwell.Service('userConfigService').upsert).toHaveBeenCalledWith({
-            'settings.hideRenameBanner': {
-                value: true,
-            },
-        });
-    });
-
-    // @deprecated tag:v6.8.0 - The test will be removed with the settings rename notice.
-    it.deprecated('v6.8.0.0')('provides the change notices with the version they can be removed with', async () => {
-        const wrapper = await createWrapper();
-
-        expect(wrapper.vm.changeNotices).toEqual([
-            {
-                key: 'sw-settings.index.textSettingRenameBanner',
-                deprecationVersion: 'v6.8.0.0',
-            },
-        ]);
-    });
-
-    /**
-     * @deprecated tag:v6.8.0 - Do NOT delete this test, it guards every future change notice.
-     * At v6.8: delete the `sw-settings.index.textSettingRenameBanner` entry from
-     * `sw-settings-index/index.ts` plus its snippet, then lower this back to a plain `it()`.
-     * It is skipped under the flag because it is designed to fail once a notice's version has
-     * arrived, and the entry cannot be removed before the major ships.
-     */
-    it.deprecated('v6.8.0.0')(
-        'fails once a change notice reached its deprecation version (delete the entry then)',
-        async () => {
-            const wrapper = await createWrapper();
-
-            const outdated = wrapper.vm.changeNotices
-                .filter((notice) => Shopwell.Feature.isActive(notice.deprecationVersion))
-                .map((notice) => notice.key);
-
-            expect(
-                outdated,
-                `Deprecated settings messages not removed! Please remove the outdated notices from 'sw-settings-index/index.ts': ${outdated.join(', ')}`,
-            ).toEqual([]);
-        },
-    );
 
     describe('search functionality', () => {
         it('should filter items based on search term (term is part of label, case insensitive, white space around)', async () => {

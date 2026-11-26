@@ -6,7 +6,6 @@ use Shopwell\Core\System\Consent\Api\ConsentController;
 use Shopwell\Core\System\Consent\ConsentDefinitionRegistry;
 use Shopwell\Core\System\Consent\ConsentRepository;
 use Shopwell\Core\System\Consent\ConsentScope;
-use Shopwell\Core\System\Consent\Definition;
 use Shopwell\Core\System\Consent\Event\ConsentHookableEventDescriber;
 use Shopwell\Core\System\Consent\Log\ConsentChangedSubscriber;
 use Shopwell\Core\System\Consent\Log\ConsentLogInterface;
@@ -53,12 +52,6 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(ConsentScope\AdminUser::class)
         ->tag('shopwell.consent.scope');
-
-    $services->set(Definition\BackendData::class)
-        ->tag('shopwell.consent.definition');
-
-    $services->set(Definition\ProductAnalytics::class)
-        ->tag('shopwell.consent.definition');
 
     $services->set(ConsentLogInterface::class)
         ->class(DatabaseLog::class)

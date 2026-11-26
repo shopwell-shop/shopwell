@@ -46,7 +46,6 @@ describe('desktop layout switching', () => {
                     'sw-request-consent-modal': true,
                     'sw-ui-shell-update-2026-modal': true,
                     'sw-settings-services-grant-permissions-modal': true,
-                    'sw-settings-usage-data-consent-modal-data-provider': true,
                 },
             },
         });

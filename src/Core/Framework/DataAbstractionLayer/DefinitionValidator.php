@@ -117,7 +117,6 @@ class DefinitionValidator
         'payment_token',
         'refresh_token',
         'oauth_auth_code',
-        'usage_data_entity_deletion',
         'one_time_tasks',
         'invalidation_tags',
         'subscription_cart',

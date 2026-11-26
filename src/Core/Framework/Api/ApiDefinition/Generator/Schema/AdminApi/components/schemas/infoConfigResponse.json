@@ -129,7 +129,7 @@
               },
               "firstMigrationDate": {
                 "type": ["string", "null"],
-                "description": "Timestamp of the first executed migration in ISO-8601 UTC format, used for Product Analytics consent eligibility."
+                "description": "Timestamp of the first executed migration in ISO-8601 UTC format."
               },
               "private_allowed_extensions": {
                 "type": "array",

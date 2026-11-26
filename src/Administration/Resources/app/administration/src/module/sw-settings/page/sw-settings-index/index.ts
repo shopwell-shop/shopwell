@@ -10,18 +10,14 @@ const { hasOwnProperty } = Shopwell.Utils.object;
 
 type SettingsItemHere = SettingsNavigationItem;
 
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
+// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations -- Keep the existing public settings page.
 export default Shopwell.Component.wrapComponentConfig({
     template,
 
-    inject: ['acl', 'feature'],
+    inject: ['acl'],
 
     data() {
         return {
-            /**
-             * @deprecated tag:v6.8.0 - Will be removed without replacement
-             */
-            hideSettingRenameBanner: true,
             searchQuery: '',
         };
     },
@@ -38,20 +34,6 @@ export default Shopwell.Component.wrapComponentConfig({
     },
 
     computed: {
-        /**
-         * Dismissible change notices shown at the top of the settings overview. Each entry carries the
-         * `deprecationVersion` it becomes obsolete with. Once that version is reached, DELETE the entry
-         * here — it is no longer relevant.
-         */
-        changeNotices(): { key: string; deprecationVersion: string }[] {
-            return [
-                {
-                    key: 'sw-settings.index.textSettingRenameBanner',
-                    deprecationVersion: 'v6.8.0.0',
-                },
-            ];
-        },
-
         configuredSettingsGroups(): Record<string, SettingsNavigationItem[]> {
             const store = Shopwell.Store.get('adminMenuConfig');
             return buildSettingsNavigation(
@@ -172,13 +154,6 @@ export default Shopwell.Component.wrapComponentConfig({
 
     methods: {
         createdComponent() {
-            // @deprecated tag:v6.8.0 - Remove together with getUserConfig()
-            if (!Shopwell.Feature.isActive('v6.8.0.0')) {
-                Shopwell.Feature.silence('V6_8_0_0', () => {
-                    void this.getUserConfig();
-                });
-            }
-
             void Shopwell.Store.get('whatsNew').load();
         },
 
@@ -197,40 +172,6 @@ export default Shopwell.Component.wrapComponentConfig({
                 key: `settings.${settingsItem.name}`,
                 since: settingsItem.since,
             };
-        },
-
-        /**
-         * @deprecated tag:v6.8.0 - Will be removed without replacement
-         */
-        async getUserConfig() {
-            Shopwell.Feature.triggerDeprecationOrThrow(
-                'V6_8_0_0',
-                'sw-settings-index.getUserConfig() is deprecated. Will be removed without replacement.',
-            );
-
-            const config = (await Shopwell.Service('userConfigService').search(['settings.hideRenameBanner']))?.data?.[
-                'settings.hideRenameBanner'
-            ] as { value?: boolean } | undefined;
-
-            this.hideSettingRenameBanner = !!config?.value;
-        },
-
-        /**
-         * @deprecated tag:v6.8.0 - Will be removed without replacement
-         */
-        async onCloseSettingRenameBanner() {
-            Shopwell.Feature.triggerDeprecationOrThrow(
-                'V6_8_0_0',
-                'sw-settings-index.onCloseSettingRenameBanner() is deprecated. Will be removed without replacement.',
-            );
-
-            this.hideSettingRenameBanner = true;
-
-            await Shopwell.Service('userConfigService').upsert({
-                'settings.hideRenameBanner': {
-                    value: true,
-                },
-            });
         },
 
         hasPluginConfig() {

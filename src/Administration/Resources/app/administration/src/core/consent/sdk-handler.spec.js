@@ -12,7 +12,7 @@ jest.mock('@shopwell-ag/meteor-admin-sdk/es/channel', () => ({
 
 describe('src/core/consent/sdk-handler.ts', () => {
     const consent = {
-        name: 'product_analytics',
+        name: 'user_consent',
         identifier: 'user-id',
         scopeName: 'admin_user',
         actor: null,

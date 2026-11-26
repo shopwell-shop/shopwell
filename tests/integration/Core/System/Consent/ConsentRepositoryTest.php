@@ -7,10 +7,10 @@ use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopwell\Core\Framework\Uuid\Uuid;
+use Shopwell\Core\System\Consent\ConsentDefinition;
 use Shopwell\Core\System\Consent\ConsentRepository;
+use Shopwell\Core\System\Consent\ConsentScope;
 use Shopwell\Core\System\Consent\ConsentStatus;
-use Shopwell\Core\System\Consent\Definition\BackendData;
-use Shopwell\Core\System\Consent\Definition\ProductAnalytics;
 use Shopwell\Core\System\Consent\DTO\ConsentStateRecord;
 
 /**
@@ -30,10 +30,10 @@ class ConsentRepositoryTest extends TestCase
 
     public function testUpdateConsentState(): void
     {
-        $productAnalytics = new ProductAnalytics();
+        $userConsent = new RepositoryTestConsent('user_consent', ConsentScope\AdminUser::NAME);
 
         $userId = $this->createUser('test-user');
-        $this->repository->updateConsentState($productAnalytics, $userId, ConsentStatus::ACCEPTED, $userId, '2026-02-01');
+        $this->repository->updateConsentState($userConsent, $userId, ConsentStatus::ACCEPTED, $userId, '2026-02-01');
 
         $states = $this->repository->fetchAllConsentStates();
 
@@ -42,16 +42,16 @@ class ConsentRepositoryTest extends TestCase
         static::assertSame('test-user', $states[0]->actor);
         static::assertSame($userId, $states[0]->identifier);
         static::assertSame(ConsentStatus::ACCEPTED, $states[0]->status);
-        static::assertSame($productAnalytics->getName(), $states[0]->name);
+        static::assertSame($userConsent->getName(), $states[0]->name);
         static::assertSame('2026-02-01', $states[0]->revision);
     }
 
     public function testUpdateSystemConsentState(): void
     {
-        $backendData = new BackendData();
+        $systemConsent = new RepositoryTestConsent('system_consent', ConsentScope\System::NAME);
 
         $userId = $this->createUser('test-user');
-        $this->repository->updateConsentState($backendData, 'system', ConsentStatus::ACCEPTED, $userId);
+        $this->repository->updateConsentState($systemConsent, 'system', ConsentStatus::ACCEPTED, $userId);
 
         $states = $this->repository->fetchAllConsentStates();
 
@@ -60,12 +60,12 @@ class ConsentRepositoryTest extends TestCase
         static::assertSame('test-user', $states[0]->actor);
         static::assertSame('system', $states[0]->identifier);
         static::assertSame(ConsentStatus::ACCEPTED, $states[0]->status);
-        static::assertSame('backend_data', $states[0]->name);
+        static::assertSame('system_consent', $states[0]->name);
     }
 
     public function testUpdateConsentStateUpdatesExisting(): void
     {
-        $tracking = new ProductAnalytics();
+        $tracking = new RepositoryTestConsent('user_consent', ConsentScope\AdminUser::NAME);
 
         $userId = $this->createUser('test-user');
         $this->repository->updateConsentState($tracking, $userId, ConsentStatus::ACCEPTED, $userId, '1.0.0');
@@ -93,7 +93,7 @@ class ConsentRepositoryTest extends TestCase
 
     public function testRevokeConsentStateClearsPassedRevision(): void
     {
-        $tracking = new ProductAnalytics();
+        $tracking = new RepositoryTestConsent('user_consent', ConsentScope\AdminUser::NAME);
 
         $userId = $this->createUser('test-user');
         $this->repository->updateConsentState($tracking, $userId, ConsentStatus::REVOKED, $userId, '2.0.0');
@@ -107,7 +107,7 @@ class ConsentRepositoryTest extends TestCase
 
     public function testInitializesRevokedConsentsWithDeclinedState(): void
     {
-        $tracking = new ProductAnalytics();
+        $tracking = new RepositoryTestConsent('user_consent', ConsentScope\AdminUser::NAME);
 
         $userId = $this->createUser('test-user');
         $this->repository->updateConsentState($tracking, $userId, ConsentStatus::REVOKED, $userId);
@@ -123,7 +123,7 @@ class ConsentRepositoryTest extends TestCase
 
     public function testDoesNotOverrideDeclinedStateWithRevokedState(): void
     {
-        $tracking = new ProductAnalytics();
+        $tracking = new RepositoryTestConsent('user_consent', ConsentScope\AdminUser::NAME);
 
         $userId = $this->createUser('test-user');
         $this->repository->updateConsentState($tracking, $userId, ConsentStatus::REVOKED, $userId);
@@ -140,7 +140,7 @@ class ConsentRepositoryTest extends TestCase
 
     public function testSetsRevokedStateIfStateWasAccepted(): void
     {
-        $tracking = new ProductAnalytics();
+        $tracking = new RepositoryTestConsent('user_consent', ConsentScope\AdminUser::NAME);
 
         $userId = $this->createUser('test-user');
         $this->repository->updateConsentState($tracking, $userId, ConsentStatus::ACCEPTED, $userId);
@@ -157,26 +157,26 @@ class ConsentRepositoryTest extends TestCase
 
     public function testFetchAllConsentStates(): void
     {
-        $productAnalytics = new ProductAnalytics();
-        $backendData = new BackendData();
+        $userConsent = new RepositoryTestConsent('user_consent', ConsentScope\AdminUser::NAME);
+        $systemConsent = new RepositoryTestConsent('system_consent', ConsentScope\System::NAME);
 
         $user1 = $this->createUser('first-user');
-        $this->repository->updateConsentState($backendData, 'system', ConsentStatus::ACCEPTED, $user1);
+        $this->repository->updateConsentState($systemConsent, 'system', ConsentStatus::ACCEPTED, $user1);
 
         $user2 = $this->createUser('second-user');
-        $this->repository->updateConsentState($productAnalytics, $user2, ConsentStatus::REVOKED, $user2);
+        $this->repository->updateConsentState($userConsent, $user2, ConsentStatus::REVOKED, $user2);
 
         $result = $this->repository->fetchAllConsentStates();
 
         static::assertCount(2, $result);
         static::assertContainsOnlyInstancesOf(ConsentStateRecord::class, $result);
 
-        static::assertSame('backend_data', $result[0]->name);
+        static::assertSame('system_consent', $result[0]->name);
         static::assertSame('system', $result[0]->identifier);
         static::assertSame('first-user', $result[0]->actor);
         static::assertSame(ConsentStatus::ACCEPTED, $result[0]->status);
 
-        static::assertSame($productAnalytics->getName(), $result[1]->name);
+        static::assertSame($userConsent->getName(), $result[1]->name);
         static::assertSame($user2, $result[1]->identifier);
         static::assertSame('second-user', $result[1]->actor);
         static::assertSame(ConsentStatus::DECLINED, $result[1]->status);
@@ -205,5 +205,42 @@ class ConsentRepositoryTest extends TestCase
         ], Context::createDefaultContext());
 
         return $userId;
+    }
+}
+
+/**
+ * @internal
+ */
+readonly class RepositoryTestConsent implements ConsentDefinition
+{
+    public function __construct(
+        private string $name,
+        private string $scopeName,
+    ) {
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function getScopeName(): string
+    {
+        return $this->scopeName;
+    }
+
+    public function getSince(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable('2025-12-12');
+    }
+
+    public function getRequiredPermissions(): array
+    {
+        return [];
+    }
+
+    public function getLatestRevision(): ?string
+    {
+        return null;
     }
 }

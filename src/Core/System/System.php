@@ -57,7 +57,6 @@ class System extends Bundle
         $phpLoader->load('tag.php');
 
         $phpLoader->load('consent.php');
-        $phpLoader->load('usage_data.php');
         $phpLoader->load('payment.php');
         $phpLoader->load('sms.php');
 

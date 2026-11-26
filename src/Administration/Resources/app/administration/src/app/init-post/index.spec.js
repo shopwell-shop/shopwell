@@ -10,7 +10,6 @@ describe('src/app/init-post/index.ts', () => {
             userInformation: expect.any(Function),
             worker: expect.any(Function),
             telemetry: expect.any(Function),
-            productAnalytics: expect.any(Function),
         });
     });
 });

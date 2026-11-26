@@ -134,7 +134,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopwell.filesystem.asset'),
             param('shopwell.service_registry.url'),
             service('language.repository'),
-            env('PRODUCT_ANALYTICS_GATEWAY_URL'),
             service(CustomerEmailUniqueChecker::class),
             param('shopwell.api.refresh_token_ttl'),
         ])

@@ -165,7 +165,6 @@ export default (async ({ command }) => {
                     AdminIndexHtmlPlugin({
                         featureFlags: JSON.stringify(readFeatureFlags()),
                         serviceRegistryUrl: process.env.SERVICE_REGISTRY_URL,
-                        analyticsGatewayUrl: process.env.PRODUCT_ANALYTICS_GATEWAY_URL,
                         hideUpdateModule: [
                             '1',
                             'true',

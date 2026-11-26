@@ -1,5 +1,11 @@
 # 6.8.0.0
 
+## Usage data collection
+
+The `sw.settings.usage.data.index` and `sw.profile.index.privacyPreferences` Administration routes were removed.
+Remove links to these pages, the `shopwell.usage_data` configuration and the `PRODUCT_ANALYTICS_GATEWAY_URL` environment variable.
+Remove requests and webhook subscriptions that refer to `backend_data` or `product_analytics`.
+
 ## PayPal and Stripe payment integrations
 
 PayPal and Stripe integrations were removed from Core and moved to the separate `swag/payments` plugin.

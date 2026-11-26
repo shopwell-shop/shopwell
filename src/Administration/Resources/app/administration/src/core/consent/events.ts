@@ -3,31 +3,8 @@
  */
 import type { ConsentDTO } from './consent.store';
 
-type TrackableType = string | string[] | number | boolean | null;
-
-type ModalConsents = 'backend_data' | 'product_analytics';
-type ConsentAction = ConsentDTO['status'];
-
 type ConsentEvents = {
-    consent_modal_viewed: {
-        consents_shown: ModalConsents[];
-    };
-    consent_modal_decision: {
-        backend_data?: {
-            status: ConsentAction;
-            changed: boolean;
-        };
-        product_analytics?: {
-            status: ConsentAction;
-            changed: boolean;
-        };
-        time_spent_on_modal: number;
-    };
     consent_status_change: ConsentDTO;
-    consent_legal_link_clicked: {
-        link_target: 'privacy_policy' | 'data_use_details';
-        source: 'modal' | 'setting' | 'user';
-    };
 };
 
 type ConsentEventName = keyof ConsentEvents;
@@ -63,12 +40,4 @@ function isConsentEventType<N extends ConsentEventName>(
 }
 
 /** @private */
-export {
-    ConsentEvent,
-    dispatchConsentEvent,
-    isConsentEvent,
-    isConsentEventType,
-    type ConsentEventName,
-    type ConsentEvents,
-    type TrackableType,
-};
+export { ConsentEvent, dispatchConsentEvent, isConsentEvent, isConsentEventType, type ConsentEventName, type ConsentEvents };

@@ -1,18 +1,17 @@
-# Using Product Analytics in Services
+# Using Administration Telemetry in Services
 
 Extensions and apps run inside the Admin iframe and communicate with it via the
 [Meteor Admin SDK](https://github.com/shopwell-shop/meteor). Instead of calling `Shopwell.Telemetry.track()`
 directly (not available in the iframe context), use the SDK's `telemetry` module – events are forwarded to
-the Admin over `postMessage` and routed through the same pipeline as Admin core events.
+the Admin over `postMessage` and published on its local telemetry event bus.
 
 ## Key differences from Admin core
 
 | | Admin core | Extension / Service                                                        |
 |---|---|----------------------------------------------------------------------------|
 | **Method** | `Shopwell.Telemetry.track(eventData)` | `telemetry.dispatch({ event, data })` from `@shopwell-ag/meteor-admin-sdk` |
-| **Transport** | Direct (same JS context) | `postMessage` via Admin SDK -> Admin receives and forwards                 |
+| **Transport** | Direct (same JS context) | `postMessage` via Admin SDK -> Admin publishes locally                 |
 | **Auto-tracking** | DOM observer, `data-analytics-id` attributes | Not available – all tracking is explicit                                   |
-| **Consent gating** | Handled internally by Admin | Handled by Admin on receipt – no action needed in the service              |
 | **Debug mode** | `Shopwell.Telemetry.debug = true` in browser console | Not available – inspect `postMessage` traffic in DevTools instead          |
 
 ## Firing events
@@ -113,10 +112,6 @@ Scalar only: `string | string[] | number | boolean | null`. No objects or nested
 
 ## Consent
 
-You do not need to check consent before calling `telemetry.dispatch()`. The Admin will not forward events to
-the tracking client if the shop operator has not accepted product analytics – your service gets this
-automatically.
-
 If your service needs to react to consent state (e.g. to show or hide a UI element, or to gate your own
 behavior), use the SDK `consent` module:
 
@@ -124,7 +119,7 @@ behavior), use the SDK `consent` module:
 import { consent } from '@shopwell-ag/meteor-admin-sdk';
 
 // read current state
-const state = await consent.status({ consent: 'product_analytics' });
+const state = await consent.status({ consent: 'my_extension_consent' });
 
 if (state.isAccepted && !state.isStale) {
     // accepted and up to date with the current revision

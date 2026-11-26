@@ -91,7 +91,6 @@ class AdministrationController extends AbstractController
         private readonly FilesystemOperator $fileSystem,
         private readonly string $serviceRegistryUrl,
         private readonly EntityRepository $languageRepository,
-        private readonly string $analyticsGatewayUrl,
         private readonly CustomerEmailUniqueChecker $customerEmailUniqueChecker,
         private readonly string $refreshTokenTtl = 'P1W',
     ) {
@@ -141,7 +140,6 @@ class AdministrationController extends AbstractController
             'serviceRegistryUrl' => $this->serviceRegistryUrl,
             'productStreamIndexingEnabled' => $this->productStreamIndexingEnabled,
             'hideUpdateModule' => $this->hideUpdateModule,
-            'analyticsGatewayUrl' => $this->analyticsGatewayUrl,
         ]);
 
         $response->setPublic();

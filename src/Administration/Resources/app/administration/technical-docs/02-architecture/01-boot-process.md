@@ -174,7 +174,6 @@ Three types of initializers are registered in order:
    - Language loading
    - User information
    - Background workers
-   - Usage data collection
 
 ### Service Provider Registration
 

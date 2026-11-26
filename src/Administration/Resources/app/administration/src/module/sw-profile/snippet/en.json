@@ -156,9 +156,6 @@
         }
       }
     },
-    "tabPrivacyPreferences": {
-      "title": "Privacy preferences"
-    },
     "tabOAuth2Login": {
       "title": "Third party login"
     },

@@ -88,8 +88,7 @@ export const dom = {
     copyStringToClipboard: domUtils.copyStringToClipboard,
 };
 
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
-export const string = {
+const string = {
     capitalizeString: stringUtils.capitalizeString,
     camelCase: stringUtils.camelCase,
     upperFirst: stringUtils.upperFirst,

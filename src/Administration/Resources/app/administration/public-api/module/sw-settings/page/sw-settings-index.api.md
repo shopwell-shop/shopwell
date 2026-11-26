@@ -12,14 +12,11 @@ component sw-settings-index  public  ts
 
 inject
   acl
-  feature
 
 data
-  hideSettingRenameBanner: any  [deprecated tag:v6.8.0]
   searchQuery: any
 
 computed
-  changeNotices: { key: string; deprecationVersion: string }[]
   configuredSettingsGroups: Record<string, SettingsNavigationItem[]>
   settingsGroups: any
   visibleNewBadgeKeys: Set<string>
@@ -31,10 +28,8 @@ methods
   getLabel(settingsItem: SettingsItemHere): any
   getNewBadge(settingsItem: SettingsItemHere): WhatsNewItem | null
   getRouteConfig(settingsItem: SettingsItemHere): any
-  getUserConfig(): Promise<any>  [deprecated tag:v6.8.0]
   hasPluginConfig(): any
   itemIsQueried(label: string): any
-  onCloseSettingRenameBanner(): Promise<any>  [deprecated tag:v6.8.0]
   showNewBadge(settingsItem: SettingsItemHere): boolean
 
 blocks

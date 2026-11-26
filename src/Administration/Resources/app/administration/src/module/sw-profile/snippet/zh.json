@@ -156,9 +156,6 @@
         }
       }
     },
-    "tabPrivacyPreferences": {
-      "title": "隐私设置"
-    },
     "tabOAuth2Login": {
       "title": "第三方登录"
     },

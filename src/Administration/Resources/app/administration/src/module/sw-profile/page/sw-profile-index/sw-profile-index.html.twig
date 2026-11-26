@@ -67,13 +67,6 @@
                     </sw-tabs-item>
                     {% endblock %}
 
-                    <sw-tabs-item
-                        :route="{ name: 'sw.profile.index.privacyPreferences' }"
-                        :title="$t('sw-profile.tabPrivacyPreferences.title')"
-                    >
-                        {{ $t('sw-profile.tabPrivacyPreferences.title') }}
-                    </sw-tabs-item>
-
                     {% block sw_profile_index_tabs_item_oauth2_login %}
                     <sw-tabs-item
                         :route="{ name: 'sw.profile.index.oauth2Login' }"

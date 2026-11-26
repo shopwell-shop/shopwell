@@ -20,7 +20,6 @@ use Shopwell\Core\Framework\MessageQueue\Telemetry\MessageGroupResolver;
 use Shopwell\Core\Framework\Telemetry\Metrics\Config\LabelMappingRegistry;
 use Shopwell\Core\Framework\Webhook\Message\WebhookEventMessage;
 use Shopwell\Core\Framework\Webhook\ScheduledTask\CleanupWebhookEventLogTask;
-use Shopwell\Core\System\UsageData\EntitySync\DispatchEntityMessage;
 use Shopwell\Storefront\Theme\Message\CompileThemeMessage;
 use Symfony\Component\Mailer\Messenger\SendEmailMessage;
 
@@ -75,7 +74,6 @@ class MessageGroupResolverTest extends TestCase
         yield 'app secret rotation' => [RotateAppSecretMessage::class, 'system'];
         yield 'theme compile' => [CompileThemeMessage::class, 'system'];
         yield 'scheduled task registration' => [RegisterScheduledTaskMessage::class, 'system'];
-        yield 'usage data sync' => [DispatchEntityMessage::class, 'system'];
 
         // unknown/plugin messages fall through to other
         yield 'unknown plugin message is other' => ['Swag\\Example\\Message\\DoThingMessage', 'other'];

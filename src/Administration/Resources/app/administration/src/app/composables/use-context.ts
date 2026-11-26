@@ -61,7 +61,6 @@ export interface ContextState {
         systemCurrencyISOCode: null | string;
         systemCurrencyId: null | EntityKey<'currency'>;
         windowId: null | string;
-        analyticsGatewayUrl: null | string;
         hideUpdateModule: null | boolean;
     };
     api: {
@@ -108,7 +107,6 @@ const state: ContextState = reactive({
         systemCurrencyId: null,
         systemCurrencyISOCode: null,
         windowId: null,
-        analyticsGatewayUrl: null,
         hideUpdateModule: null,
     },
     api: {

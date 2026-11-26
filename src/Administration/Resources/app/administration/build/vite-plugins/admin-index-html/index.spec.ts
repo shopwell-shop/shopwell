@@ -72,7 +72,6 @@ describe('build/vite-plugins/admin-index-html', () => {
         const result = render(html, {
             featureFlags: JSON.stringify({ ADMIN_VITE_8: true }),
             serviceRegistryUrl: 'https://registry.example',
-            analyticsGatewayUrl: undefined,
             hideUpdateModule: true,
             pageLoadingScreen: {
                 script: Buffer.from('/* loading script */'),
@@ -86,7 +85,6 @@ describe('build/vite-plugins/admin-index-html', () => {
         expect(result).toContain('/* loading script */');
         expect(result).toContain('/* loading style */');
         expect(result).toContain('<div id="loading-screen"></div>');
-        expect(result).toContain("analyticsGatewayUrl: '',");
         expect(result).toContain('hideUpdateModule: true,');
         expect(result).toContain("serviceRegistryUrl: 'https://registry.example',");
         expect(result).toContain('<script type="module" src="/src/index.ts"></script>');

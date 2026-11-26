@@ -363,10 +363,6 @@
                 <title lang="en-GB">Shopwell Account</title>
                 <title lang="zh-CN">软件授权</title>
             </menu>
-            <menu id="sw-settings-usage-data" icon="regular-shield" position="780" privilege="system.system_config">
-                <title lang="en-GB">Privacy</title>
-                <title lang="zh-CN">隐私设置</title>
-            </menu>
             <menu id="sw-settings-user-permission" icon="regular-lock" position="790" privilege="user.viewer">
                 <title lang="en-GB">Users &amp; login</title>
                 <title lang="zh-CN">用户与登录</title>

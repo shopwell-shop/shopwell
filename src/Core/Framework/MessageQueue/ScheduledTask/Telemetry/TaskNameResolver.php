@@ -55,7 +55,6 @@ class TaskNameResolver
         'shopwell.sitemap_generate' => true,
         'telemetry.collect_periodic_metrics' => true,
         'theme.delete_files' => true,
-        'usage_data.entity_data.collect' => true,
         'version.cleanup' => true,
         'webhook_event_log.cleanup' => true,
     ];

@@ -1056,25 +1056,5 @@
     },
     "app.system_heartbeat": {
         "privileges": []
-    },
-    "consent.backend_data.accepted": {
-        "privileges": [
-            "consent:backend_data:read"
-        ]
-    },
-    "consent.backend_data.revoked": {
-        "privileges": [
-            "consent:backend_data:read"
-        ]
-    },
-    "consent.product_analytics.accepted": {
-        "privileges": [
-            "consent:product_analytics:read"
-        ]
-    },
-    "consent.product_analytics.revoked": {
-        "privileges": [
-            "consent:product_analytics:read"
-        ]
     }
 }
