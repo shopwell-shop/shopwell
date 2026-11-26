@@ -240,6 +240,18 @@
                 "selectionUnavailable": "The original app, account, channel, recipient or currency is unavailable. Select an available option before submitting.",
                 "previousTransfer": "Original request"
             },
+            "approvalAmount": {
+                "node": "Transfer amount",
+                "group": "Branching",
+                "setThreshold": "Set a threshold",
+                "below": "Below threshold",
+                "atOrAbove": "At or above threshold",
+                "currency": "Threshold currency",
+                "currencyHelp": "Transfers in other currencies take the higher approval path.",
+                "threshold": "Amount threshold",
+                "invalidCurrency": "Enter a three-letter currency code.",
+                "invalidThreshold": "Enter a positive amount within the transfer limit using this currency’s decimal places."
+            },
             "approvalForm": {
                 "amount": "Transfer amount (minor units)",
                 "currency": "Currency",

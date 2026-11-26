@@ -1,0 +1,22 @@
+{% block sw_finance_transfer_amount_settings %}
+<div class="sw-finance-transfer-amount-settings">
+    <mt-text-field
+        :model-value="currencyText"
+        :label="$t('sw-finance.transfer.approvalAmount.currency')"
+        :help-text="$t('sw-finance.transfer.approvalAmount.currencyHelp')"
+        :error="currencyText && !currency ? $t('sw-finance.transfer.approvalAmount.invalidCurrency') : null"
+        :max-length="3"
+        :disabled="readOnly"
+        required
+        @update:model-value="updateCurrency"
+    />
+    <mt-text-field
+        :model-value="amountText"
+        :label="$t('sw-finance.transfer.approvalAmount.threshold')"
+        :error="amountText && threshold === undefined ? $t('sw-finance.transfer.approvalAmount.invalidThreshold') : null"
+        :disabled="readOnly || !currency"
+        required
+        @update:model-value="updateAmount"
+    />
+</div>
+{% endblock %}

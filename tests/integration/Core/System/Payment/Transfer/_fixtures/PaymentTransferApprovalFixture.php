@@ -22,8 +22,12 @@ final class PaymentTransferApprovalFixture
     /**
      * @param array<string, string>|null $credentials
      */
-    public static function create(ContainerInterface $container, ?array $credentials = null): PaymentTransferEntity
-    {
+    public static function create(
+        ContainerInterface $container,
+        ?array $credentials = null,
+        int $amount = 100,
+        string $currency = 'CNY',
+    ): PaymentTransferEntity {
         $context = Context::createDefaultContext();
         $appId = Uuid::randomHex();
         $recipientId = Uuid::randomHex();
@@ -65,8 +69,8 @@ final class PaymentTransferApprovalFixture
             'recipientId' => $recipientId,
             'provider' => 'alipay',
             'channel' => 'alipay_h5',
-            'amount' => 100,
-            'currency' => 'CNY',
+            'amount' => $amount,
+            'currency' => $currency,
             'statusId' => $container->get(InitialStateIdLoader::class)->get(PaymentTransferStates::STATE_MACHINE),
             'submitAttempts' => 0,
         ]], $context);

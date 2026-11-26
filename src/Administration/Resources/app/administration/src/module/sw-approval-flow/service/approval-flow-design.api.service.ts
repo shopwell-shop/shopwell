@@ -44,7 +44,7 @@ export type ApprovalJsonValue =
     | ApprovalJsonValue[]
     | { [key: string]: ApprovalJsonValue };
 
-/** @private */
+/** @public */
 export interface ApprovalDesignGraph {
     schemaVersion: string;
     id: string;

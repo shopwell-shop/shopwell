@@ -90,11 +90,24 @@ class PaymentTransferApprovalBindingSubscriberTest extends TestCase
 
     public function testDoesNotApplyFinancialRulesToAnotherBusiness(): void
     {
-        $event = $this->event('{}', type: 'purchase:order');
+        $graph = $this->graph(GraphFixture::json());
+        $graph->meta->formSchemaRef = 'purchase:order';
+        $graph->nodes[0]->config->businessType = 'purchase:order';
+        $graph->nodes[1]->config->emptyAssignees = 'skip';
+        $this->expectNotToPerformAssertions();
 
-        $this->subscriber->validate($event);
+        $this->subscriber->validate($this->event(json_encode($graph, \JSON_THROW_ON_ERROR), type: 'purchase:order'));
+    }
 
-        static::assertSame('{}', $event->graphJson);
+    public function testTheAmountNodeRequiresATransferBinding(): void
+    {
+        $graph = $this->graph($this->withPreapprovalNode('test:route'));
+        $graph->meta->formSchemaRef = 'purchase:order';
+        $graph->nodes[0]->config->businessType = 'purchase:order';
+        $graph->nodes[3]->type = 'payment:transfer-amount';
+        $this->expectExceptionObject(PaymentTransferApprovalException::blocked('amount_branch_requires_transfer'));
+
+        $this->subscriber->validate($this->event(json_encode($graph, \JSON_THROW_ON_ERROR), type: 'purchase:order'));
     }
 
     public function testAllowsAnExtensionThatOnlyAdvancesBeforeMandatoryApproval(): void

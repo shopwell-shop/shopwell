@@ -11,12 +11,18 @@
  */
 import './acl';
 
+import { registerPaymentTransferAmountApproval } from './approval/payment-transfer-amount-approval';
 import PaymentTransferApiService from './service/payment-transfer.api.service';
 
 /** @private */
 const { Module } = Shopwell;
 
 /** @private */
+/** @private */
+Shopwell.Component.register(
+    'sw-finance-transfer-amount-settings',
+    () => import('./component/sw-finance-transfer-amount-settings'),
+);
 /** @private */
 Shopwell.Component.register('sw-finance-transfer-list', () => import('./page/sw-finance-transfer-list'));
 /** @private */
@@ -49,6 +55,12 @@ Shopwell.Service().register('paymentTransferApiService', () => {
         Shopwell.Application.getContainer('init').httpClient,
         Shopwell.Service().get('loginService'),
     );
+});
+
+Shopwell.Service().registerDecorator('approvalDesignerService', (designer: ServiceContainer['approvalDesignerService']) => {
+    registerPaymentTransferAmountApproval(designer);
+
+    return designer;
 });
 
 /** @private */

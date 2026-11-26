@@ -100,6 +100,9 @@ Approval strategies implement `ApprovalPolicyHandler` and register `approval_flo
 Publication pins the selected strategy version and deployment artifact; voting verifies the frozen release and rejects a result that contradicts the published veto rule.
 Node executors receive an optional immutable `NodeExecutionContext` with the submitted form snapshot and can select published output ports through `AdvanceEffect`.
 This supports extension-owned conditional routing along one active path.
+The transfer amount node splits transfer approval at a configurable threshold in a selected currency.
+Transfers in other currencies take the higher approval path.
+To publish flows using this node, include its compiler and executor in the deployment approval artifact manifest.
 Executors may also declare and return `OpenScopeEffect` and `WaitEffect` for scoped branches and persistent join waits.
 The runtime supplies an immutable actual-member `ApprovalScopeSnapshot` through `NodeExecutionContext::scope`; the registered executor decides when to return to the enclosing branch.
 Nested scopes, selected subsets and early-return cancellation use the same instance transaction, generation and dispatch markers.

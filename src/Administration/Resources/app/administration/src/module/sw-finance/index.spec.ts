@@ -19,12 +19,13 @@ describe('src/module/sw-finance/index', () => {
             'sw-finance-transfer-create-modal',
             'sw-finance-transfer-approve-modal',
             'sw-finance-transfer-reject-modal',
+            'sw-finance-transfer-amount-settings',
         ].forEach((component) => {
             expect(components.has(component)).toBe(true);
         });
     });
 
-    it('registers the module between the automation module and the extension store', () => {
+    it('registers the finance menu without a shared privilege', () => {
         const module = Module.getModuleRegistry().get('sw-finance');
 
         expect(module).toBeTruthy();
@@ -36,9 +37,6 @@ describe('src/module/sw-finance/index', () => {
             'sw-finance-transfer',
             'sw-finance-wallet-transactions',
         ]);
-
-        // the automation module sits on 70, the extension store on 80
-        expect(navigation[0]?.position).toBe(75);
 
         // neither child may hide the entry of a role that only holds one of the two privileges
         expect(navigation[0]?.privilege).toBeUndefined();

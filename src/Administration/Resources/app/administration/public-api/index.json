@@ -4350,6 +4350,14 @@
                 "sw_multi_select_filter_content_path_result_label"
             ]
         },
+        "sw-finance-transfer-amount-settings": {
+            "file": "module/sw-finance/component/sw-finance-transfer-amount-settings",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_finance_transfer_amount_settings"
+            ]
+        },
         "sw-finance-transfer-approve-modal": {
             "file": "module/sw-finance/component/sw-finance-transfer-approve-modal",
             "visibility": "private",

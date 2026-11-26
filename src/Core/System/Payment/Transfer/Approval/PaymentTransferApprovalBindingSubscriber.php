@@ -36,13 +36,14 @@ class PaymentTransferApprovalBindingSubscriber implements EventSubscriberInterfa
 
     public function validate(ApprovalBindingValidationEvent $event): void
     {
-        if ($event->businessType->type !== 'payment:transfer') {
-            return;
-        }
-
         // The binding service has already verified the release and compiled every node configuration.
         /** @var GraphPayload $graph */
         $graph = json_decode($event->graphJson, flags: \JSON_THROW_ON_ERROR);
+        $this->validateAmountBranches($graph, $event->businessType->type);
+        if ($event->businessType->type !== PaymentTransferApprovalRequestService::BUSINESS_TYPE) {
+            return;
+        }
+
         $nodes = [];
         $effects = [];
         $pending = [];
@@ -79,6 +80,37 @@ class PaymentTransferApprovalBindingSubscriber implements EventSubscriberInterfa
             }
             $visited[$id] = true;
             array_push($pending, ...$successors[$id]);
+        }
+    }
+
+    /**
+     * @param GraphPayload $graph
+     */
+    private function validateAmountBranches(\stdClass $graph, string $businessType): void
+    {
+        $ports = [];
+        foreach ($graph->nodes as $node) {
+            if ($node->type === PaymentTransferAmountNodeConfiguration::TYPE) {
+                $ports[$node->id] = [];
+            }
+        }
+        if ($ports === []) {
+            return;
+        }
+        if ($businessType !== PaymentTransferApprovalRequestService::BUSINESS_TYPE) {
+            throw PaymentTransferApprovalException::blocked('amount_branch_requires_transfer');
+        }
+
+        foreach ($graph->connections as $connection) {
+            if (isset($ports[$connection->source])) {
+                $ports[$connection->source][] = $connection->sourcePort;
+            }
+        }
+        foreach ($ports as $outputs) {
+            sort($outputs, \SORT_STRING);
+            if ($outputs !== [PaymentTransferAmountNodeConfiguration::AT_OR_ABOVE, PaymentTransferAmountNodeConfiguration::BELOW]) {
+                throw PaymentTransferApprovalException::blocked('amount_branch_requires_both_paths');
+            }
         }
     }
 

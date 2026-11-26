@@ -240,6 +240,18 @@
                 "selectionUnavailable": "原应用、付款账户、渠道、收款人或币种已不可用，请重新选择后提交。",
                 "previousTransfer": "原申请"
             },
+            "approvalAmount": {
+                "node": "转账金额分支",
+                "group": "条件分支",
+                "setThreshold": "未设置金额阈值",
+                "below": "低于阈值",
+                "atOrAbove": "达到阈值",
+                "currency": "阈值币种",
+                "currencyHelp": "其他币种的转账走达到阈值分支。",
+                "threshold": "金额阈值",
+                "invalidCurrency": "请输入三位币种代码。",
+                "invalidThreshold": "请输入转账限额内的正数，并按币种填写小数位。"
+            },
             "approvalForm": {
                 "amount": "转账金额（最小货币单位）",
                 "currency": "转账币种",

@@ -1,0 +1,19 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:shopwell:approval:payment:transfer-amount:draft:1.0.0",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "minLength": 3,
+            "maxLength": 3
+        },
+        "threshold": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000000
+        }
+    }
+}

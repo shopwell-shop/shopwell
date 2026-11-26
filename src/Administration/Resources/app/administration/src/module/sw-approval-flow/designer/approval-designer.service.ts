@@ -12,6 +12,7 @@ import type {
 export interface ApprovalNodeView {
     title: string;
     summary?: string;
+    outputLabels?: Record<string, string>;
     shape?: 'step' | 'terminal';
     tone?: 'brand' | 'attention' | 'neutral';
 }
@@ -38,6 +39,7 @@ export interface ApprovalNodePresentation {
     picker?: {
         icon?: string;
         groupSnippet?: string;
+        when?: (document: ApprovalDesignGraph, connectionId?: string) => boolean;
     };
     /** Register this command with the session to insert the node on a connection. */
     insertCommand?: string;

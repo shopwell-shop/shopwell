@@ -27,6 +27,7 @@ type CanvasMenu = { anchor: HTMLElement | SVGElement } & (
 interface NodeOption extends ApprovalNodePickerOption {
     descriptor: ApprovalNodeDescriptor;
     insertCommand?: string;
+    when?: (document: ApprovalDesignGraph, connectionId?: string) => boolean;
 }
 
 interface DesignerCanvas {
@@ -149,13 +150,15 @@ export default Shopwell.Component.wrapComponentConfig({
                 const ports = Object.values(descriptor.ports);
                 const inline = ports.length === 2 && ports.includes('input') && ports.includes('output');
                 const label = descriptor.labelSnippet;
+                const picker = presentation.picker ?? {};
                 options.push({
                     value: descriptor.key,
                     descriptor,
                     label: this.$te(label) ? this.$t(label) : descriptor.key,
-                    icon: presentation.picker?.icon ?? 'regular-square',
-                    groupSnippet: presentation.picker?.groupSnippet ?? 'sw-approval-flow.designer.nodeGroupSteps',
+                    icon: picker.icon ?? 'regular-square',
+                    groupSnippet: picker.groupSnippet ?? 'sw-approval-flow.designer.nodeGroupSteps',
                     insertCommand: presentation.insertCommand ?? (inline ? 'approval:insert-node' : undefined),
+                    when: picker.when,
                 });
             }
 
@@ -165,9 +168,15 @@ export default Shopwell.Component.wrapComponentConfig({
             return this.nodeOptions.filter((option) => option.insertCommand);
         },
         pickerOptions() {
-            return this.canvasMenu?.kind === 'insert' && this.canvasMenu.connectionId !== null
-                ? this.insertionOptions
-                : this.nodeOptions;
+            const document = this.graph;
+            if (!document || this.canvasMenu?.kind !== 'insert') {
+                return [];
+            }
+
+            const connectionId = this.canvasMenu.connectionId ?? undefined;
+            const options = connectionId === undefined ? this.nodeOptions : this.insertionOptions;
+
+            return options.filter((option) => option.when?.(document, connectionId) ?? true);
         },
         nodeActionIds(): string[] {
             if (!this.editorState || !this.editorSession) {

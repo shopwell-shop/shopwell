@@ -7,6 +7,10 @@ use Psr\Clock\ClockInterface;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingStore;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBusinessTypeSourceDirectory;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\YamlApprovalBusinessTypeLoader;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphSchemaValidator;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeSourceDirectory;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\YamlNodeTypeLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Registry\NodeTypeRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\System\NumberRange\ValueGenerator\AbstractNumberRangeValueGenerator;
@@ -111,6 +115,8 @@ use Shopwell\Core\System\Payment\Subscription\PaymentSubscriptionCycleEntity;
 use Shopwell\Core\System\Payment\Subscription\PaymentSubscriptionEntity;
 use Shopwell\Core\System\Payment\Transfer\Api\PaymentTransferController;
 use Shopwell\Core\System\Payment\Transfer\Api\PaymentTransferPresenter;
+use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferAmountNodeCompiler;
+use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferAmountNodeExecutor;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalBindingSubscriber;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalBooking;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalRequestEntity;
@@ -711,6 +717,16 @@ return static function (ContainerConfigurator $container): void {
         service('filesystem'),
         [inline_service(ApprovalBusinessTypeSourceDirectory::class)->args(['payment', __DIR__ . '/../Payment/Resources/approval-flow'])],
     ])->tag('approval_flow.business_type_loader');
+    $services->set('payment.approval_flow.node_type_loader', YamlNodeTypeLoader::class)->args([
+        service('filesystem'),
+        [inline_service(NodeTypeSourceDirectory::class)->args(['payment', __DIR__ . '/../Payment/Resources/approval-flow/node-types'])],
+    ])->tag('approval_flow.node_type_loader');
+    $services->set(PaymentTransferAmountNodeCompiler::class)->args([
+        service(NodeTypeRegistry::class),
+        service(GraphJsonDecoder::class),
+        service(GraphSchemaValidator::class),
+    ])->tag('approval_flow.node_compiler');
+    $services->set(PaymentTransferAmountNodeExecutor::class)->tag('approval_flow.node_executor');
     $services->set(PaymentTransferApprovalBindingSubscriber::class)->args([service(NodeTypeRegistry::class)])->tag('kernel.event_subscriber');
     $services->set(PaymentTransferApprovalService::class)->args([
         service(PaymentTransferApprovalResultVerifier::class),
