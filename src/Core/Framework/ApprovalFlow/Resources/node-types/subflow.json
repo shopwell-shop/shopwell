@@ -1,0 +1,14 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:shopwell:approval-flow:node:subflow:1.0.0",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "releaseId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$",
+            "maxLength": 32
+        }
+    },
+    "required": ["releaseId"]
+}

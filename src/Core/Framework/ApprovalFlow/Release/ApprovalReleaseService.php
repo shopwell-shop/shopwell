@@ -6,6 +6,7 @@ use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraft;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
+use Shopwell\Core\Framework\ApprovalFlow\Publication\CompiledApprovalRelease;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
 
@@ -33,16 +34,26 @@ class ApprovalReleaseService
             throw ApprovalFlowException::draftRevisionConflict($draft->definitionId, $expectedRevision, $draft->revision);
         }
 
-        return $this->compiler->compile($draft->graph)->hash;
+        return $this->compileForPublication($draft->graph)->hash;
     }
 
     public function publish(string $definitionId, int $expectedRevision, string $expectedHash, Context $context): PublishedApprovalRelease
     {
-        return $this->store->publish($definitionId, $expectedRevision, $expectedHash, $context, fn (string $graphJson) => $this->compiler->compile(new DraftGraph($graphJson)));
+        return $this->store->publish($definitionId, $expectedRevision, $expectedHash, $context, fn (string $graphJson) => $this->compileForPublication(new DraftGraph($graphJson)));
     }
 
     public function read(string $releaseId, Context $context): ApprovalReleaseEntity
     {
         return $this->store->read($releaseId, $context);
+    }
+
+    private function compileForPublication(DraftGraph $graph): CompiledApprovalRelease
+    {
+        $release = $this->compiler->compile($graph);
+        foreach ($release->subflowReleaseIds as $releaseId) {
+            $this->store->readContent($releaseId);
+        }
+
+        return $release;
     }
 }

@@ -10,6 +10,7 @@ use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
+use Shopwell\Core\Framework\ApprovalFlow\Diagnostics\GraphDiagnostics;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalProgressionRunner;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Event\ApprovalReturnTargetsEvent;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
@@ -17,6 +18,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStat
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Operation\ApprovalInstanceCommandResult;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCompletionReason;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\CoreNodeType;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Registry\NodeTypeRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\Context;
@@ -32,12 +34,15 @@ use Shopwell\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Execution\Instance\_fixtures\ApprovalRuntimeFixture;
 use Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Execution\Instance\_fixtures\InstanceFixture;
 use Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Execution\Instance\_fixtures\ParallelApprovalFixture;
+use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Graph\_fixtures\GraphFixture;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * @internal
+ *
+ * @phpstan-import-type GraphPayload from GraphDiagnostics
  */
 #[Package('framework')]
 class ApprovalParallelExecutionTest extends TestCase
@@ -192,6 +197,43 @@ class ApprovalParallelExecutionTest extends TestCase
         $completed = $this->instances->progress($this->instanceId, $manager, Uuid::randomHex(), 7, Context::createDefaultContext());
         static::assertSame(ApprovalOutcome::Approved, $completed->outcome);
         static::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM approval_flow_execution_scope WHERE status = :status', ['status' => 'completed']));
+    }
+
+    public function testSubflowParallelBranchesReturnToTheCallingBranch(): void
+    {
+        $child = ApprovalRuntimeFixture::publish($this->runtime, $this->runtime, ParallelApprovalFixture::graph($this->reviewerId));
+        $this->startGraph($this->graphWithSubflow($child));
+        $system = Context::createDefaultContext();
+        static::assertSame(3, $this->pendingTasks());
+
+        $finance = $this->vote('finance', 2, ApprovalOutcome::Approved);
+        $this->instances->progress($this->instanceId, $finance, $finance, 3, $system);
+        $manager = $this->vote('manager', 4, ApprovalOutcome::Approved);
+        $waiting = $this->instances->progress($this->instanceId, $manager, $manager, 5, $system);
+        static::assertSame(ApprovalInstanceStatus::Running, $waiting->status);
+        static::assertSame(1, $this->pendingTasks());
+
+        $remainingManager = $this->vote('manager', 6, ApprovalOutcome::Approved);
+        $completed = $this->instances->progress($this->instanceId, $remainingManager, $remainingManager, 7, $system);
+
+        static::assertSame(ApprovalOutcome::Approved, $completed->outcome);
+        static::assertSame(0, $this->pendingTasks());
+        static::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM approval_flow_result'));
+    }
+
+    public function testEarlyJoinCancelsWorkInAnOutstandingSubflow(): void
+    {
+        $child = ApprovalRuntimeFixture::publish($this->runtime, $this->runtime, str_replace('finance-user', $this->reviewerId, GraphFixture::json()));
+        $this->startGraph($this->graphWithSubflow($child, minimum: 1));
+        static::assertSame(2, $this->pendingTasks());
+        $manager = $this->vote('manager', 2, ApprovalOutcome::Approved);
+
+        $completed = $this->instances->progress($this->instanceId, $manager, $manager, 3, Context::createDefaultContext());
+
+        static::assertSame(ApprovalOutcome::Approved, $completed->outcome);
+        static::assertSame(0, $this->pendingTasks());
+        static::assertSame('cancelled', $this->connection->fetchOne('SELECT status FROM approval_flow_execution_scope WHERE subflow_release_id IS NOT NULL'));
+        static::assertSame(ApprovalTaskCompletionReason::SCOPE_RESOLVED, $this->connection->fetchOne('SELECT completion_reason FROM approval_flow_task WHERE status = :status', ['status' => 'cancelled']));
     }
 
     public function testTheJoinExtensionCanContinueEarlyAndCancelTheRemainingTask(): void
@@ -400,6 +442,16 @@ class ApprovalParallelExecutionTest extends TestCase
         $this->instanceId = InstanceFixture::create($this->connection, $release, ApprovalInstanceStatus::Draft);
 
         return $this->runtime->get(ApprovalInstanceStore::class)->start($this->instanceId, Uuid::randomHex(), 1, '{"source":"system"}', Context::createDefaultContext());
+    }
+
+    private function graphWithSubflow(string $releaseId, int $minimum = 0): string
+    {
+        /** @var GraphPayload $graph */
+        $graph = json_decode(ParallelApprovalFixture::graph($this->reviewerId, minimum: $minimum), flags: \JSON_THROW_ON_ERROR);
+        $graph->nodes[2]->type = CoreNodeType::SUBFLOW;
+        $graph->nodes[2]->config = (object) ['releaseId' => $releaseId];
+
+        return json_encode($graph, \JSON_THROW_ON_ERROR);
     }
 
     private function pendingTasks(): int

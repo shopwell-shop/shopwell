@@ -11,7 +11,7 @@ use Shopwell\Core\Framework\Log\Package;
  * @codeCoverageIgnore
  */
 #[Package('framework')]
-final readonly class CompleteInstance implements ExecutionChange
+final readonly class CompleteGraph implements ExecutionChange
 {
     public function __construct(public ApprovalOutcome $outcome)
     {

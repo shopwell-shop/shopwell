@@ -153,6 +153,7 @@
         "node": {
             "start": "Start",
             "approval": "Approval",
+            "subflow": "Subflow",
             "end": "End"
         },
         "designer": {

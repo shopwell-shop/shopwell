@@ -8,6 +8,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Specification\NodeTypeSpecif
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalNodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\EndNodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\NodeConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\SubflowNodeConfiguration;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
@@ -24,6 +25,7 @@ class NodeEffectValidator
         $supported = match ($kind) {
             NodeEffectType::Advance => $effect instanceof AdvanceEffect,
             NodeEffectType::OpenScope => $effect instanceof OpenScopeEffect,
+            NodeEffectType::CallSubflow => $effect instanceof CallSubflowEffect,
             NodeEffectType::Wait => $effect instanceof WaitEffect,
             NodeEffectType::RequestApproval => $effect instanceof RequestApprovalEffect,
             NodeEffectType::Complete => $effect instanceof CompleteEffect,
@@ -50,6 +52,10 @@ class NodeEffectValidator
         }
         if ($effect instanceof CompleteEffect && $configuration instanceof EndNodeConfiguration && $effect->outcome !== $configuration->outcome) {
             throw ApprovalFlowException::invalidNodeEffect($type->type, $type->version, $kind->value, 'Completion outcome differs from the compiled node configuration.');
+        }
+        if ($effect instanceof CallSubflowEffect
+            && (!$configuration instanceof SubflowNodeConfiguration || $configuration->releaseId !== $effect->releaseId)) {
+            throw ApprovalFlowException::invalidNodeEffect($type->type, $type->version, $kind->value, 'The called release must match the compiled node configuration.');
         }
     }
 }

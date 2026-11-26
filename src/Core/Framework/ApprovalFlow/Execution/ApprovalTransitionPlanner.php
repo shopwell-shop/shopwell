@@ -12,10 +12,11 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ActivateRoutes;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlan;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CloseScope;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteExecution;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteInstance;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CreateApprovalTasks;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\MarkExecutionAdvanced;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenScope;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenSubflow;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\RejectInstance;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\WaitForArrival;
 use Shopwell\Core\Framework\Log\Package;
@@ -34,7 +35,7 @@ class ApprovalTransitionPlanner
     public function enter(
         ApprovalExecutionGraph $graph,
         ApprovalExecutionState $execution,
-        NodeEffect|CreateApprovalTasks $intent,
+        NodeEffect|CreateApprovalTasks|OpenSubflow $intent,
         array $ancestorBoundaries = [],
     ): ApprovalExecutionPlan {
         if ($intent instanceof CreateApprovalTasks) {
@@ -50,6 +51,13 @@ class ApprovalTransitionPlanner
             }
 
             return new ApprovalExecutionPlan($execution, new WaitForArrival());
+        }
+        if ($intent instanceof OpenSubflow) {
+            if ($execution->waitingScopeId !== null) {
+                throw ApprovalFlowException::invalidExecutionScope($execution->nodeId, 'A return boundary must close its scope before calling another release.');
+            }
+
+            return new ApprovalExecutionPlan($execution, $intent);
         }
         if ($intent instanceof OpenScopeEffect) {
             if ($execution->waitingScopeId !== null) {
@@ -82,7 +90,7 @@ class ApprovalTransitionPlanner
             throw ApprovalFlowException::invalidGraphPlan('Only the published end boundary may complete the process.');
         }
 
-        return new ApprovalExecutionPlan($execution, new CompleteInstance($intent->outcome));
+        return new ApprovalExecutionPlan($execution, new CompleteGraph($intent->outcome));
     }
 
     public function advance(ApprovalExecutionGraph $graph, ApprovalExecutionState $execution): ApprovalExecutionPlan

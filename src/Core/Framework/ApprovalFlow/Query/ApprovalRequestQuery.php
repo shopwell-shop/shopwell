@@ -9,9 +9,12 @@ use Shopwell\Core\Framework\ApprovalFlow\Diagnostics\GraphDiagnostics;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionCollection;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Operation\ApprovalOperationCollection;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCompletionReason;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
 use Shopwell\Core\Framework\Context;
@@ -51,6 +54,7 @@ class ApprovalRequestQuery
      * @param EntityRepository<ApprovalRequestCollection> $requests
      * @param EntityRepository<ApprovalNodeExecutionCollection> $executions
      * @param EntityRepository<ApprovalOperationCollection> $operations
+     * @param EntityRepository<ApprovalExecutionScopeCollection> $scopes
      * @param EntityRepository<UserCollection> $users
      */
     public function __construct(
@@ -60,6 +64,7 @@ class ApprovalRequestQuery
         private readonly ApprovalFormReader $forms,
         private readonly EntityRepository $users,
         private readonly Connection $connection,
+        private readonly EntityRepository $scopes,
     ) {
     }
 
@@ -145,7 +150,7 @@ class ApprovalRequestQuery
 
         $executionSummaries = [];
         $tasks = [];
-        $assignedNodeIds = [];
+        $assignedExecutions = [];
         foreach ($executions as $execution) {
             $executionSummaries[] = [
                 'id' => $execution->getId(), 'nodeId' => $execution->getNodeId(), 'sequence' => $execution->getSequence(),
@@ -163,7 +168,7 @@ class ApprovalRequestQuery
                     'afterTaskId' => $task->getAfterTaskId(),
                 ];
                 if ($task->getAssigneeId() === $userId) {
-                    $assignedNodeIds[] = $execution->getNodeId();
+                    $assignedExecutions[$execution->getId()] = $execution;
                 }
             }
         }
@@ -174,7 +179,7 @@ class ApprovalRequestQuery
         \assert($release !== null);
         $form = $request->getInitiatorId() === $userId
             ? json_decode($request->getFormJson(), flags: \JSON_THROW_ON_ERROR)
-            : $this->forms->read($request->getFormJson(), $release->getNodePlanJson(), $assignedNodeIds);
+            : $this->reviewerForm($request, $release, $assignedExecutions, $context);
         \assert($form instanceof \stdClass);
         $binding = $request->getBinding();
         \assert($binding !== null);
@@ -193,6 +198,46 @@ class ApprovalRequestQuery
             'transfers' => $history['transfers'],
             'addSigns' => $history['addSigns'],
         ];
+    }
+
+    /**
+     * @param array<string, ApprovalNodeExecutionEntity> $executions
+     */
+    private function reviewerForm(ApprovalRequestEntity $request, ApprovalReleaseEntity $rootRelease, array $executions, Context $context): \stdClass
+    {
+        $scopes = null;
+        $assignments = [];
+        foreach ($executions as $execution) {
+            $scopeId = $execution->getScopeId();
+            $release = $rootRelease;
+            if ($scopeId !== null) {
+                $scopes ??= $this->scopes->search(
+                    (new Criteria())->addFilter(new EqualsFilter('instanceId', $request->getInstanceId()))->addAssociation('subflowRelease'),
+                    $context,
+                )->getEntities();
+                $release = $this->subflowRelease($scopes, $scopeId) ?? $rootRelease;
+            }
+
+            $releaseId = $release->getId();
+            $assignments[$releaseId]['nodePlanJson'] = $release->getNodePlanJson();
+            $assignments[$releaseId]['nodeIds'][] = $execution->getNodeId();
+        }
+
+        return $this->forms->read($request->getFormJson(), $assignments);
+    }
+
+    private function subflowRelease(ApprovalExecutionScopeCollection $scopes, string $scopeId): ?ApprovalReleaseEntity
+    {
+        do {
+            $scope = $scopes->get($scopeId) ?? throw ApprovalFlowException::invalidExecutionScope($scopeId, 'The scope does not belong to this instance.');
+            $releaseId = $scope->getSubflowReleaseId();
+            if ($releaseId !== null) {
+                return $scope->getSubflowRelease() ?? throw ApprovalFlowException::releaseNotFound($releaseId);
+            }
+            $scopeId = $scope->getParentId();
+        } while ($scopeId !== null);
+
+        return null;
     }
 
     /**

@@ -43,6 +43,7 @@ class ReturnApprovalHandler
     public function targets(string $instanceId, string $releaseId, string $taskId, Context $context): array
     {
         $source = $this->tasks->pendingPrimaryExecution($instanceId, $taskId);
+        $releaseId = $this->executions->releaseId($instanceId, $source->scopeId, $releaseId);
 
         return $this->eligibleTargets($instanceId, $releaseId, $taskId, $source, $context);
     }
@@ -50,12 +51,13 @@ class ReturnApprovalHandler
     public function execute(ApprovalExecutionCommandContext $command, string $taskId, string $targetExecutionId): ApprovalInstanceStatus
     {
         $source = $this->tasks->pendingPrimaryExecution($command->instanceId, $taskId);
-        foreach ($this->eligibleTargets($command->instanceId, $command->releaseId, $taskId, $source, $command->context) as $target) {
+        $releaseId = $this->executions->releaseId($command->instanceId, $source->scopeId, $command->releaseId);
+        foreach ($this->eligibleTargets($command->instanceId, $releaseId, $taskId, $source, $command->context) as $target) {
             if ($target['executionId'] !== $targetExecutionId) {
                 continue;
             }
 
-            $release = $this->releases->loadExecutable($command->releaseId);
+            $release = $this->releases->loadExecutable($releaseId);
             $plan = $this->preparation->returnToApproval($command, $release, $source, $taskId, $target);
             $this->executor->execute($command, $plan);
 

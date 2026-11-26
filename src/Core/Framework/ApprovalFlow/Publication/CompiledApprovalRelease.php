@@ -23,6 +23,11 @@ final readonly class CompiledApprovalRelease
 
     public string $hash;
 
+    /**
+     * @var list<string>
+     */
+    public array $subflowReleaseIds;
+
     public function __construct(
         CompiledNodePlan $nodePlan,
         public string $dependenciesJson,
@@ -33,6 +38,7 @@ final readonly class CompiledApprovalRelease
         $this->contractJson = $snapshot->contractJson;
         $this->graphPlanJson = $graphPlan->json;
         $this->nodePlanJson = $nodePlan->json;
+        $this->subflowReleaseIds = $nodePlan->subflowReleaseIds;
         $this->hash = Hasher::hash([
             'formatVersion' => '1.0.0',
             'nodePlanHash' => $nodePlan->hash,

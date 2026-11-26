@@ -1,0 +1,9 @@
+type: core:subflow
+version: 1.0.0
+labelSnippet: sw-approval-flow.node.subflow
+configurationSchema: subflow.json
+draftConfigurationSchema: subflow.draft.json
+ports:
+  in: input
+  out: output
+allowedEffects: [callSubflow, advance]

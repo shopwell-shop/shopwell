@@ -46,8 +46,11 @@ class YamlNodeTypeLoaderTest extends TestCase
 
         $types = $loader->load();
 
-        static::assertSame([CoreNodeType::APPROVAL, CoreNodeType::END, CoreNodeType::START], array_column($types, 'type'));
-        static::assertSame([[NodeEffectType::RequestApproval], [NodeEffectType::Complete], [NodeEffectType::Advance]], array_column($types, 'allowedEffects'));
+        static::assertSame([CoreNodeType::APPROVAL, CoreNodeType::END, CoreNodeType::START, CoreNodeType::SUBFLOW], array_column($types, 'type'));
+        static::assertSame(
+            [[NodeEffectType::RequestApproval], [NodeEffectType::Complete], [NodeEffectType::Advance], [NodeEffectType::CallSubflow, NodeEffectType::Advance]],
+            array_column($types, 'allowedEffects'),
+        );
         foreach ($types as $type) {
             static::assertSame('1.0.0', $type->version);
             static::assertStringStartsWith('core:', $type->source);
@@ -66,6 +69,7 @@ class YamlNodeTypeLoaderTest extends TestCase
             'core:start' => '{"businessType":"payment:transfer"}',
             'core:end' => '{"outcome":"approved"}',
             'core:approval' => '{"assignees":[{"kind":"core:users","userIds":["reviewer"]}],"policy":{"kind":"core:all","reject":"veto"},"fields":[],"emptyAssignees":"incident"}',
+            'core:subflow' => '{"releaseId":"0123456789abcdef0123456789abcdef"}',
         ];
         $validator = new Validator();
 

@@ -3,6 +3,7 @@
 namespace Shopwell\Core\Framework\ApprovalFlow\Execution\Scope;
 
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceDefinition;
+use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseDefinition;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\EnumField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\FkField;
@@ -47,11 +48,13 @@ class ApprovalExecutionScopeDefinition extends EntityDefinition
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
             (new FkField('instance_id', 'instanceId', ApprovalInstanceDefinition::class))->addFlags(new Required()),
             new FkField('parent_id', 'parentId', self::class),
+            new FkField('subflow_release_id', 'subflowReleaseId', ApprovalReleaseDefinition::class),
             (new IntField('generation', 'generation', 1))->addFlags(new Required()),
             (new LongTextField('join_node_id', 'joinNodeId'))->addFlags(new Required(), new AllowHtml(sanitized: false)),
             (new EnumField('status', 'status', ApprovalExecutionScopeStatus::Open))->addFlags(new Required()),
             new ManyToOneAssociationField('instance', 'instance_id', ApprovalInstanceDefinition::class, 'id', false),
             new ManyToOneAssociationField('parent', 'parent_id', self::class, 'id', false),
+            new ManyToOneAssociationField('subflowRelease', 'subflow_release_id', ApprovalReleaseDefinition::class, 'id', false),
         ]);
     }
 }

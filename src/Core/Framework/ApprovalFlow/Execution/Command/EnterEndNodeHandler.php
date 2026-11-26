@@ -41,7 +41,8 @@ class EnterEndNodeHandler implements ApprovalExecutionCommandHandler
             throw ApprovalFlowException::invalidNodeProgression($id, 'The end execution must be waiting.');
         }
         $this->store->requireActive($command->instanceId, $execution);
-        $release = $this->releases->loadExecutable($command->releaseId);
+        $releaseId = $this->store->releaseId($command->instanceId, $execution->scopeId, $command->releaseId);
+        $release = $this->releases->loadExecutable($releaseId);
         if ($execution->nodeId !== $release->graph->endNodeId) {
             throw ApprovalFlowException::invalidGraphPlan('Only the published end boundary may complete the process.');
         }
@@ -50,8 +51,7 @@ class EnterEndNodeHandler implements ApprovalExecutionCommandHandler
             throw ApprovalFlowException::invalidGraphPlan('The end boundary must provide a process outcome.');
         }
         $plan = $this->preparation->fromEffect($command, $release, $execution, $effect);
-        $this->executor->execute($command, $plan);
 
-        return $effect->outcome;
+        return $this->executor->execute($command, $plan) ?? $this->executor->run($command, $release) ?? ApprovalInstanceStatus::Running;
     }
 }

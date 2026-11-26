@@ -7,7 +7,7 @@ use Shopwell\Core\Framework\Event\ShopwellEvent;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
- * Business-owned rules may reject a verified release before a binding is saved or activated.
+ * Business-owned rules may reject each verified graph referenced by a binding.
  * The graph is immutable input; listeners reject by throwing their business exception.
  *
  * @final

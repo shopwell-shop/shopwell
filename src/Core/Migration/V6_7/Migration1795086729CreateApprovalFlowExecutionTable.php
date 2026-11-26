@@ -24,6 +24,7 @@ class Migration1795086729CreateApprovalFlowExecutionTable extends MigrationStep
                 `id` BINARY(16) NOT NULL,
                 `instance_id` BINARY(16) NOT NULL,
                 `parent_id` BINARY(16) NULL,
+                `subflow_release_id` BINARY(16) NULL,
                 `generation` INT UNSIGNED NOT NULL,
                 `join_node_id` LONGTEXT NOT NULL,
                 `status` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -33,6 +34,7 @@ class Migration1795086729CreateApprovalFlowExecutionTable extends MigrationStep
                 KEY `idx.approval_flow_execution_scope.instance` (`instance_id`, `status`),
                 CONSTRAINT `fk.approval_flow_execution_scope.instance` FOREIGN KEY (`instance_id`) REFERENCES `approval_flow_instance` (`id`) ON DELETE RESTRICT,
                 CONSTRAINT `fk.approval_flow_execution_scope.parent` FOREIGN KEY (`parent_id`) REFERENCES `approval_flow_execution_scope` (`id`) ON DELETE RESTRICT,
+                CONSTRAINT `fk.approval_flow_execution_scope.subflow_release` FOREIGN KEY (`subflow_release_id`) REFERENCES `approval_flow_release` (`id`) ON DELETE RESTRICT,
                 CONSTRAINT `chk.approval_flow_execution_scope.generation` CHECK (`generation` > 0),
                 CONSTRAINT `chk.approval_flow_execution_scope.status` CHECK (`status` IN ('open', 'completed', 'cancelled'))
             ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;

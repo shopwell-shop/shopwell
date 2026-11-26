@@ -40,6 +40,13 @@ Approval nodes can define a time limit in minutes.
 The default timeout policy sends a private Administration notification to the current approver.
 Plugins can register timeout handlers with the `approval_flow.timeout_policy` service tag.
 
+### Call a published approval subflow
+
+Approval graph definitions can use `core:subflow@1.0.0` with a published `releaseId`.
+The called flow uses the original request's form and returns control to its caller on approval.
+Rejection finishes the entire approval request, and only the main flow produces the business result.
+Deployments that publish these nodes must include `SubflowExecutor` in the Approval Flow artifact manifest.
+
 ### Approve a task and add a follow-up reviewer
 
 The `approve-and-add-sign` Admin API action records the original opinion and opens a follow-up review.

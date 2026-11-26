@@ -42,6 +42,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\ApprovalExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\EndExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\NodeExecutorRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\StartExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\SubflowExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStore;
@@ -114,7 +115,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(ApprovalFormReader::class);
     $services->set(ApprovalRequestQuery::class)->args([
         service('approval_flow_request.repository'), service('approval_flow_execution.repository'), service('approval_flow_operation.repository'), service(ApprovalFormReader::class),
-        service('user.repository'), service(Connection::class),
+        service('user.repository'), service(Connection::class), service('approval_flow_execution_scope.repository'),
     ]);
     $services->set(ApprovalDesignController::class)->args([service(ApprovalDesignCatalog::class), service(GraphDiagnostics::class), service(ApprovalDraftService::class)])->tag('controller.service_arguments');
     $services->set(ApprovalReleaseController::class)->args([
@@ -224,8 +225,11 @@ return static function (ContainerConfigurator $container): void {
         service(ApprovalNodeEntry::class),
         service(ApprovalTransitionPlanner::class),
         service(ApprovalAssigneeResolver::class),
+        service(ApprovalReleaseLoader::class),
     ]);
-    $services->set(ApprovalFlowExecutor::class)->args([service(ApprovalExecutionStore::class), service(ApprovalExecutionPreparation::class)]);
+    $services->set(ApprovalFlowExecutor::class)->args([
+        service(ApprovalExecutionStore::class), service(ApprovalExecutionPreparation::class), service(ApprovalReleaseLoader::class),
+    ]);
     $services->set(StartInstanceHandler::class)->args([
         service(ApprovalExecutionStore::class), service(ApprovalFlowExecutor::class), service(ApprovalReleaseLoader::class),
     ]);
@@ -357,6 +361,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(StartExecutor::class)->tag('approval_flow.node_executor');
     $services->set(ApprovalExecutor::class)->tag('approval_flow.node_executor');
     $services->set(EndExecutor::class)->tag('approval_flow.node_executor');
+    $services->set(SubflowExecutor::class)->tag('approval_flow.node_executor');
     $services->set(NodeExecutorRegistry::class)
         ->args([tagged_iterator('approval_flow.node_executor')]);
     $services->set(NodeConfigurationCompiler::class)

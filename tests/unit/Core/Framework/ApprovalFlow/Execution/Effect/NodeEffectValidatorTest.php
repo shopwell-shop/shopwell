@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\AdvanceEffect;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\CallSubflowEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\CompleteEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\NodeEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\NodeEffectValidator;
@@ -21,7 +22,9 @@ use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalNodeConfigur
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\EndNodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\NodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\StartNodeConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\SubflowNodeConfiguration;
 use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Publication\_fixtures\FinanceNodeConfiguration;
 
 /**
@@ -178,6 +181,17 @@ class NodeEffectValidatorTest extends TestCase
         $this->expectExceptionObject(ApprovalFlowException::invalidNodeEffect('test:node', '1.0.0', NodeEffectType::Complete->value, 'Completion outcome differs from the compiled node configuration.'));
 
         (new NodeEffectValidator())->validate($this->specification([NodeEffectType::Complete]), new EndNodeConfiguration(ApprovalOutcome::Approved), new CompleteEffect(ApprovalOutcome::Rejected));
+    }
+
+    public function testASubflowCallCannotChangeTheCompiledRelease(): void
+    {
+        $this->expectExceptionObject(ApprovalFlowException::invalidNodeEffect('test:node', '1.0.0', NodeEffectType::CallSubflow->value, 'The called release must match the compiled node configuration.'));
+
+        (new NodeEffectValidator())->validate(
+            $this->specification([NodeEffectType::CallSubflow]),
+            new SubflowNodeConfiguration(Uuid::randomHex()),
+            new CallSubflowEffect(Uuid::randomHex()),
+        );
     }
 
     /**

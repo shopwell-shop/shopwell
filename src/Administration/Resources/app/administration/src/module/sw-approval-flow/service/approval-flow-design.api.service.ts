@@ -14,7 +14,7 @@ export interface ApprovalNodeDescriptor {
     configurationSchemaHash: string;
     draftConfigurationSchema: string;
     ports: Record<string, 'input' | 'output'>;
-    allowedEffects: ('advance' | 'requestApproval' | 'complete' | 'openScope' | 'wait')[];
+    allowedEffects: ('advance' | 'requestApproval' | 'complete' | 'openScope' | 'callSubflow' | 'wait')[];
 }
 
 /** @private */
@@ -139,7 +139,11 @@ export default class ApprovalFlowDesignApiService extends ApiService {
         return this.httpClient
             .post<{
                 contentHash: string;
-            }>(`/_action/approval-flow/design/drafts/${definitionId}/publication-preview`, { expectedRevision }, { headers: this.getBasicHeaders() })
+            }>(
+                `/_action/approval-flow/design/drafts/${definitionId}/publication-preview`,
+                { expectedRevision },
+                { headers: this.getBasicHeaders() },
+            )
             .then((response) => response.data);
     }
 

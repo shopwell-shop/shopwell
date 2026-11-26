@@ -15,7 +15,10 @@ use Shopwell\Core\Framework\Log\Package;
 #[Package('framework')]
 final readonly class NodeExecutionContext
 {
-    public function __construct(public string $formJson = '{}', public ?ApprovalScopeSnapshot $scope = null)
-    {
+    public function __construct(
+        public string $formJson = '{}',
+        public ?ApprovalScopeSnapshot $scope = null,
+        public bool $subflowApproved = false,
+    ) {
     }
 }

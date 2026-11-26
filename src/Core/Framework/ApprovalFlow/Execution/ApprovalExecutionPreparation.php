@@ -4,12 +4,14 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Execution;
 
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Command\ApprovalExecutionCommandContext;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\CallSubflowEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\NodeEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\OpenScopeEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\RequestApprovalEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Event\ApprovalReturnTargetsEvent;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlan;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CreateApprovalTasks;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenSubflow;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ReturnToApproval;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalAssigneeResolver;
 use Shopwell\Core\Framework\Log\Package;
@@ -34,6 +36,7 @@ class ApprovalExecutionPreparation
         private readonly ApprovalNodeEntry $nodes,
         private readonly ApprovalTransitionPlanner $planner,
         private readonly ApprovalAssigneeResolver $assignees,
+        private readonly ApprovalReleaseLoader $releases,
     ) {
     }
 
@@ -64,12 +67,23 @@ class ApprovalExecutionPreparation
      */
     public function fromEffect(ApprovalExecutionCommandContext $command, ExecutableApprovalRelease $release, ApprovalExecutionState $execution, NodeEffect $effect): ApprovalExecutionPlan
     {
-        $intent = $effect instanceof RequestApprovalEffect ? $this->approvalTasks($effect) : $effect;
+        $intent = match (true) {
+            $effect instanceof RequestApprovalEffect => $this->approvalTasks($effect),
+            $effect instanceof CallSubflowEffect => $this->openSubflow($effect),
+            default => $effect,
+        };
         $boundaries = $effect instanceof OpenScopeEffect
             ? $this->store->enclosingScopeBoundaries($command->instanceId, $execution->scopeId)
             : [];
 
         return $this->planner->enter($release->graph, $execution, $intent, $boundaries);
+    }
+
+    private function openSubflow(CallSubflowEffect $effect): OpenSubflow
+    {
+        $release = $this->releases->loadExecutable($effect->releaseId);
+
+        return new OpenSubflow($release->graph->releaseId, $release->graph->startNodeId);
     }
 
     private function approvalTasks(RequestApprovalEffect $effect): CreateApprovalTasks

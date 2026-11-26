@@ -153,6 +153,7 @@
         "node": {
             "start": "发起",
             "approval": "审批",
+            "subflow": "子流程",
             "end": "结束"
         },
         "designer": {

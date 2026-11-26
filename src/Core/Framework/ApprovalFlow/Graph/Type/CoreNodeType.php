@@ -18,5 +18,7 @@ final class CoreNodeType
 
     public const APPROVAL = 'core:approval';
 
+    public const SUBFLOW = 'core:subflow';
+
     public const END = 'core:end';
 }

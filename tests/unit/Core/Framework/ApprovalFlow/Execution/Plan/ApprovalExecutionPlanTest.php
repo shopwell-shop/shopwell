@@ -12,7 +12,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ActivateRoutes;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlan;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CloseScope;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteExecution;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteInstance;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ExecutionChange;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\WaitForArrival;
 use Shopwell\Core\Framework\Log\Package;
@@ -38,7 +38,7 @@ class ApprovalExecutionPlanTest extends TestCase
         $state = new ApprovalExecutionState('execution', 'end', ApprovalNodeExecutionStatus::Waiting);
         $this->expectExceptionObject(ApprovalFlowException::invalidExecutionPlan('No change may follow an activation, wait or terminal result.'));
 
-        new ApprovalExecutionPlan($state, new CompleteInstance(ApprovalOutcome::Approved), new WaitForArrival());
+        new ApprovalExecutionPlan($state, new CompleteGraph(ApprovalOutcome::Approved), new WaitForArrival());
     }
 
     public function testRoutesCannotActivateBeforeTheCurrentExecutionIsConsumed(): void
@@ -54,7 +54,7 @@ class ApprovalExecutionPlanTest extends TestCase
         $state = new ApprovalExecutionState('execution', 'review', ApprovalNodeExecutionStatus::Waiting);
         $this->expectExceptionObject(ApprovalFlowException::invalidExecutionPlan('A plan may consume its current execution only once.'));
 
-        new ApprovalExecutionPlan($state, new CompleteExecution(), new CompleteInstance(ApprovalOutcome::Approved));
+        new ApprovalExecutionPlan($state, new CompleteExecution(), new CompleteGraph(ApprovalOutcome::Approved));
     }
 
     public function testAnIncompletePlanCannotLeaveTheProcessWithoutAContinuation(): void

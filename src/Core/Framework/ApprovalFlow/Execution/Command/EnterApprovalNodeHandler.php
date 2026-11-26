@@ -42,7 +42,8 @@ class EnterApprovalNodeHandler implements ApprovalExecutionCommandHandler
         }
         $this->store->requireActive($command->instanceId, $execution);
         $facts = $this->store->nodeContext($command->instanceId, $execution);
-        $release = $this->releases->loadExecutable($command->releaseId);
+        $releaseId = $this->store->releaseId($command->instanceId, $execution->scopeId, $command->releaseId);
+        $release = $this->releases->loadExecutable($releaseId);
         $effect = $this->nodes->enter($release, $execution->nodeId, $facts);
         if (!$effect instanceof RequestApprovalEffect) {
             throw ApprovalFlowException::invalidApprovalEntry($id, 'The node did not request approval.');

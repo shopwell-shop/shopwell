@@ -9,6 +9,7 @@ enum NodeEffectType: string
 {
     case Advance = 'advance';
     case OpenScope = 'openScope';
+    case CallSubflow = 'callSubflow';
     case Wait = 'wait';
     case RequestApproval = 'requestApproval';
     case Complete = 'complete';

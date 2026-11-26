@@ -13,6 +13,7 @@ use Shopwell\Core\Framework\Log\Package;
  * @phpstan-import-type NodePlan from NodePlanCompiler
  *
  * @phpstan-type FieldRules object{fields: list<object{field: string, access: string}>}&\stdClass
+ * @phpstan-type AssignedNodes array{nodePlanJson: string, nodeIds: list<string>}
  *
  * @internal
  */
@@ -20,22 +21,14 @@ use Shopwell\Core\Framework\Log\Package;
 class ApprovalFormReader
 {
     /**
-     * @param list<string> $assignedNodeIds
+     * @param array<string, AssignedNodes> $assignmentsByRelease
      */
-    public function read(string $formJson, string $nodePlanJson, array $assignedNodeIds): \stdClass
+    public function read(string $formJson, array $assignmentsByRelease): \stdClass
     {
-        /** @var NodePlan $plan */
-        $plan = json_decode($nodePlanJson, flags: \JSON_THROW_ON_ERROR);
         $rules = [];
-        foreach ($plan->nodes as $node) {
-            if (!\in_array($node->nodeId, $assignedNodeIds, true) || $node->type !== CoreNodeType::APPROVAL || $node->typeVersion !== '1.0.0') {
-                continue;
-            }
-            // These are immutable, validated publication bytes, not a new plugin configuration input.
-            /** @var FieldRules $configuration */
-            $configuration = $node->configuration;
-            foreach ($configuration->fields as $field) {
-                $rules[$field->field] = ($rules[$field->field] ?? true) && $field->access !== ApprovalFieldConfiguration::HIDDEN;
+        foreach ($assignmentsByRelease as $assignment) {
+            foreach ($this->fieldRules($assignment['nodePlanJson'], $assignment['nodeIds']) as $field => $allowed) {
+                $rules[$field] = ($rules[$field] ?? true) && $allowed;
             }
         }
         $form = json_decode($formJson, flags: \JSON_THROW_ON_ERROR);
@@ -51,6 +44,31 @@ class ApprovalFormReader
         $this->collectLabels($visibleForm, $schema, 'form', $labels);
 
         return $labels;
+    }
+
+    /**
+     * @param list<string> $assignedNodeIds
+     *
+     * @return array<string, bool>
+     */
+    private function fieldRules(string $nodePlanJson, array $assignedNodeIds): array
+    {
+        /** @var NodePlan $plan */
+        $plan = json_decode($nodePlanJson, flags: \JSON_THROW_ON_ERROR);
+        $rules = [];
+        foreach ($plan->nodes as $node) {
+            if (!\in_array($node->nodeId, $assignedNodeIds, true) || $node->type !== CoreNodeType::APPROVAL || $node->typeVersion !== '1.0.0') {
+                continue;
+            }
+            // These are immutable, validated publication bytes, not a new plugin configuration input.
+            /** @var FieldRules $configuration */
+            $configuration = $node->configuration;
+            foreach ($configuration->fields as $field) {
+                $rules[$field->field] = ($rules[$field->field] ?? true) && $field->access !== ApprovalFieldConfiguration::HIDDEN;
+            }
+        }
+
+        return $rules;
     }
 
     /**

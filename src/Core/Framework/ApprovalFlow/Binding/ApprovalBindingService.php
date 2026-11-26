@@ -80,10 +80,26 @@ class ApprovalBindingService
 
     private function verifyRelease(ApprovalBusinessTypeSpecification $businessType, string $releaseId, Context $context): void
     {
-        $release = $this->releases->load($releaseId);
+        $pending = [$releaseId];
+        $verified = [];
+        while ($pending !== []) {
+            $id = array_pop($pending);
+            if (isset($verified[$id])) {
+                continue;
+            }
+
+            $release = $this->releases->load($id);
+            $this->verifyGraph($businessType, $release->graphJson, $context);
+            $verified[$id] = true;
+            array_push($pending, ...$release->subflowReleaseIds);
+        }
+    }
+
+    private function verifyGraph(ApprovalBusinessTypeSpecification $businessType, string $graphJson, Context $context): void
+    {
         // The release loader has recompiled and verified the complete graph before these fields are used.
         /** @var GraphPayload $graph */
-        $graph = json_decode($release->graphJson, flags: \JSON_THROW_ON_ERROR);
+        $graph = json_decode($graphJson, flags: \JSON_THROW_ON_ERROR);
         foreach ($graph->nodes as $node) {
             if ($node->type === CoreNodeType::START && $node->config->businessType !== $businessType->type) {
                 throw ApprovalFlowException::bindingReleaseMismatch($businessType->type, 'businessType');
@@ -93,6 +109,6 @@ class ApprovalBindingService
             throw ApprovalFlowException::bindingReleaseMismatch($businessType->type, 'formSchemaRef');
         }
 
-        $this->events->dispatch(new ApprovalBindingValidationEvent($businessType, $release->graphJson, $context));
+        $this->events->dispatch(new ApprovalBindingValidationEvent($businessType, $graphJson, $context));
     }
 }

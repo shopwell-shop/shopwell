@@ -47,7 +47,7 @@ Run `bin/console approval-flow:node-types` to load and inspect the actual assemb
 The wiring test compiles the actual framework configuration with an independently registered finance declaration.
 
 The YAML loader accepts `type`, `version`, `labelSnippet`, `configurationSchema`, optional `draftConfigurationSchema`, `ports` and required `allowedEffects` only.
-`allowedEffects` is a nonempty list without duplicates, using `advance`, `requestApproval`, `complete`, `openScope` or `wait` from `NodeEffectType`.
+`allowedEffects` is a nonempty list without duplicates, using `advance`, `requestApproval`, `complete`, `openScope`, `callSubflow` or `wait` from `NodeEffectType`.
 It declares the alternative intents permitted for one entry call; the executor still returns exactly one intent.
 Programmatic declarations supply the enum values to `NodeTypeSpecification`.
 `configurationSchema` names a JSON file beside the YAML declaration; the schema must declare an object and a nonempty `$id`.

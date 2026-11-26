@@ -17,6 +17,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalTimeout;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\EndNodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\NodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\StartNodeConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\SubflowNodeConfiguration;
 use Shopwell\Core\Framework\Log\Package;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
@@ -52,6 +53,7 @@ class CoreNodeCompiler implements NodeCompiler
         return [
             CoreNodeType::START => [self::VERSION],
             CoreNodeType::APPROVAL => [self::VERSION],
+            CoreNodeType::SUBFLOW => [self::VERSION],
             CoreNodeType::END => [self::VERSION],
         ];
     }
@@ -70,6 +72,10 @@ class CoreNodeCompiler implements NodeCompiler
         if ($type === CoreNodeType::END) {
             /** @var object{outcome: 'approved'|'rejected'}&\stdClass $configuration */
             return new EndNodeConfiguration(ApprovalOutcome::from($configuration->outcome));
+        }
+        if ($type === CoreNodeType::SUBFLOW) {
+            /** @var object{releaseId: string}&\stdClass $configuration */
+            return new SubflowNodeConfiguration($configuration->releaseId);
         }
 
         /** @var ApprovalConfiguration $configuration */

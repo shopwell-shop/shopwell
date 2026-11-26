@@ -308,6 +308,7 @@ The binding and instance write guards use explicit WeakMap methods so object-key
 
 `ApprovalBindingValidationEvent` is a supported synchronous extension point for business-owned configuration rules.
 The internal binding service dispatches it on save and activation, after the complete release, start business identity and form reference have been verified.
+It also verifies and dispatches this event once for each distinct called release, including nested calls, under the same binding and form contract.
 `businessType` is the exact immutable declaration, `graphJson` is the verified graph string, and `getContext()` returns the caller's original context.
 Listeners reject by throwing their business exception; they do not replace the graph, mutate business state or perform network calls.
 The event runs within the binding transaction and same-type operation guard; exceptions roll back the attempted configuration change.
@@ -473,6 +474,15 @@ Both run inside `ApprovalInstanceStore::runCommand()`, which owns the instance l
 These internal services are not plugin inheritance or direct-write extension contracts.
 `approval_flow_execution` stores `scopeId`, `branchId`, `generation`, `openedScopeId`, `waitingScopeId` and `advanced`.
 The task `completionReason` is an open namespaced string with core constants in `ApprovalTaskCompletionReason`, separate from status, opinion and completion command.
+
+### Published subflows
+
+`core:subflow@1.0.0` references one already published `releaseId` in `SubflowNodeConfiguration`.
+A registered node may use that configuration and declare `callSubflow` to return `CallSubflowEffect` for the frozen release.
+The runtime runs the called graph in a child scope using the original request form.
+After a successful return, `NodeExecutionContext::subflowApproved` lets the caller advance using its own published routes.
+Rejection vetoes the whole request, and only the root completion delivers an approval result to the business.
+Return targets stay within their own execution lane.
 
 Node and policy IDs stay open registry identities; kernel `NodeEffectType` and shared verdict `ApprovalOutcome` remain controlled enums.
 A custom fork or join rule composes published kernel primitives; it does not gain permission to modify runtime DAL directly.

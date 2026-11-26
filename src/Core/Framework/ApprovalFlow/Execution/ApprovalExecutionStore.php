@@ -17,10 +17,11 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ActivateRoutes;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlan;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CloseScope;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteExecution;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteInstance;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CreateApprovalTasks;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\MarkExecutionAdvanced;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenScope;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenSubflow;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\RejectInstance;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ReturnToApproval;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\WaitForArrival;
@@ -42,7 +43,7 @@ use Shopwell\Core\Framework\Uuid\Uuid;
  *
  * @phpstan-import-type Target from ApprovalReturnTargetsEvent
  *
- * @phpstan-type Scope array{id: string, parentId: ?string, generation: int, joinNodeId: string, status: ApprovalExecutionScopeStatus}
+ * @phpstan-type Scope array{id: string, parentId: ?string, generation: int, joinNodeId: string, status: ApprovalExecutionScopeStatus, subflowReleaseId: ?string}
  *
  * @internal
  *
@@ -93,6 +94,8 @@ class ApprovalExecutionStore
                 $this->activateRoutes($instanceId, $execution, $step->routes, $context);
             } elseif ($step instanceof OpenScope) {
                 $this->openScope($instanceId, $execution, $step->joinNodeId, $step->routes, $context);
+            } elseif ($step instanceof OpenSubflow) {
+                $this->openSubflow($instanceId, $execution, $step, $context);
             } elseif ($step instanceof CreateApprovalTasks) {
                 $this->requestApproval($execution->id, $step, $context);
             } elseif ($step instanceof WaitForArrival) {
@@ -103,14 +106,27 @@ class ApprovalExecutionStore
                 $this->reject($instanceId, $commandId, $context);
 
                 return ApprovalOutcome::Rejected;
-            } elseif ($step instanceof CompleteInstance) {
-                return $this->complete($instanceId, $execution, $step->outcome, $context);
+            } elseif ($step instanceof CompleteGraph) {
+                return $this->completeGraph($instanceId, $execution, $step->outcome, $commandId, $context);
             } else {
                 throw ApprovalFlowException::invalidExecutionPlan('Unsupported execution change ' . $step::class . '.');
             }
         }
 
         return null;
+    }
+
+    public function releaseId(string $instanceId, ?string $scopeId, string $rootReleaseId): string
+    {
+        while ($scopeId !== null) {
+            $scope = $this->scope($instanceId, $scopeId);
+            if ($scope['subflowReleaseId'] !== null) {
+                return $scope['subflowReleaseId'];
+            }
+            $scopeId = $scope['parentId'];
+        }
+
+        return $rootReleaseId;
     }
 
     public function hasTasks(string $instanceId): bool
@@ -165,6 +181,9 @@ class ApprovalExecutionStore
         $boundaries = [];
         while ($scopeId !== null) {
             $scope = $this->scope($instanceId, $scopeId);
+            if ($scope['subflowReleaseId'] !== null) {
+                break;
+            }
             $boundaries[] = $scope['joinNodeId'];
             $scopeId = $scope['parentId'];
         }
@@ -177,11 +196,7 @@ class ApprovalExecutionStore
         $scopeId = $execution->scopeId;
         if ($scopeId !== null) {
             $scope = $this->scope($instanceId, $scopeId);
-            $branch = $execution->branchId === null ? false : $this->connection->fetchAssociative(
-                'SELECT scope_id, status FROM approval_flow_execution_branch WHERE id = :branch FOR UPDATE',
-                ['branch' => Uuid::fromHexToBytes($execution->branchId)],
-            );
-            if ($scope['generation'] !== $execution->generation || $branch === false || $branch['scope_id'] !== Uuid::fromHexToBytes($scopeId) || $branch['status'] !== ApprovalExecutionBranchStatus::Pending->value) {
+            if ($scope['generation'] !== $execution->generation || !$this->hasActiveLane($scope, $execution->branchId)) {
                 throw ApprovalFlowException::invalidExecutionScope($execution->nodeId, 'The execution is not an active member of this scope generation.');
             }
             while (true) {
@@ -201,22 +216,27 @@ class ApprovalExecutionStore
 
     public function nodeContext(string $instanceId, ApprovalExecutionState $execution): NodeExecutionContext
     {
-        $formJson = $this->connection->fetchOne('SELECT form_json FROM approval_flow_request WHERE instance_id = :instance', ['instance' => Uuid::fromHexToBytes($instanceId)]);
-        $snapshot = null;
-        if ($execution->waitingScopeId !== null) {
-            $scope = $this->scope($instanceId, $execution->waitingScopeId);
-            $rows = $this->connection->fetchAllAssociative(
-                'SELECT id, status FROM approval_flow_execution_branch WHERE scope_id = :scope ORDER BY id FOR UPDATE',
-                ['scope' => Uuid::fromHexToBytes($scope['id'])],
-            );
-            $members = [];
-            foreach ($rows as $row) {
-                $members[Uuid::fromBytesToHex($row['id'])] = ApprovalExecutionBranchStatus::from($row['status']);
-            }
-            $snapshot = new ApprovalScopeSnapshot($scope['id'], $scope['generation'], $members);
+        $form = $this->connection->fetchOne('SELECT form_json FROM approval_flow_request WHERE instance_id = :instance', ['instance' => Uuid::fromHexToBytes($instanceId)]);
+        $formJson = $form === false ? '{}' : $form;
+        if ($execution->waitingScopeId === null) {
+            return new NodeExecutionContext($formJson);
         }
 
-        return new NodeExecutionContext($formJson === false ? '{}' : $formJson, $snapshot);
+        $scope = $this->scope($instanceId, $execution->waitingScopeId);
+        if ($scope['subflowReleaseId'] !== null) {
+            return new NodeExecutionContext($formJson, subflowApproved: $execution->outcome === ApprovalOutcome::Approved);
+        }
+
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT id, status FROM approval_flow_execution_branch WHERE scope_id = :scope ORDER BY id FOR UPDATE',
+            ['scope' => Uuid::fromHexToBytes($scope['id'])],
+        );
+        $members = [];
+        foreach ($rows as $row) {
+            $members[Uuid::fromBytesToHex($row['id'])] = ApprovalExecutionBranchStatus::from($row['status']);
+        }
+
+        return new NodeExecutionContext($formJson, new ApprovalScopeSnapshot($scope['id'], $scope['generation'], $members));
     }
 
     public function createExecution(string $instanceId, string $nodeId, ?string $connectionId, ?string $scopeId, ?string $branchId, int $generation, Context $context, ?string $waitingScopeId = null, ApprovalNodeExecutionStatus $status = ApprovalNodeExecutionStatus::Waiting): string
@@ -371,14 +391,7 @@ class ApprovalExecutionStore
      */
     private function openScope(string $instanceId, ApprovalExecutionState $execution, string $joinNodeId, array $routes, Context $context): void
     {
-        $scopeId = Uuid::randomHex();
-        $this->writeGuard->write($context, function (Context $writeContext) use ($instanceId, $scopeId, $execution, $joinNodeId): void {
-            $this->scopes->create([[
-                'id' => $scopeId, 'instanceId' => $instanceId, 'parentId' => $execution->scopeId,
-                'generation' => $execution->generation, 'joinNodeId' => $joinNodeId,
-                'status' => ApprovalExecutionScopeStatus::Open->value,
-            ]], $writeContext);
-        });
+        $scopeId = $this->createScope($instanceId, $execution, $joinNodeId, $context);
         $this->updateExecution($execution->id, ['status' => ApprovalNodeExecutionStatus::Completed->value, 'advanced' => true, 'openedScopeId' => $scopeId], $context);
         // Establish the subscription with the fork, so later arrivals can wake it even from an older outer snapshot.
         $this->createExecution($instanceId, $joinNodeId, null, $execution->scopeId, $execution->branchId, $execution->generation, $context, $scopeId, ApprovalNodeExecutionStatus::AwaitingSignal);
@@ -392,6 +405,35 @@ class ApprovalExecutionStore
             });
             $this->activate($instanceId, $route, $scopeId, $branchId, $execution->generation, $context);
         }
+    }
+
+    private function openSubflow(string $instanceId, ApprovalExecutionState $execution, OpenSubflow $subflow, Context $context): void
+    {
+        $scopeId = $this->createScope($instanceId, $execution, $execution->nodeId, $context, $subflow->releaseId);
+        $this->updateExecution($execution->id, [
+            'status' => ApprovalNodeExecutionStatus::AwaitingSignal->value,
+            'openedScopeId' => $scopeId,
+            'waitingScopeId' => $scopeId,
+        ], $context);
+        $this->createExecution($instanceId, $subflow->startNodeId, null, $scopeId, null, $execution->generation, $context);
+    }
+
+    private function createScope(string $instanceId, ApprovalExecutionState $execution, string $joinNodeId, Context $context, ?string $subflowReleaseId = null): string
+    {
+        $id = Uuid::randomHex();
+        $this->writeGuard->write($context, function (Context $writeContext) use ($id, $instanceId, $execution, $joinNodeId, $subflowReleaseId): void {
+            $this->scopes->create([[
+                'id' => $id,
+                'instanceId' => $instanceId,
+                'parentId' => $execution->scopeId,
+                'generation' => $execution->generation,
+                'joinNodeId' => $joinNodeId,
+                'subflowReleaseId' => $subflowReleaseId,
+                'status' => ApprovalExecutionScopeStatus::Open->value,
+            ]], $writeContext);
+        });
+
+        return $id;
     }
 
     /**
@@ -416,11 +458,25 @@ class ApprovalExecutionStore
         });
     }
 
-    private function complete(string $instanceId, ApprovalExecutionState $execution, ApprovalOutcome $outcome, Context $context): ApprovalOutcome
+    private function completeGraph(string $instanceId, ApprovalExecutionState $execution, ApprovalOutcome $outcome, string $commandId, Context $context): ?ApprovalOutcome
     {
-        if ($execution->scopeId !== null || $execution->waitingScopeId !== null) {
+        $scope = $execution->scopeId === null ? null : $this->scope($instanceId, $execution->scopeId);
+        if ($execution->waitingScopeId !== null || ($scope !== null && $scope['subflowReleaseId'] === null)) {
             throw ApprovalFlowException::invalidExecutionScope($execution->nodeId, 'A child scope must return before the process can complete.');
         }
+        if ($scope !== null) {
+            $this->recordGraphOutcome($execution->id, $outcome, $context);
+            if ($outcome === ApprovalOutcome::Rejected) {
+                $this->reject($instanceId, $commandId, $context);
+
+                return $outcome;
+            }
+
+            $this->wakeScope($scope, $context, $outcome);
+
+            return null;
+        }
+
         $unsettled = $this->connection->fetchOne(
             'SELECT id FROM approval_flow_execution WHERE instance_id = :instance AND id <> :execution AND (advanced = 0 OR status NOT IN (:completed, :cancelled)) LIMIT 1 FOR UPDATE',
             ['instance' => Uuid::fromHexToBytes($instanceId), 'execution' => Uuid::fromHexToBytes($execution->id), 'completed' => ApprovalNodeExecutionStatus::Completed->value, 'cancelled' => ApprovalNodeExecutionStatus::Cancelled->value],
@@ -439,9 +495,14 @@ class ApprovalExecutionStore
         if ($pending !== false) {
             throw ApprovalFlowException::invalidNodeProgression($execution->id, 'Approval tasks are still pending.');
         }
-        $this->updateExecution($execution->id, ['status' => ApprovalNodeExecutionStatus::Completed->value, 'advanced' => true, 'outcome' => $outcome->value], $context);
+        $this->recordGraphOutcome($execution->id, $outcome, $context);
 
         return $outcome;
+    }
+
+    private function recordGraphOutcome(string $executionId, ApprovalOutcome $outcome, Context $context): void
+    {
+        $this->updateExecution($executionId, ['status' => ApprovalNodeExecutionStatus::Completed->value, 'advanced' => true, 'outcome' => $outcome->value], $context);
     }
 
     private function requestApproval(string $executionId, CreateApprovalTasks $plan, Context $context): void
@@ -479,7 +540,7 @@ class ApprovalExecutionStore
             if ($scope['status'] !== ApprovalExecutionScopeStatus::Open || $scope['generation'] !== $generation) {
                 throw ApprovalFlowException::invalidExecutionScope($route['nextNodeId'], 'The activation belongs to an inactive scope generation.');
             }
-            if ($route['nextNodeId'] === $scope['joinNodeId']) {
+            if ($scope['subflowReleaseId'] === null && $route['nextNodeId'] === $scope['joinNodeId']) {
                 $this->arrive($scope, $branchId, $route['connectionId'], $context);
 
                 return;
@@ -503,14 +564,26 @@ class ApprovalExecutionStore
         $this->writeGuard->write($context, function (Context $writeContext) use ($branchId, $connectionId): void {
             $this->branches->update([['id' => $branchId, 'status' => ApprovalExecutionBranchStatus::Arrived->value, 'arrivalConnectionId' => $connectionId]], $writeContext);
         });
+        $this->wakeScope($scope, $context);
+    }
+
+    /**
+     * @param Scope $scope
+     */
+    private function wakeScope(array $scope, Context $context, ?ApprovalOutcome $outcome = null): void
+    {
         $waiting = $this->connection->fetchOne(
             'SELECT id FROM approval_flow_execution WHERE waiting_scope_id = :scope FOR UPDATE',
             ['scope' => Uuid::fromHexToBytes($scope['id'])],
         );
         if ($waiting === false) {
-            throw ApprovalFlowException::invalidExecutionScope($scope['joinNodeId'], 'The scope arrival subscription is missing.');
+            throw ApprovalFlowException::invalidExecutionScope($scope['joinNodeId'], 'The scope return subscription is missing.');
         }
-        $this->updateExecution(Uuid::fromBytesToHex($waiting), ['status' => ApprovalNodeExecutionStatus::Waiting->value], $context);
+        $changes = ['status' => ApprovalNodeExecutionStatus::Waiting->value];
+        if ($outcome !== null) {
+            $changes['outcome'] = $outcome->value;
+        }
+        $this->updateExecution(Uuid::fromBytesToHex($waiting), $changes, $context);
     }
 
     private function cancelWork(string $instanceId, ?string $scopeId, string $commandId, string $reason, Context $context): void
@@ -626,11 +699,36 @@ class ApprovalExecutionStore
      */
     private function scope(string $instanceId, string $scopeId): array
     {
-        $row = $this->connection->fetchAssociative('SELECT id, parent_id, generation, join_node_id, status FROM approval_flow_execution_scope WHERE instance_id = :instance AND id = :id FOR UPDATE', ['instance' => Uuid::fromHexToBytes($instanceId), 'id' => Uuid::fromHexToBytes($scopeId)]);
+        $row = $this->connection->fetchAssociative('SELECT parent_id, generation, join_node_id, status, subflow_release_id FROM approval_flow_execution_scope WHERE instance_id = :instance AND id = :id FOR UPDATE', ['instance' => Uuid::fromHexToBytes($instanceId), 'id' => Uuid::fromHexToBytes($scopeId)]);
         if ($row === false) {
             throw ApprovalFlowException::invalidExecutionScope($scopeId, 'The scope does not belong to this instance.');
         }
 
-        return ['id' => $scopeId, 'parentId' => $row['parent_id'] === null ? null : Uuid::fromBytesToHex($row['parent_id']), 'generation' => (int) $row['generation'], 'joinNodeId' => $row['join_node_id'], 'status' => ApprovalExecutionScopeStatus::from($row['status'])];
+        return [
+            'id' => $scopeId,
+            'parentId' => $row['parent_id'] === null ? null : Uuid::fromBytesToHex($row['parent_id']),
+            'generation' => (int) $row['generation'],
+            'joinNodeId' => $row['join_node_id'],
+            'status' => ApprovalExecutionScopeStatus::from($row['status']),
+            'subflowReleaseId' => $row['subflow_release_id'] === null ? null : Uuid::fromBytesToHex($row['subflow_release_id']),
+        ];
+    }
+
+    /**
+     * @param Scope $scope
+     */
+    private function hasActiveLane(array $scope, ?string $branchId): bool
+    {
+        if ($scope['subflowReleaseId'] !== null) {
+            return $branchId === null;
+        }
+        if ($branchId === null) {
+            return false;
+        }
+
+        return $this->connection->fetchOne(
+            'SELECT id FROM approval_flow_execution_branch WHERE id = :branch AND scope_id = :scope AND status = :status FOR UPDATE',
+            ['branch' => Uuid::fromHexToBytes($branchId), 'scope' => Uuid::fromHexToBytes($scope['id']), 'status' => ApprovalExecutionBranchStatus::Pending->value],
+        ) !== false;
     }
 }

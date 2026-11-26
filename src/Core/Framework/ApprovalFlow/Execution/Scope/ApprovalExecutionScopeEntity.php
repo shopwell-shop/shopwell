@@ -3,6 +3,7 @@
 namespace Shopwell\Core\Framework\ApprovalFlow\Execution\Scope;
 
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceEntity;
+use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseEntity;
 use Shopwell\Core\Framework\DataAbstractionLayer\Entity;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopwell\Core\Framework\Log\Package;
@@ -19,6 +20,8 @@ class ApprovalExecutionScopeEntity extends Entity
 
     protected ?string $parentId = null;
 
+    protected ?string $subflowReleaseId = null;
+
     protected int $generation = 1;
 
     protected string $joinNodeId;
@@ -28,6 +31,8 @@ class ApprovalExecutionScopeEntity extends Entity
     protected ?ApprovalInstanceEntity $instance = null;
 
     protected ?self $parent = null;
+
+    protected ?ApprovalReleaseEntity $subflowRelease = null;
 
     public function getInstanceId(): string
     {
@@ -47,6 +52,16 @@ class ApprovalExecutionScopeEntity extends Entity
     public function setParentId(?string $parentId): void
     {
         $this->parentId = $parentId;
+    }
+
+    public function getSubflowReleaseId(): ?string
+    {
+        return $this->subflowReleaseId;
+    }
+
+    public function setSubflowReleaseId(?string $subflowReleaseId): void
+    {
+        $this->subflowReleaseId = $subflowReleaseId;
     }
 
     public function getGeneration(): int
@@ -97,5 +112,15 @@ class ApprovalExecutionScopeEntity extends Entity
     public function setParent(?self $parent): void
     {
         $this->parent = $parent;
+    }
+
+    public function getSubflowRelease(): ?ApprovalReleaseEntity
+    {
+        return $this->subflowRelease;
+    }
+
+    public function setSubflowRelease(?ApprovalReleaseEntity $subflowRelease): void
+    {
+        $this->subflowRelease = $subflowRelease;
     }
 }

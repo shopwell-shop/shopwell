@@ -38,7 +38,8 @@ class AdvanceApprovalHandler implements ApprovalExecutionCommandHandler
             return ApprovalOutcome::Rejected;
         }
 
-        $release = $this->releases->loadExecutable($command->releaseId);
+        $releaseId = $this->store->releaseId($command->instanceId, $execution->scopeId, $command->releaseId);
+        $release = $this->releases->loadExecutable($releaseId);
         $plan = $this->planner->advance($release->graph, $execution);
         $this->executor->execute($command, $plan);
 

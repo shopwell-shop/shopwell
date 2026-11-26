@@ -24,6 +24,7 @@ class ApprovalFlowExecutor
     public function __construct(
         private readonly ApprovalExecutionStore $store,
         private readonly ApprovalExecutionPreparation $preparation,
+        private readonly ApprovalReleaseLoader $releases,
     ) {
     }
 
@@ -34,12 +35,15 @@ class ApprovalFlowExecutor
 
     public function run(ApprovalExecutionCommandContext $command, ExecutableApprovalRelease $release): ?ApprovalOutcome
     {
+        $releases = [$release->graph->releaseId => $release];
         while (true) {
             $execution = $this->store->nextReady($command->instanceId);
             if ($execution === null) {
                 return null;
             }
-            $plan = $this->preparation->enter($command, $release, $execution);
+            $releaseId = $this->store->releaseId($command->instanceId, $execution->scopeId, $command->releaseId);
+            $executable = $releases[$releaseId] ??= $this->releases->loadExecutable($releaseId);
+            $plan = $this->preparation->enter($command, $executable, $execution);
             $outcome = $this->execute($command, $plan);
             if ($outcome !== null) {
                 return $outcome;

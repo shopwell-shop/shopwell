@@ -18,7 +18,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionSta
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ActivateRoutes;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CloseScope;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteExecution;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteInstance;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CreateApprovalTasks;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\MarkExecutionAdvanced;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenScope;
@@ -85,7 +85,7 @@ class ApprovalTransitionPlannerTest extends TestCase
 
         $plan = (new ApprovalTransitionPlanner())->enter($this->graph(), $state, new CompleteEffect(ApprovalOutcome::Rejected));
 
-        static::assertEquals(new CompleteInstance(ApprovalOutcome::Rejected), $plan->steps[0]);
+        static::assertEquals(new CompleteGraph(ApprovalOutcome::Rejected), $plan->steps[0]);
     }
 
     public function testWaitingRequiresTheCurrentArrivalSubscription(): void

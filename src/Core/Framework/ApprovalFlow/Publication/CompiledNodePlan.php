@@ -15,9 +15,13 @@ final readonly class CompiledNodePlan
 {
     public string $hash;
 
+    /**
+     * @param list<string> $subflowReleaseIds
+     */
     public function __construct(
         public CompiledGraphPlan $graphPlan,
         public string $json,
+        public array $subflowReleaseIds = [],
     ) {
         $this->hash = Hasher::hash($json, 'sha256');
     }

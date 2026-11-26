@@ -10,12 +10,15 @@ use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
+use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTaskTimeoutRunner;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\NotifyApprovalAssignee;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\OverdueApprovalTask;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
+use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
+use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResult;
@@ -54,6 +57,7 @@ use Shopwell\Core\System\Payment\Transfer\PaymentTransferEntity;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferResultBooker;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferService;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferSubmitter;
+use Shopwell\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Execution\Instance\_fixtures\ApprovalRuntimeFixture;
 use Shopwell\Tests\Integration\Core\System\Payment\Transfer\_fixtures\PaymentTransferApprovalFixture;
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Graph\_fixtures\GraphFixture;
@@ -396,6 +400,111 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         static::assertSame(1, static::getContainer()->get(PaymentTransferService::class)->getById($this->transfer->id)->submitAttempts);
     }
 
+    public function testFinancialReviewSubflowReturnsToTheFinalTransferApprovalOnce(): void
+    {
+        $system = Context::createDefaultContext();
+        $drafts = $this->runtime->get(ApprovalDraftService::class);
+        $releases = $this->runtime->get(ApprovalReleaseService::class);
+        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(str_replace('finance-user', $this->reviewerId, GraphFixture::json())));
+        $draft = $drafts->create('Financial review', json_encode($graph, \JSON_THROW_ON_ERROR), $system);
+        $child = $releases->publish($draft->definitionId, $draft->revision, $releases->preview($draft, $draft->revision), $system);
+        $graph->nodes[2]->config->outcome = 'rejected';
+        $revision = $drafts->save($draft->definitionId, $draft->revision, json_encode($graph, \JSON_THROW_ON_ERROR), $system);
+        $replacement = $releases->publish($revision->definitionId, $revision->revision, $releases->preview($revision, $revision->revision), $system);
+        static::assertNotSame($child->id, $replacement->id);
+        $this->submitTransfer($this->graphWithFinancialReview($child->id), 1);
+
+        $instanceId = $this->request->getInstanceId();
+        $instances = $this->runtime->get(ApprovalInstanceService::class);
+        $reviewer = $this->reviewerContext();
+        $financialReview = $this->pendingReview();
+        $this->assertClaimBlocked('pending');
+
+        $instances->decide($instanceId, $financialReview['taskId'], Uuid::randomHex(), 2, ApprovalOutcome::Approved, '', $reviewer);
+        $commandId = $financialReview['executionId'];
+        EventHookDispatcher::fromContainer(static::getContainer())->on('approval_flow_task.written', static function (): void {
+            throw new \RuntimeException('Final review could not be saved.');
+        }, once: true);
+        try {
+            $instances->progress($instanceId, $financialReview['executionId'], $commandId, 3, $system);
+            static::fail('The subflow return must roll back when the final review cannot be saved.');
+        } catch (\RuntimeException $exception) {
+            static::assertSame('Final review could not be saved.', $exception->getMessage());
+        }
+
+        $instances->progress($instanceId, $financialReview['executionId'], $commandId, 3, $system);
+        $finalApproval = $this->pendingReview();
+        static::assertNotSame($financialReview, $finalApproval);
+        static::assertSame([], $instances->returnTargets($instanceId, $finalApproval['taskId'], $reviewer));
+
+        $instances->progress($instanceId, $financialReview['executionId'], $commandId, 3, $system);
+        static::assertSame($finalApproval, $this->pendingReview());
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('instanceId', $instanceId));
+        static::assertNull(static::getContainer()->get('approval_flow_result.repository')->search($criteria, $system)->first());
+        $this->assertClaimBlocked('pending');
+
+        $instances->decide($instanceId, $finalApproval['taskId'], Uuid::randomHex(), 4, ApprovalOutcome::Approved, '', $reviewer);
+        $instances->progress($instanceId, $finalApproval['executionId'], $finalApproval['executionId'], 5, $system);
+        $result = $this->approvalResult();
+        static::assertNotSame($child->id, $result->releaseId);
+        static::getContainer()->get(PaymentTransferApprovalResultHandler::class)->handle($result, $this->request, $system);
+        static::getContainer()->get(PaymentTransferResultBooker::class)->claim($this->transfer);
+
+        static::assertSame(1, static::getContainer()->get(PaymentTransferService::class)->getById($this->transfer->id)->submitAttempts);
+    }
+
+    public function testRejectedFinancialReviewBlocksTheTransfer(): void
+    {
+        $system = Context::createDefaultContext();
+        $child = ApprovalRuntimeFixture::publish(static::getContainer(), $this->runtime, str_replace('finance-user', $this->reviewerId, GraphFixture::json()));
+        $this->submitTransfer($this->graphWithFinancialReview($child), 1);
+
+        $result = $this->complete(ApprovalOutcome::Rejected);
+
+        static::assertSame(ApprovalOutcome::Rejected, $result->outcome);
+        static::getContainer()->get(PaymentTransferApprovalResultHandler::class)->handle($result, $this->request, $system);
+        $this->assertClaimBlocked('rejected');
+    }
+
+    public function testTheFinancialReviewReleaseMustExistBeforePublishing(): void
+    {
+        $releaseId = Uuid::randomHex();
+        $draft = $this->runtime->get(ApprovalDraftService::class)->create('Transfer approval', $this->graphWithFinancialReview($releaseId), Context::createDefaultContext());
+        $publisher = $this->runtime->get(ApprovalReleaseService::class);
+
+        $this->expectExceptionObject(ApprovalFlowException::releaseNotFound($releaseId));
+        $publisher->preview($draft, $draft->revision);
+    }
+
+    public function testTransferBindingRejectsEditableFieldsInFinancialReview(): void
+    {
+        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(str_replace('finance-user', $this->reviewerId, GraphFixture::json())));
+        $graph->nodes[1]->config->fields = [(object) ['field' => 'form.amount', 'access' => 'editable', 'required' => false]];
+        $child = ApprovalRuntimeFixture::publish(static::getContainer(), $this->runtime, json_encode($graph, \JSON_THROW_ON_ERROR));
+
+        $this->expectExceptionObject(PaymentTransferApprovalException::blocked('transfer_form_must_be_read_only'));
+        $this->submitTransfer($this->graphWithFinancialReview($child), 1);
+    }
+
+    public function testFinancialReviewerSeesTheCalledReleaseFieldRules(): void
+    {
+        $reviewerId = TestUser::createNewTestUser($this->connection)->getUserId();
+        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(str_replace('finance-user', $reviewerId, GraphFixture::json())));
+        $graph->nodes[1]->config->fields = [(object) ['field' => 'form.amount', 'access' => 'readOnly', 'required' => false]];
+        $child = ApprovalRuntimeFixture::publish(static::getContainer(), $this->runtime, json_encode($graph, \JSON_THROW_ON_ERROR));
+        $parent = GraphFixture::codec()->decodeWritable(new DraftGraph($this->graphWithFinancialReview($child)));
+        // Both releases use the node ID "review", but the called reviewer has no assignment in the parent graph.
+        $parent->nodes[1]->config->fields = [(object) ['field' => 'form.currency', 'access' => 'readOnly', 'required' => false]];
+        $this->submitTransfer(json_encode($parent, \JSON_THROW_ON_ERROR), 1);
+
+        $detail = static::getContainer()->get(ApprovalRequestQuery::class)->detail(
+            $this->request->getId(),
+            Context::createDefaultContext(new AdminApiSource($reviewerId)),
+        );
+
+        static::assertSame(['amount' => $this->transfer->amount], get_object_vars($detail['form']));
+    }
+
     public function testACompletedApprovalWaitsForBusinessDelivery(): void
     {
         $this->complete(ApprovalOutcome::Approved);
@@ -503,6 +612,24 @@ class PaymentTransferApprovalExecutionTest extends TestCase
             $kernel->get(PaymentTransferPresenter::class),
         );
         $this->request = $service->submit($this->transfer->id, Context::createDefaultContext($source));
+    }
+
+    private function graphWithFinancialReview(string $releaseId): string
+    {
+        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(GraphFixture::json()));
+        $subflow = clone $graph->nodes[1];
+        $subflow->id = 'financial-review';
+        $subflow->type = 'core:subflow';
+        $subflow->config = (object) ['releaseId' => $releaseId];
+        $graph->nodes[] = $subflow;
+
+        $toApproval = clone $graph->connections[0];
+        $toApproval->id = 'financial-review-approval';
+        $toApproval->source = $subflow->id;
+        $graph->connections[0]->target = $subflow->id;
+        $graph->connections[] = $toApproval;
+
+        return json_encode($graph, \JSON_THROW_ON_ERROR);
     }
 
     private function reviewerContext(): Context
