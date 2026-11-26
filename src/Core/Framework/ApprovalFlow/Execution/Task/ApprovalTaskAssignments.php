@@ -3,8 +3,10 @@
 namespace Shopwell\Core\Framework\ApprovalFlow\Execution\Task;
 
 use Doctrine\DBAL\Connection;
+use Psr\Clock\ClockInterface;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionState;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceWriteGuard;
 use Shopwell\Core\Framework\Context;
@@ -51,6 +53,7 @@ class ApprovalTaskAssignments
         private readonly ApprovalTaskDecisionStore $decisions,
         private readonly EntityRepository $tasks,
         private readonly ApprovalInstanceWriteGuard $writeGuard,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -92,6 +95,7 @@ class ApprovalTaskAssignments
                 'replacesTaskId' => $taskId,
                 'blockedTaskId' => $task['blockedTaskId'],
                 'afterTaskId' => $task['afterTaskId'],
+                'dueAt' => $task['execution']->timeout()?->dueAt($this->clock->now()),
                 'status' => ApprovalTaskStatus::Pending->value,
             ]], $writeContext);
         });
@@ -107,7 +111,7 @@ class ApprovalTaskAssignments
         $this->writeGuard->write($context, function (Context $writeContext) use ($taskId): void {
             $this->tasks->update([['id' => $taskId, 'status' => ApprovalTaskStatus::Blocked->value]], $writeContext);
         });
-        $this->createAddedTask($execution->id, $assigneeId, $commandId, $context, blockedTaskId: $taskId);
+        $this->createAddedTask($execution, $assigneeId, $commandId, $context, blockedTaskId: $taskId);
     }
 
     public function approveAndAddSign(string $instanceId, string $taskId, string $commandId, string $assigneeId, Context $context): void
@@ -117,17 +121,18 @@ class ApprovalTaskAssignments
             throw ApprovalFlowException::addSignAssigneeUnavailable($assigneeId);
         }
 
-        $this->createAddedTask($execution->id, $assigneeId, $commandId, $context, afterTaskId: $taskId);
+        $this->createAddedTask($execution, $assigneeId, $commandId, $context, afterTaskId: $taskId);
         $this->decisions->decide($instanceId, $taskId, $commandId, ApprovalOutcome::Approved, $context);
     }
 
-    private function createAddedTask(string $executionId, string $assigneeId, string $commandId, Context $context, ?string $blockedTaskId = null, ?string $afterTaskId = null): void
+    private function createAddedTask(ApprovalExecutionState $execution, string $assigneeId, string $commandId, Context $context, ?string $blockedTaskId = null, ?string $afterTaskId = null): void
     {
-        $this->writeGuard->write($context, function (Context $writeContext) use ($executionId, $assigneeId, $commandId, $blockedTaskId, $afterTaskId): void {
+        $this->writeGuard->write($context, function (Context $writeContext) use ($execution, $assigneeId, $commandId, $blockedTaskId, $afterTaskId): void {
             $this->tasks->create([[
                 'id' => Uuid::randomHex(),
-                'executionId' => $executionId,
+                'executionId' => $execution->id,
                 'assigneeId' => $assigneeId,
+                'dueAt' => $execution->timeout()?->dueAt($this->clock->now()),
                 'blockedTaskId' => $blockedTaskId,
                 'afterTaskId' => $afterTaskId,
                 'addedByCommandId' => $commandId,

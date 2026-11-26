@@ -12,6 +12,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalReleaseLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceWriteGuard;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\NotifyApprovalAssignee;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseStore;
@@ -19,9 +20,11 @@ use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopwell\Core\Framework\Notification\NotificationService;
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Publication\_fixtures\PublicationFixture;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * Assembles actual approval services against the test kernel's DAL and transaction.
@@ -39,6 +42,7 @@ final class ApprovalRuntimeFixture
         $services = [
             'event_dispatcher' => $kernel->get('event_dispatcher'),
             'logger' => $kernel->get('logger'),
+            NotificationService::class => $kernel->get(NotificationService::class),
             'scheduled_task.repository' => $kernel->get('scheduled_task.repository'),
             'user.repository' => $kernel->get('user.repository'),
             ApprovalDraftStore::class => $kernel->get(ApprovalDraftStore::class),
@@ -57,6 +61,9 @@ final class ApprovalRuntimeFixture
         foreach ($services as $id => $service) {
             $runtime->register($id)->setSynthetic(true)->setPublic(true);
         }
+        $runtime->register(NotifyApprovalAssignee::class)
+            ->setArguments([new Reference(NotificationService::class)])
+            ->addTag('approval_flow.timeout_policy', ['type' => NotifyApprovalAssignee::TYPE]);
         $runtime->getDefinition(ApprovalDraftService::class)->setPublic(true);
         $runtime->getDefinition(ApprovalBindingService::class)->setPublic(true);
         $runtime->getDefinition(ApprovalRequestService::class)->setPublic(true);

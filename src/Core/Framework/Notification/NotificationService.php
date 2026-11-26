@@ -7,6 +7,7 @@ use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
@@ -15,7 +16,7 @@ use Shopwell\Core\Framework\Log\Package;
 /**
  * @internal
  *
- * @phpstan-type Notification array{id: non-empty-string, status: string, message: string, adminOnly?: bool, requiredPrivileges: array<int, string>, createdByIntegrationId?: string|null, createdByUserId?: string|null}
+ * @phpstan-type Notification array{id: non-empty-string, status: string, message: string, adminOnly?: bool, requiredPrivileges: array<int, string>, createdByIntegrationId?: string|null, createdByUserId?: string|null, recipientUserId?: string}
  */
 #[Package('framework')]
 class NotificationService
@@ -48,6 +49,10 @@ class NotificationService
         }
 
         $criteria = new Criteria();
+        $recipientId = $source->getIntegrationId() === null ? $source->getUserId() : null;
+        $criteria->addFilter($recipientId === null
+            ? new EqualsFilter('recipientUserId', null)
+            : new EqualsAnyFilter('recipientUserId', [null, $recipientId]));
         $isAdmin = $source->isAdmin();
         if (!$isAdmin) {
             $criteria->addFilter(new EqualsFilter('adminOnly', false));

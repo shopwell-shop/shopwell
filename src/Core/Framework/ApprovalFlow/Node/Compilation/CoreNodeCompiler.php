@@ -5,6 +5,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Node\Compilation;
 use Opis\JsonSchema\Exceptions\SchemaException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonException;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphSchemaValidator;
@@ -12,17 +13,20 @@ use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\CoreNodeType;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Registry\NodeTypeRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalFieldConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalNodeConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalTimeout;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\EndNodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\NodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\StartNodeConfiguration;
 use Shopwell\Core\Framework\Log\Package;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 
 /**
  * @phpstan-type ApprovalConfiguration object{
  *     assignees: non-empty-list<object{kind: 'core:users', userIds: non-empty-list<string>}>,
  *     policy: object{kind: string, version?: string, reject: 'veto'},
  *     fields: list<object{field: string, access: 'hidden'|'readOnly'|'editable', required: bool, when?: object}>,
- *     emptyAssignees: 'incident'|'skip'
+ *     emptyAssignees: 'incident'|'skip',
+ *     timeout?: object{minutes: int, policy: string}
  * }&\stdClass
  *
  * @internal
@@ -32,10 +36,14 @@ class CoreNodeCompiler implements NodeCompiler
 {
     public const VERSION = '1.0.0';
 
+    /**
+     * @param ServiceLocator<ApprovalTimeoutPolicy> $timeoutPolicies
+     */
     public function __construct(
         private readonly NodeTypeRegistry $nodeTypes,
         private readonly GraphJsonDecoder $jsonDecoder,
         private readonly GraphSchemaValidator $schemas,
+        private readonly ServiceLocator $timeoutPolicies,
     ) {
     }
 
@@ -124,7 +132,21 @@ class CoreNodeCompiler implements NodeCompiler
             $fields[] = new ApprovalFieldConfiguration($field->field, $field->access, $field->required);
         }
 
-        return new ApprovalNodeConfiguration(array_values($userIds), $configuration->policy->kind, $fields, $configuration->emptyAssignees, $configuration->policy->version ?? self::VERSION);
+        if (isset($configuration->timeout) && !$this->timeoutPolicies->has($configuration->timeout->policy)) {
+            throw $this->invalidApproval('/timeout/policy', 'The timeout policy is not registered.');
+        }
+        $timeout = isset($configuration->timeout)
+            ? new ApprovalTimeout($configuration->timeout->minutes, $configuration->timeout->policy)
+            : null;
+
+        return new ApprovalNodeConfiguration(
+            array_values($userIds),
+            $configuration->policy->kind,
+            $fields,
+            $configuration->emptyAssignees,
+            $configuration->policy->version ?? self::VERSION,
+            $timeout,
+        );
     }
 
     private function invalidApproval(string $path, string $reason): ApprovalFlowException

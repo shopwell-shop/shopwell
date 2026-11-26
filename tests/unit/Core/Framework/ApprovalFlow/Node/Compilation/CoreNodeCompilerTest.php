@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphSchemaValidator;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\CoreNodeType;
@@ -18,6 +19,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalNodeConfigur
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\EndNodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\StartNodeConfiguration;
 use Shopwell\Core\Framework\Log\Package;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
@@ -32,7 +34,8 @@ class CoreNodeCompilerTest extends TestCase
     protected function setUp(): void
     {
         $loader = new YamlNodeTypeLoader(new Filesystem(), [new NodeTypeSourceDirectory('core', \dirname(__DIR__, 7) . '/src/Core/Framework/ApprovalFlow/Resources/node-types')]);
-        $this->compiler = new CoreNodeCompiler(new NodeTypeRegistry([$loader]), new GraphJsonDecoder(), new GraphSchemaValidator());
+        $policies = new ServiceLocator(['core:notify' => fn () => static::createStub(ApprovalTimeoutPolicy::class)]);
+        $this->compiler = new CoreNodeCompiler(new NodeTypeRegistry([$loader]), new GraphJsonDecoder(), new GraphSchemaValidator(), $policies);
     }
 
     public function testCompilesStartAndEndWithoutResolvingBusinessServices(): void
@@ -58,6 +61,16 @@ class CoreNodeCompilerTest extends TestCase
         static::assertSame('form.amount', $configuration->fields[0]->field);
         static::assertTrue($configuration->fields[0]->required);
         static::assertSame(ApprovalNodeConfiguration::EMPTY_INCIDENT, $configuration->emptyAssignees);
+    }
+
+    public function testCompilesARegisteredTimeoutPolicy(): void
+    {
+        $configuration = $this->compiler->compile(CoreNodeType::APPROVAL, '1.0.0', <<<'JSON'
+            {"assignees":[{"kind":"core:users","userIds":["reviewer"]}],"policy":{"kind":"core:all","reject":"veto"},"fields":[],"emptyAssignees":"incident","timeout":{"minutes":15,"policy":"core:notify"}}
+            JSON);
+
+        static::assertInstanceOf(ApprovalNodeConfiguration::class, $configuration);
+        static::assertSame(['minutes' => 15, 'policy' => 'core:notify'], $configuration->jsonSerialize()['timeout'] ?? null);
     }
 
     public function testSinglePolicyCountsDistinctUsers(): void
@@ -96,6 +109,7 @@ class CoreNodeCompilerTest extends TestCase
         yield 'missing business type' => [CoreNodeType::START, '{}', ''];
         yield 'present wrong type is not coerced' => [CoreNodeType::START, '{"businessType":17}', '/businessType'];
         yield 'unknown field is not discarded' => [CoreNodeType::END, '{"outcome":"approved","ignored":true}', ''];
+        yield 'unknown timeout policy' => [CoreNodeType::APPROVAL, '{"assignees":[{"kind":"core:users","userIds":["one"]}],"policy":{"kind":"core:all","reject":"veto"},"fields":[],"emptyAssignees":"incident","timeout":{"minutes":15,"policy":"example:unknown"}}', '/timeout/policy'];
         yield 'single policy cannot contain two users' => [CoreNodeType::APPROVAL, '{"assignees":[{"kind":"core:users","userIds":["one","two"]}],"policy":{"kind":"core:single","reject":"veto"},"fields":[],"emptyAssignees":"incident"}', '/policy/kind'];
         yield 'required field must be editable' => [CoreNodeType::APPROVAL, '{"assignees":[{"kind":"core:users","userIds":["one"]}],"policy":{"kind":"core:any","reject":"veto"},"fields":[{"field":"form.amount","access":"readOnly","required":true}],"emptyAssignees":"incident"}', '/fields/0/required'];
         yield 'duplicate field rules are ambiguous' => [CoreNodeType::APPROVAL, '{"assignees":[{"kind":"core:users","userIds":["one"]}],"policy":{"kind":"core:any","reject":"veto"},"fields":[{"field":"form.amount","access":"editable","required":true},{"field":"form.amount","access":"hidden","required":false}],"emptyAssignees":"incident"}', '/fields/1/field'];

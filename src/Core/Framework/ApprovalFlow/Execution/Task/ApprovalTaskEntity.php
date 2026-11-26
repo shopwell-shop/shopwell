@@ -29,6 +29,10 @@ class ApprovalTaskEntity extends Entity
 
     protected ?string $replacesTaskId = null;
 
+    protected ?\DateTimeInterface $dueAt = null;
+
+    protected ?\DateTimeInterface $timeoutHandledAt = null;
+
     protected ?string $completionReason = null;
 
     protected ?string $completionCommandId = null;
@@ -123,6 +127,26 @@ class ApprovalTaskEntity extends Entity
     public function setAddedByCommandId(?string $addedByCommandId): void
     {
         $this->addedByCommandId = $addedByCommandId;
+    }
+
+    public function getDueAt(): ?\DateTimeInterface
+    {
+        return $this->dueAt;
+    }
+
+    public function setDueAt(?\DateTimeInterface $dueAt): void
+    {
+        $this->dueAt = $dueAt;
+    }
+
+    public function getTimeoutHandledAt(): ?\DateTimeInterface
+    {
+        return $this->timeoutHandledAt;
+    }
+
+    public function setTimeoutHandledAt(?\DateTimeInterface $timeoutHandledAt): void
+    {
+        $this->timeoutHandledAt = $timeoutHandledAt;
     }
 
     public function getCompletionReason(): ?string

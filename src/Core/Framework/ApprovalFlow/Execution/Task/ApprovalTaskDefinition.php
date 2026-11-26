@@ -4,6 +4,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Execution\Task;
 
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionDefinition;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopwell\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\EnumField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
@@ -51,6 +52,8 @@ class ApprovalTaskDefinition extends EntityDefinition
             new IdField('added_by_command_id', 'addedByCommandId'),
             new FkField('replaces_task_id', 'replacesTaskId', self::class),
             new IdField('completion_command_id', 'completionCommandId'),
+            new DateTimeField('due_at', 'dueAt'),
+            new DateTimeField('timeout_handled_at', 'timeoutHandledAt'),
             new StringField('completion_reason', 'completionReason'),
             new ManyToOneAssociationField('execution', 'execution_id', ApprovalNodeExecutionDefinition::class, 'id', false),
         ]);

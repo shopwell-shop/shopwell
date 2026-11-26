@@ -58,6 +58,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalDecisionEvaluato
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskAssignments;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDecisionStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDefinition;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTaskTimeoutRunner;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphCodec;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphSchemaValidator;
@@ -93,6 +94,8 @@ use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\DeliverApprovalResultsTas
 use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\DeliverApprovalResultsTaskHandler;
 use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\ProgressApprovalFlowsTask;
 use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\ProgressApprovalFlowsTaskHandler;
+use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\RemindOverdueApprovalsTask;
+use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\RemindOverdueApprovalsTaskHandler;
 use Shopwell\Core\Framework\ApprovalFlow\Telemetry\ApprovalFlowHealthCollector;
 use Shopwell\Core\Framework\Telemetry\Metrics\Meter;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -102,6 +105,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_locator;
 
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
@@ -133,6 +137,20 @@ return static function (ContainerConfigurator $container): void {
     $services->set(ProgressApprovalFlowsTask::class)->tag('shopwell.scheduled.task');
     $services->set(ProgressApprovalFlowsTaskHandler::class)
         ->args([service('scheduled_task.repository'), service('logger'), service(ApprovalProgressionRunner::class)])
+        ->tag('messenger.message_handler');
+
+    $services->set(ApprovalTaskTimeoutRunner::class)
+        ->args([
+            service(Connection::class),
+            service('approval_flow_task.repository'),
+            service(ApprovalInstanceWriteGuard::class),
+            tagged_locator('approval_flow.timeout_policy', 'type'),
+            service(ClockInterface::class),
+            service('logger'),
+        ]);
+    $services->set(RemindOverdueApprovalsTask::class)->tag('shopwell.scheduled.task');
+    $services->set(RemindOverdueApprovalsTaskHandler::class)
+        ->args([service('scheduled_task.repository'), service('logger'), service(ApprovalTaskTimeoutRunner::class)])
         ->tag('messenger.message_handler');
 
     $services->set(ApprovalRequestDefinition::class)->tag('shopwell.entity.definition');
@@ -193,11 +211,12 @@ return static function (ContainerConfigurator $container): void {
         service(ApprovalInstanceWriteGuard::class),
         service(ApprovalDecisionEvaluator::class),
         service(ApprovalExecutionStore::class),
+        service(ClockInterface::class),
     ]);
     $services->set(ApprovalExecutionStore::class)->args([
         service(Connection::class), service('approval_flow_execution.repository'),
         service('approval_flow_execution_scope.repository'), service('approval_flow_execution_branch.repository'),
-        service('approval_flow_task.repository'), service(ApprovalInstanceWriteGuard::class),
+        service('approval_flow_task.repository'), service(ApprovalInstanceWriteGuard::class), service(ClockInterface::class),
     ]);
     $services->set(ApprovalTransitionPlanner::class);
     $services->set(ApprovalExecutionPreparation::class)->args([
@@ -238,6 +257,7 @@ return static function (ContainerConfigurator $container): void {
         service(ApprovalTaskDecisionStore::class),
         service('approval_flow_task.repository'),
         service(ApprovalInstanceWriteGuard::class),
+        service(ClockInterface::class),
     ]);
     $services->set(ApprovalInstanceStore::class)
         ->args([
@@ -330,7 +350,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(GraphPlanCompiler::class)
         ->args([service(GraphPublicationPreflight::class), service(GraphJsonDecoder::class)]);
     $services->set(CoreNodeCompiler::class)
-        ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class)])
+        ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class), tagged_locator('approval_flow.timeout_policy', 'type')])
         ->tag('approval_flow.node_compiler');
     $services->set(NodeCompilerRegistry::class)
         ->args([tagged_iterator('approval_flow.node_compiler')]);

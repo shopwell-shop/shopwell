@@ -74,6 +74,7 @@ class NotificationDefinition extends EntityDefinition
             (new ListField('required_privileges', 'requiredPrivileges'))->setDescription('Parameter within a notification configuration that specifies the required user privileges or permissions to access or view a particular notification.'),
 
             (new FkField('created_by_integration_id', 'createdByIntegrationId', IntegrationDefinition::class))->setDescription('Unique identity of createdByIntegration.'),
+            new FkField('recipient_user_id', 'recipientUserId', UserDefinition::class),
             (new FkField('created_by_user_id', 'createdByUserId', UserDefinition::class))->setDescription('Unique identity of createdByUser.'),
 
             new ManyToOneAssociationField('createdByIntegration', 'created_by_integration_id', IntegrationDefinition::class, 'id', false),

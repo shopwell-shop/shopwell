@@ -436,6 +436,22 @@ When the review is approved, the original vote set is evaluated again.
 A rejection follows the same veto path as a preliminary review.
 The request detail identifies the order in `addSigns[].position`.
 
+### Approval task time limits
+
+An approval node can declare `timeout: { "minutes": 30, "policy": "core:notify" }`.
+Omit the property for a node without a deadline.
+Publishing verifies the policy is registered and freezes the setting with the node configuration.
+Each new task gets its own deadline when it becomes actionable.
+A recreated, transferred or restored task starts a new interval.
+The built-in policy sends one private notification to the current assignee through the Administration notification center.
+Only pending tasks in running instances are eligible.
+
+Register an `ApprovalTimeoutPolicy` service with the `approval_flow.timeout_policy` tag and a unique, namespaced `type` attribute.
+Set the node's `timeout.policy` to that type to use it.
+The handler receives an `OverdueApprovalTask` under the instance lock, in the same database transaction as the timeout marker.
+Keep handler writes in that transaction.
+An external delivery should be written to an outbox so it can be retried independently.
+
 ## Scope execution intents and snapshots
 
 `OpenScopeEffect` and `WaitEffect` are supported public node intents alongside advance, approval request and completion.

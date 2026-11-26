@@ -3,6 +3,7 @@
 namespace Shopwell\Core\Framework\ApprovalFlow\Execution\Task;
 
 use Doctrine\DBAL\Connection;
+use Psr\Clock\ClockInterface;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionState;
@@ -41,6 +42,7 @@ class ApprovalTaskDecisionStore
         private readonly ApprovalInstanceWriteGuard $writeGuard,
         private readonly ApprovalDecisionEvaluator $evaluator,
         private readonly ApprovalExecutionStore $executionStore,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -100,7 +102,12 @@ class ApprovalTaskDecisionStore
 
         $blockedTaskId = $task['blocked_task_id'];
         if ($blockedTaskId !== null && $decision === ApprovalOutcome::Approved) {
-            $updates[] = ['id' => Uuid::fromBytesToHex($blockedTaskId), 'status' => ApprovalTaskStatus::Pending->value];
+            $updates[] = [
+                'id' => Uuid::fromBytesToHex($blockedTaskId),
+                'status' => ApprovalTaskStatus::Pending->value,
+                'dueAt' => $execution->timeout()?->dueAt($this->clock->now()),
+                'timeoutHandledAt' => null,
+            ];
             $this->saveTasks($updates, $context);
 
             return;
@@ -214,7 +221,7 @@ class ApprovalTaskDecisionStore
     }
 
     /**
-     * @param list<array<string, string>> $updates
+     * @param list<array<string, string|null>> $updates
      */
     private function saveTasks(array $updates, Context $context): void
     {

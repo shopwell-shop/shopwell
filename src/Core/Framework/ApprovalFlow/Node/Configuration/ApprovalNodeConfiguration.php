@@ -44,6 +44,7 @@ final readonly class ApprovalNodeConfiguration implements NodeConfiguration
         array $fields,
         public string $emptyAssignees,
         public string $policyVersion = '1.0.0',
+        public ?ApprovalTimeout $timeout = null,
     ) {
         if ($userIds === []) {
             throw ApprovalFlowException::emptyApprovalAssignees();
@@ -64,7 +65,8 @@ final readonly class ApprovalNodeConfiguration implements NodeConfiguration
      *     policyVersion: string,
      *     reject: 'veto',
      *     fields: list<array{field: string, access: 'hidden'|'readOnly'|'editable', required: bool}>,
-     *     emptyAssignees: self::EMPTY_INCIDENT|self::EMPTY_SKIP
+     *     emptyAssignees: self::EMPTY_INCIDENT|self::EMPTY_SKIP,
+     *     timeout?: array{minutes: int, policy: string}
      * }
      */
     public function jsonSerialize(): array
@@ -76,6 +78,7 @@ final readonly class ApprovalNodeConfiguration implements NodeConfiguration
             'reject' => self::REJECT_VETO,
             'fields' => array_map(static fn (ApprovalFieldConfiguration $field): array => $field->jsonSerialize(), $this->fields),
             'emptyAssignees' => $this->emptyAssignees,
+            ...($this->timeout === null ? [] : ['timeout' => $this->timeout->jsonSerialize()]),
         ];
     }
 }

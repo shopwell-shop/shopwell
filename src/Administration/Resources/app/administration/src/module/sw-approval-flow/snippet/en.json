@@ -1,5 +1,8 @@
 {
     "sw-approval-flow": {
+        "notification": {
+            "overdue": "You have an overdue approval in My approvals."
+        },
         "general": {
             "title": "Approvals",
             "description": "Personal approval requests and review history",
@@ -153,6 +156,8 @@
             "end": "End"
         },
         "designer": {
+            "timeoutMinutes": "Approval time limit (minutes)",
+            "timeoutHelp": "Use 0 for no limit.",
             "title": "Flow designer",
             "create": "Create flow",
             "open": "Design flow",

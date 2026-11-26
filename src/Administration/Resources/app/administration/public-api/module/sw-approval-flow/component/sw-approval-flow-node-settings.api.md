@@ -31,13 +31,16 @@ computed
   policyOptions: any  [private]
   reviewerCriteria: any  [private]
   reviewerIds: string[]  [private]
+  timeout: ApprovalTimeout | undefined  [private]
   users: Repository<'user'>  [private]
 
 methods
   update(key: string, value: ApprovalJsonValue): void  [private]
   updatePolicy(kind: string): void  [private]
   updateReviewers(userIds: string[]): void  [private]
+  updateTimeout(minutes: number | null): void  [private]
 
 blocks
   sw_approval_flow_node_settings  [private]
+    sw_approval_flow_node_settings_timeout  [private]
 ```

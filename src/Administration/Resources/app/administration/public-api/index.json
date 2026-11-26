@@ -345,7 +345,8 @@
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_approval_flow_node_settings"
+                "sw_approval_flow_node_settings",
+                "sw_approval_flow_node_settings_timeout"
             ]
         },
         "sw-approval-flow-release-activation": {

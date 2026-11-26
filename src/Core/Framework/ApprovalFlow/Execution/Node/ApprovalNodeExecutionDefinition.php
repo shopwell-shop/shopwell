@@ -75,6 +75,8 @@ class ApprovalNodeExecutionDefinition extends EntityDefinition
             new ManyToOneAssociationField('waitingScope', 'waiting_scope_id', ApprovalExecutionScopeDefinition::class, 'id', false),
             new StringField('approval_policy', 'approvalPolicy'),
             new StringField('approval_policy_version', 'approvalPolicyVersion'),
+            new IntField('timeout_minutes', 'timeoutMinutes', 1),
+            new StringField('timeout_policy', 'timeoutPolicy', 64),
             new EnumField('outcome', 'outcome', ApprovalOutcome::Approved),
             new ManyToOneAssociationField('instance', 'instance_id', ApprovalInstanceDefinition::class, 'id', false),
             new OneToManyAssociationField('tasks', ApprovalTaskDefinition::class, 'execution_id'),

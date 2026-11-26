@@ -4,6 +4,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Execution;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Psr\Clock\ClockInterface;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Branch\ApprovalExecutionBranchCollection;
@@ -66,6 +67,7 @@ class ApprovalExecutionStore
         private readonly EntityRepository $branches,
         private readonly EntityRepository $tasks,
         private readonly ApprovalInstanceWriteGuard $writeGuard,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -265,6 +267,8 @@ class ApprovalExecutionStore
             outcome: $row['outcome'] === null ? null : ApprovalOutcome::from($row['outcome']),
             approvalPolicy: $row['approval_policy'],
             approvalPolicyVersion: $row['approval_policy_version'],
+            timeoutMinutes: $row['timeout_minutes'] === null ? null : (int) $row['timeout_minutes'],
+            timeoutPolicy: $row['timeout_policy'],
         );
     }
 
@@ -443,13 +447,26 @@ class ApprovalExecutionStore
     private function requestApproval(string $executionId, CreateApprovalTasks $plan, Context $context): void
     {
         $tasks = [];
+        $dueAt = $plan->timeout?->dueAt($this->clock->now());
         foreach ($plan->assigneeIds as $assigneeId) {
-            $tasks[] = ['id' => Uuid::randomHex(), 'executionId' => $executionId, 'assigneeId' => $assigneeId, 'status' => ApprovalTaskStatus::Pending->value];
+            $tasks[] = [
+                'id' => Uuid::randomHex(),
+                'executionId' => $executionId,
+                'assigneeId' => $assigneeId,
+                'status' => ApprovalTaskStatus::Pending->value,
+                'dueAt' => $dueAt,
+            ];
         }
         $this->writeGuard->write($context, function (Context $writeContext) use ($tasks): void {
             $this->tasks->create($tasks, $writeContext);
         });
-        $this->updateExecution($executionId, ['status' => ApprovalNodeExecutionStatus::AwaitingApproval->value, 'approvalPolicy' => $plan->policy, 'approvalPolicyVersion' => $plan->policyVersion], $context);
+        $this->updateExecution($executionId, [
+            'status' => ApprovalNodeExecutionStatus::AwaitingApproval->value,
+            'approvalPolicy' => $plan->policy,
+            'approvalPolicyVersion' => $plan->policyVersion,
+            'timeoutMinutes' => $plan->timeout?->minutes,
+            'timeoutPolicy' => $plan->timeout?->policy,
+        ], $context);
     }
 
     /**

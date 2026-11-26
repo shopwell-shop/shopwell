@@ -117,6 +117,26 @@
                 "incident",
                 "skip"
             ]
+        },
+        "timeout": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 525600
+                },
+                "policy": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]*:[a-z][a-zA-Z0-9_-]*$",
+                    "maxLength": 64
+                }
+            },
+            "required": [
+                "minutes",
+                "policy"
+            ]
         }
     },
     "required": [

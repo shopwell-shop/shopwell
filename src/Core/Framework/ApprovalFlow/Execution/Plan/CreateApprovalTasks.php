@@ -2,6 +2,7 @@
 
 namespace Shopwell\Core\Framework\ApprovalFlow\Execution\Plan;
 
+use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalTimeout;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
@@ -22,7 +23,7 @@ final readonly class CreateApprovalTasks implements ExecutionChange
     /**
      * @param non-empty-list<string> $assigneeIds
      */
-    public function __construct(array $assigneeIds, public string $policy, public string $policyVersion)
+    public function __construct(array $assigneeIds, public string $policy, public string $policyVersion, public ?ApprovalTimeout $timeout = null)
     {
         $this->assigneeIds = array_map(static fn (string $id): string => $id, $assigneeIds);
     }

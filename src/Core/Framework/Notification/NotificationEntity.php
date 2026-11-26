@@ -22,6 +22,8 @@ class NotificationEntity extends Entity
 
     protected ?IntegrationEntity $createdByIntegration = null;
 
+    protected ?string $recipientUserId = null;
+
     protected ?string $createdByUserId = null;
 
     protected ?UserEntity $createdByUser = null;
@@ -55,6 +57,16 @@ class NotificationEntity extends Entity
     public function setCreatedByIntegration(IntegrationEntity $createdByIntegration): void
     {
         $this->createdByIntegration = $createdByIntegration;
+    }
+
+    public function getRecipientUserId(): ?string
+    {
+        return $this->recipientUserId;
+    }
+
+    public function setRecipientUserId(?string $recipientUserId): void
+    {
+        $this->recipientUserId = $recipientUserId;
     }
 
     public function getCreatedByUserId(): ?string

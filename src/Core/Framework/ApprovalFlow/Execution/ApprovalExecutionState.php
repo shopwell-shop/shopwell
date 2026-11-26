@@ -4,6 +4,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Execution;
 
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalTimeout;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
@@ -12,6 +13,8 @@ use Shopwell\Core\Framework\Log\Package;
  * @internal
  *
  * @codeCoverageIgnore
+ *
+ * @see \Shopwell\Tests\Integration\Core\System\Payment\Transfer\PaymentTransferApprovalExecutionTest
  */
 #[Package('framework')]
 final readonly class ApprovalExecutionState
@@ -30,6 +33,15 @@ final readonly class ApprovalExecutionState
         public ?ApprovalOutcome $outcome = null,
         public ?string $approvalPolicy = null,
         public ?string $approvalPolicyVersion = null,
+        public ?int $timeoutMinutes = null,
+        public ?string $timeoutPolicy = null,
     ) {
+    }
+
+    public function timeout(): ?ApprovalTimeout
+    {
+        return $this->timeoutMinutes === null || $this->timeoutPolicy === null
+            ? null
+            : new ApprovalTimeout($this->timeoutMinutes, $this->timeoutPolicy);
     }
 }

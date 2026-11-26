@@ -77,6 +77,6 @@ class ApprovalExecutionPreparation
         $configuration = $effect->configuration;
         $assignees = $this->assignees->resolveAssignees($configuration);
 
-        return new CreateApprovalTasks($assignees, $configuration->policy, $configuration->policyVersion);
+        return new CreateApprovalTasks($assignees, $configuration->policy, $configuration->policyVersion, $configuration->timeout);
     }
 }

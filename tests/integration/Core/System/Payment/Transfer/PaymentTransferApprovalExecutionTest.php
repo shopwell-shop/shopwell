@@ -7,18 +7,25 @@ use Payum\Core\GatewayInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\Api\Context\AdminApiSource;
+use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTaskTimeoutRunner;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\NotifyApprovalAssignee;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\OverdueApprovalTask;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResult;
 use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultEntity;
+use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\RemindOverdueApprovalsTaskHandler;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Notification\NotificationService;
 use Shopwell\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseHelper\TestUser;
@@ -219,6 +226,107 @@ class PaymentTransferApprovalExecutionTest extends TestCase
 
         $statuses = $this->connection->fetchFirstColumn('SELECT status FROM approval_flow_task WHERE execution_id = :id', ['id' => Uuid::fromHexToBytes($original['executionId'])]);
         static::assertSame(['cancelled', 'cancelled'], $statuses);
+    }
+
+    public function testOverdueTransferApprovalRemindsOnlyTheCurrentAssigneeOnce(): void
+    {
+        $permissions = [ApprovalInstanceService::DECIDE_PRIVILEGE, 'approval_flow:access'];
+        $recipient = TestUser::createNewTestUser($this->connection, $permissions);
+        $source = new AdminApiSource($recipient->getUserId());
+        $source->setPermissions($permissions);
+        $recipientContext = Context::createDefaultContext($source);
+        $outsider = new AdminApiSource(Uuid::randomHex());
+        $outsider->setIsAdmin(true);
+
+        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(GraphFixture::json()));
+        $graph->nodes[1]->config->timeout = ['minutes' => 5, 'policy' => 'core:notify'];
+        $this->submitTransfer(json_encode($graph, \JSON_THROW_ON_ERROR), 1);
+        $instanceId = $this->request->getInstanceId();
+        $original = $this->pendingReview();
+        $container = static::getContainer();
+        $handler = $container->get(RemindOverdueApprovalsTaskHandler::class);
+        $notifications = $container->get(NotificationService::class);
+        $handler->run();
+        static::assertCount(0, $notifications->getNotifications($recipientContext, 10, null)['notifications']);
+
+        $this->connection->update('approval_flow_task', ['due_at' => '2020-01-01 00:00:00.000'], ['id' => Uuid::fromHexToBytes($original['taskId'])]);
+        $instances = $this->runtime->get(ApprovalInstanceService::class);
+        $instances->transferTask($instanceId, $original['taskId'], Uuid::randomHex(), 2, $recipient->getUserId(), 'Handover.', $this->reviewerContext());
+        $replacement = $this->pendingReview();
+        $handler->run();
+        static::assertCount(0, $notifications->getNotifications($recipientContext, 10, null)['notifications']);
+
+        $this->connection->update('approval_flow_task', ['due_at' => '2020-01-01 00:00:00.000'], ['id' => Uuid::fromHexToBytes($replacement['taskId'])]);
+        $handler->run();
+        $handler->run();
+
+        $received = $notifications->getNotifications($recipientContext, 10, null)['notifications'];
+        static::assertCount(1, $received);
+        static::assertSame('sw-approval-flow.notification.overdue', $received->first()?->getMessage());
+        static::assertCount(0, $notifications->getNotifications(Context::createDefaultContext($outsider), 10, null)['notifications']);
+        static::assertSame(0, (int) $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM notification WHERE recipient_user_id = :user',
+            ['user' => Uuid::fromHexToBytes($this->reviewerId)],
+        ));
+        $this->assertClaimBlocked('pending');
+        $instances->decide($instanceId, $replacement['taskId'], Uuid::randomHex(), 3, ApprovalOutcome::Approved, '', $recipientContext);
+
+        $this->connection->update('approval_flow_task', ['timeout_handled_at' => null], [
+            'id' => Uuid::fromHexToBytes($replacement['taskId']),
+        ]);
+        $handler->run();
+        static::assertCount(1, $notifications->getNotifications($recipientContext, 10, null)['notifications']);
+    }
+
+    public function testATaggedTimeoutPolicyCanRetryWithoutDuplicatingADelivery(): void
+    {
+        $kernel = static::getContainer();
+        $notifications = $kernel->get(NotificationService::class);
+        $policy = new class($notifications) implements ApprovalTimeoutPolicy {
+            public int $attempts = 0;
+
+            public function __construct(private readonly NotificationService $notifications)
+            {
+            }
+
+            public function onTimeout(OverdueApprovalTask $task, Context $context): void
+            {
+                (new NotifyApprovalAssignee($this->notifications))->onTimeout($task, $context);
+                if (++$this->attempts === 1) {
+                    throw ApprovalFlowException::invalidInstanceCommand('The first delivery did not finish.');
+                }
+            }
+        };
+        $this->runtime = ApprovalRuntimeFixture::container(
+            $kernel,
+            PublicationFixture::writeManifest($this->filesystem, $this->directory),
+            static function (ContainerBuilder $container): void {
+                $container->register('test.approval_timeout_policy', ApprovalTimeoutPolicy::class)->setSynthetic(true)->setPublic(true)
+                    ->addTag('approval_flow.timeout_policy', ['type' => 'example:reminder']);
+                $container->getDefinition(ApprovalTaskTimeoutRunner::class)->setPublic(true);
+            },
+        );
+        $this->runtime->set('test.approval_timeout_policy', $policy);
+        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(GraphFixture::json()));
+        $graph->nodes[1]->config->timeout = ['minutes' => 5, 'policy' => 'example:reminder'];
+        $this->submitTransfer(json_encode($graph, \JSON_THROW_ON_ERROR), 1);
+        $this->connection->update('approval_flow_task', ['due_at' => '2020-01-01 00:00:00.000'], [
+            'id' => Uuid::fromHexToBytes($this->pendingReview()['taskId']),
+        ]);
+        $runner = $this->runtime->get(ApprovalTaskTimeoutRunner::class);
+        $count = fn (): int => (int) $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM notification WHERE recipient_user_id = :user',
+            ['user' => Uuid::fromHexToBytes($this->reviewerId)],
+        );
+
+        $runner->run();
+        static::assertSame(1, $policy->attempts);
+        static::assertSame(0, $count());
+
+        $runner->run();
+        $runner->run();
+        static::assertSame(2, $policy->attempts);
+        static::assertSame(1, $count());
     }
 
     public function testTransferringATaskKeepsPayoutBlockedUntilTheRecipientApproves(): void

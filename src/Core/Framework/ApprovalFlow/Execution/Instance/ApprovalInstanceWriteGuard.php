@@ -130,11 +130,11 @@ final class ApprovalInstanceWriteGuard implements EventSubscriberInterface
                 continue;
             }
             if ($command->getEntityName() === ApprovalNodeExecutionDefinition::ENTITY_NAME && $command instanceof UpdateCommand
-                && array_diff(array_keys($command->getPayload()), ['status', 'approval_policy', 'approval_policy_version', 'outcome', 'advanced', 'opened_scope_id', 'return_target_id', 'updated_at']) === []) {
+                && array_diff(array_keys($command->getPayload()), ['status', 'approval_policy', 'approval_policy_version', 'timeout_minutes', 'timeout_policy', 'outcome', 'advanced', 'opened_scope_id', 'return_target_id', 'updated_at']) === []) {
                 continue;
             }
             if ($command->getEntityName() === ApprovalTaskDefinition::ENTITY_NAME && $command instanceof UpdateCommand
-                && array_diff(array_keys($command->getPayload()), ['status', 'completion_command_id', 'completion_reason', 'updated_at']) === []) {
+                && array_diff(array_keys($command->getPayload()), ['status', 'completion_command_id', 'completion_reason', 'due_at', 'timeout_handled_at', 'updated_at']) === []) {
                 continue;
             }
 

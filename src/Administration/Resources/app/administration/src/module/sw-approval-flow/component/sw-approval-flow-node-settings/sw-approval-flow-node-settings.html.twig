@@ -34,6 +34,18 @@
             :disabled="readOnly"
             @update:model-value="updatePolicy"
         />
+        {% block sw_approval_flow_node_settings_timeout %}
+        <mt-number-field
+            :model-value="timeout?.minutes ?? 0"
+            :label="$t('sw-approval-flow.designer.timeoutMinutes')"
+            :help-text="$t('sw-approval-flow.designer.timeoutHelp')"
+            number-type="int"
+            :min="0"
+            :max="525600"
+            :disabled="readOnly"
+            @update:model-value="updateTimeout"
+        />
+        {% endblock %}
     </template>
     <mt-select
         v-else-if="node.type === 'core:end'"

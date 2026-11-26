@@ -1,5 +1,8 @@
 {
     "sw-approval-flow": {
+        "notification": {
+            "overdue": "你有一条待办审批已超时，请前往「我的审批」处理。"
+        },
         "general": {
             "title": "审批",
             "description": "查看个人审批申请和处理记录",
@@ -153,6 +156,8 @@
             "end": "结束"
         },
         "designer": {
+            "timeoutMinutes": "审批时限（分钟）",
+            "timeoutHelp": "填 0 表示不限时。",
             "title": "流程设计",
             "create": "新建流程",
             "open": "流程设计",

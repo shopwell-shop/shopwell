@@ -5,6 +5,8 @@ import type { ApprovalDesignNode } from '../../designer/approval-editor-session'
 import type { ApprovalBusinessDescriptor, ApprovalJsonValue } from '../../service/approval-flow-design.api.service';
 import template from './sw-approval-flow-node-settings.html.twig';
 
+type ApprovalTimeout = { minutes: number; policy: string };
+
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
     template,
@@ -34,6 +36,9 @@ export default Shopwell.Component.wrapComponentConfig({
             const sources = this.node.config.assignees as { userIds?: string[] }[] | undefined;
 
             return [...new Set(sources?.flatMap((source) => source.userIds ?? []))];
+        },
+        timeout(): ApprovalTimeout | undefined {
+            return this.node.config.timeout as ApprovalTimeout | undefined;
         },
         policy(): string {
             const policy = this.node.config.policy as { kind?: string } | undefined;
@@ -69,6 +74,16 @@ export default Shopwell.Component.wrapComponentConfig({
     methods: {
         update(key: string, value: ApprovalJsonValue): void {
             this.$emit('update:configuration', { ...this.node.config, [key]: value });
+        },
+        updateTimeout(minutes: number | null): void {
+            if (minutes) {
+                this.update('timeout', { minutes, policy: this.timeout?.policy ?? 'core:notify' });
+                return;
+            }
+
+            const configuration = { ...this.node.config };
+            delete configuration.timeout;
+            this.$emit('update:configuration', configuration);
         },
         updatePolicy(kind: string): void {
             if (kind !== this.policy) {

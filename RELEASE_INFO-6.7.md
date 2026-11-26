@@ -34,6 +34,12 @@ While a stored file is kept, the document also keeps its order version and confi
 The missing file is rendered from the current order.
 To get fresh files for an existing document, generate a new document instead of regenerating it.
 
+### Remind approvers when a task is overdue
+
+Approval nodes can define a time limit in minutes.
+The default timeout policy sends a private Administration notification to the current approver.
+Plugins can register timeout handlers with the `approval_flow.timeout_policy` service tag.
+
 ### Approve a task and add a follow-up reviewer
 
 The `approve-and-add-sign` Admin API action records the original opinion and opens a follow-up review.

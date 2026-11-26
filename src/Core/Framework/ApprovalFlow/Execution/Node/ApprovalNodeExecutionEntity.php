@@ -31,6 +31,10 @@ class ApprovalNodeExecutionEntity extends Entity
 
     protected ?string $approvalPolicy = null;
 
+    protected ?int $timeoutMinutes = null;
+
+    protected ?string $timeoutPolicy = null;
+
     protected ?string $approvalPolicyVersion = null;
 
     protected ?ApprovalOutcome $outcome = null;
@@ -134,6 +138,26 @@ class ApprovalNodeExecutionEntity extends Entity
     public function setApprovalPolicy(?string $approvalPolicy): void
     {
         $this->approvalPolicy = $approvalPolicy;
+    }
+
+    public function getTimeoutMinutes(): ?int
+    {
+        return $this->timeoutMinutes;
+    }
+
+    public function setTimeoutMinutes(?int $timeoutMinutes): void
+    {
+        $this->timeoutMinutes = $timeoutMinutes;
+    }
+
+    public function getTimeoutPolicy(): ?string
+    {
+        return $this->timeoutPolicy;
+    }
+
+    public function setTimeoutPolicy(?string $timeoutPolicy): void
+    {
+        $this->timeoutPolicy = $timeoutPolicy;
     }
 
     public function getApprovalPolicyVersion(): ?string

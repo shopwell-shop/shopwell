@@ -8,7 +8,7 @@
                     "Notification"
                 ],
                 "summary": "Get notifications",
-                "description": "Returns notifications visible to the current Admin API user.",
+                "description": "Returns broadcast notifications visible to the current Admin API user and notifications addressed to that user.",
                 "operationId": "fetchNotifications",
                 "parameters": [
                     {
@@ -63,6 +63,13 @@
                                                     },
                                                     "message": {
                                                         "type": "string"
+                                                    },
+                                                    "recipientUserId": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "description": "Target user of a private notification. A null value identifies a broadcast."
                                                     },
                                                     "adminOnly": {
                                                         "type": "boolean"
