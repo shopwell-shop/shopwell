@@ -219,9 +219,11 @@ Start, approval entry, progression and end commands leave authorization to the a
 They do not impose a SystemSource whitelist.
 Start entry verifies the instance's bound release and records the start as completed and its single successor as waiting.
 Approval entry takes an execution identity, verifies that the execution belongs to the running instance, and requires a frozen approval effect.
-It stores pending task records for the fixed active assignees and moves the execution to awaiting approval.
+It creates one pending task per distinct active assignee and moves the execution to awaiting approval.
+Versioned services tagged with `approval_flow.assignee_source` can contribute users from the published source options and the request snapshot.
+The built-in `core:initiator@1.0.0` source reads the original requester.
 Its policy type and exact version are frozen on that execution and resolve through `ApprovalPolicyRegistry`.
-The configuration constructor rejects empty candidates and multiple candidates under single approval, including direct constructions by business compilers.
+Single approval requires exactly one distinct user after all sources have resolved.
 An internal personal decision command requires an Administration user with `approval_flow_task:decide`.
 Under the instance lock, it checks the task's instance, assigned identity and the account's current active state before returning any receipt.
 New decisions require a pending task and an execution awaiting approval.

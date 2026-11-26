@@ -46,7 +46,7 @@ class ApprovalExecutionPreparation
         $facts = $this->store->nodeContext($command->instanceId, $execution);
         $effect = $this->nodes->enter($release, $execution->nodeId, $facts);
 
-        return $this->fromEffect($command, $release, $execution, $effect);
+        return $this->fromEffect($command, $release, $execution, $effect, $facts);
     }
 
     /**
@@ -54,21 +54,22 @@ class ApprovalExecutionPreparation
      */
     public function returnToApproval(ApprovalExecutionCommandContext $command, ExecutableApprovalRelease $release, ApprovalExecutionState $source, string $taskId, array $target): ApprovalExecutionPlan
     {
-        $effect = $this->nodes->enter($release, $target['nodeId'], $this->store->nodeContext($command->instanceId, $source));
+        $facts = $this->store->nodeContext($command->instanceId, $source);
+        $effect = $this->nodes->enter($release, $target['nodeId'], $facts);
         if (!$effect instanceof RequestApprovalEffect) {
             throw ApprovalFlowException::invalidNodeProgression($source->id, 'The return target must open an approval group.');
         }
 
-        return new ApprovalExecutionPlan($source, new ReturnToApproval($taskId, $target['executionId'], $target['nodeId'], $this->approvalTasks($effect)));
+        return new ApprovalExecutionPlan($source, new ReturnToApproval($taskId, $target['executionId'], $target['nodeId'], $this->approvalTasks($effect, $facts)));
     }
 
     /**
      * The caller has already admitted this execution and evaluated the exact node entry.
      */
-    public function fromEffect(ApprovalExecutionCommandContext $command, ExecutableApprovalRelease $release, ApprovalExecutionState $execution, NodeEffect $effect): ApprovalExecutionPlan
+    public function fromEffect(ApprovalExecutionCommandContext $command, ExecutableApprovalRelease $release, ApprovalExecutionState $execution, NodeEffect $effect, NodeExecutionContext $facts = new NodeExecutionContext()): ApprovalExecutionPlan
     {
         $intent = match (true) {
-            $effect instanceof RequestApprovalEffect => $this->approvalTasks($effect),
+            $effect instanceof RequestApprovalEffect => $this->approvalTasks($effect, $facts),
             $effect instanceof CallSubflowEffect => $this->openSubflow($effect),
             default => $effect,
         };
@@ -86,10 +87,10 @@ class ApprovalExecutionPreparation
         return new OpenSubflow($release->graph->releaseId, $release->graph->startNodeId);
     }
 
-    private function approvalTasks(RequestApprovalEffect $effect): CreateApprovalTasks
+    private function approvalTasks(RequestApprovalEffect $effect, NodeExecutionContext $facts): CreateApprovalTasks
     {
         $configuration = $effect->configuration;
-        $assignees = $this->assignees->resolveAssignees($configuration);
+        $assignees = $this->assignees->resolveAssignees($configuration, $facts);
 
         return new CreateApprovalTasks($assignees, $configuration->policy, $configuration->policyVersion, $configuration->timeout);
     }

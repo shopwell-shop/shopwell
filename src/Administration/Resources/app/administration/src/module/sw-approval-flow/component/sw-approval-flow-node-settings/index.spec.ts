@@ -1,7 +1,8 @@
 /** @sw-package framework */
 import { shallowMount } from '@vue/test-utils';
+import { nextTick, reactive } from 'vue';
 
-describe('approval node timeout settings', () => {
+describe('approval node settings', () => {
     it.each([
         [null, { minutes: 15, policy: 'core:notify' }],
         [
@@ -16,6 +17,7 @@ describe('approval node timeout settings', () => {
                 provide: { acl: { can: () => false }, repositoryFactory: { create: () => ({}) } },
                 stubs: {
                     'mt-select': true,
+                    'mt-switch': true,
                     'mt-number-field': {
                         props: ['modelValue'],
                         template: `<input :value="modelValue" type="number" @input="$emit('update:modelValue', $event.target.valueAsNumber)">`,
@@ -29,6 +31,44 @@ describe('approval node timeout settings', () => {
 
         await wrapper.get('input').setValue(0);
         expect(wrapper.emitted('update:configuration')?.[1]).toEqual([{ emptyAssignees: 'incident' }]);
+        wrapper.unmount();
+    });
+
+    it('keeps plugin sources when toggling the requester or changing fixed reviewers', async () => {
+        const plugin = { kind: 'example:manager', version: '2.0.0', options: { depth: 2 } };
+        const initiator = { kind: 'core:initiator', version: '1.0.0', options: {} };
+        const config = reactive<{ assignees: { kind: string }[] }>({ assignees: [plugin, { kind: 'core:users' }] });
+        const node = { type: 'core:approval', config };
+        const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-node-settings', { sync: true }), {
+            props: { node, businessTypes: [] },
+            global: {
+                provide: { acl: { can: () => true }, repositoryFactory: { create: () => ({}) } },
+                stubs: {
+                    'mt-switch': {
+                        props: ['modelValue'],
+                        template: `<input type="checkbox" :checked="modelValue" @change="$emit('update:modelValue', $event.target.checked)">`,
+                    },
+                    'mt-number-field': true,
+                    'mt-select': true,
+                    'sw-entity-multi-id-select': {
+                        template: `<button @click="$emit('update:value', ['finance'])">Finance</button>`,
+                    },
+                },
+            },
+        });
+
+        await wrapper.get('input[type="checkbox"]').setValue(true);
+        expect(wrapper.emitted('update:configuration')?.[0]).toEqual([{ assignees: [plugin, initiator] }]);
+
+        config.assignees = [plugin, initiator];
+        await nextTick();
+        await wrapper.get('button').trigger('click');
+        expect(wrapper.emitted('update:configuration')?.[1]).toEqual([
+            { assignees: [{ kind: 'core:users', userIds: ['finance'] }, plugin, initiator] },
+        ]);
+
+        await wrapper.get('input[type="checkbox"]').setValue(false);
+        expect(wrapper.emitted('update:configuration')?.[2]).toEqual([{ assignees: [plugin] }]);
         wrapper.unmount();
     });
 });

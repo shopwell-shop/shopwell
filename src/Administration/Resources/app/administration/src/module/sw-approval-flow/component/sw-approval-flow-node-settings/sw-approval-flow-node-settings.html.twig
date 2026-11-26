@@ -26,6 +26,12 @@
                 {{ item.username }}
             </template>
         </sw-entity-multi-id-select>
+        <mt-switch
+            :model-value="includeInitiator"
+            :label="$t('sw-approval-flow.designer.includeInitiator')"
+            :disabled="readOnly"
+            @update:model-value="updateInitiator"
+        />
         <mt-select
             :model-value="policy"
             :label="$t('sw-approval-flow.designer.approvalPolicy')"

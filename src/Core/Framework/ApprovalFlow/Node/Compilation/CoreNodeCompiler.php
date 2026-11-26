@@ -5,6 +5,8 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Node\Compilation;
 use Opis\JsonSchema\Exceptions\SchemaException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\ApprovalAssigneeSource;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\ApprovalAssigneeSourceConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonException;
@@ -23,7 +25,7 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 
 /**
  * @phpstan-type ApprovalConfiguration object{
- *     assignees: non-empty-list<object{kind: 'core:users', userIds: non-empty-list<string>}>,
+ *     assignees: non-empty-list<object{kind: string, userIds?: non-empty-list<string>, version?: string, options?: \stdClass}>,
  *     policy: object{kind: string, version?: string, reject: 'veto'},
  *     fields: list<object{field: string, access: 'hidden'|'readOnly'|'editable', required: bool, when?: object}>,
  *     emptyAssignees: 'incident'|'skip',
@@ -39,12 +41,14 @@ class CoreNodeCompiler implements NodeCompiler
 
     /**
      * @param ServiceLocator<ApprovalTimeoutPolicy> $timeoutPolicies
+     * @param ServiceLocator<ApprovalAssigneeSource> $assigneeSources
      */
     public function __construct(
         private readonly NodeTypeRegistry $nodeTypes,
         private readonly GraphJsonDecoder $jsonDecoder,
         private readonly GraphSchemaValidator $schemas,
         private readonly ServiceLocator $timeoutPolicies,
+        private readonly ServiceLocator $assigneeSources,
     ) {
     }
 
@@ -112,12 +116,20 @@ class CoreNodeCompiler implements NodeCompiler
     private function compileApproval(object $configuration): ApprovalNodeConfiguration
     {
         $userIds = [];
-        foreach ($configuration->assignees as $source) {
+        $sources = [];
+        foreach ($configuration->assignees as $index => $source) {
+            if ($source->kind !== 'core:users') {
+                \assert(isset($source->version, $source->options));
+                $sources[] = $this->compileAssigneeSource($source->kind . '@' . $source->version, $source->options, '/assignees/' . $index);
+
+                continue;
+            }
+            \assert(isset($source->userIds));
             foreach ($source->userIds as $userId) {
                 $userIds[$userId] = $userId;
             }
         }
-        if ($configuration->policy->kind === ApprovalNodeConfiguration::SINGLE && \count($userIds) !== 1) {
+        if ($configuration->policy->kind === ApprovalNodeConfiguration::SINGLE && \count($userIds) > 1) {
             throw $this->invalidApproval('/policy/kind', 'Single approval requires exactly one distinct user.');
         }
 
@@ -152,7 +164,23 @@ class CoreNodeCompiler implements NodeCompiler
             $configuration->emptyAssignees,
             $configuration->policy->version ?? self::VERSION,
             $timeout,
+            $sources,
         );
+    }
+
+    private function compileAssigneeSource(string $identity, \stdClass $options, string $path): ApprovalAssigneeSourceConfiguration
+    {
+        if (!$this->assigneeSources->has($identity)) {
+            throw $this->invalidApproval($path . '/kind', 'Assignee source "' . $identity . '" is not registered.');
+        }
+
+        $source = $this->assigneeSources->get($identity);
+        $violations = $this->schemas->validate($options, $source->getConfigurationSchema(), $path . '/options');
+        if ($violations !== []) {
+            throw $this->invalidApproval($violations[0]->path, $violations[0]->message);
+        }
+
+        return new ApprovalAssigneeSourceConfiguration($identity, json_encode($options, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION));
     }
 
     private function invalidApproval(string $path, string $reason): ApprovalFlowException

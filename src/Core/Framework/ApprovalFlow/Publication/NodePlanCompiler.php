@@ -41,11 +41,15 @@ class NodePlanCompiler
         $nodes = [];
         $policies = [];
         $subflowReleases = [];
+        $sourceIds = [];
         foreach ($payload->nodes as $index => $node) {
             $this->nodeExecutors->get($node->type, $node->typeVersion);
             $json = json_encode($node->config, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_PRESERVE_ZERO_FRACTION);
             $configuration = $this->configurations->compile($node->type, $node->typeVersion, $json, '/nodes/' . $index . '/config');
             if ($configuration instanceof ApprovalNodeConfiguration) {
+                foreach ($configuration->sources as $source) {
+                    $sourceIds[$source->identity] = $source->identity;
+                }
                 $policies[$configuration->policy . '@' . $configuration->policyVersion] = ['type' => $configuration->policy, 'version' => $configuration->policyVersion];
             }
             if ($configuration instanceof SubflowNodeConfiguration) {
@@ -68,6 +72,6 @@ class NodePlanCompiler
             'policies' => array_values($policies),
         ], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_PRESERVE_ZERO_FRACTION);
 
-        return new CompiledNodePlan($graphPlan, $json, array_values($subflowReleases));
+        return new CompiledNodePlan($graphPlan, $json, array_values($subflowReleases), array_values($sourceIds));
     }
 }

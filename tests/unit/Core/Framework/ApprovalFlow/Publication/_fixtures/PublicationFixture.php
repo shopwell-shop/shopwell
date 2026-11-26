@@ -21,6 +21,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Publication\NodePlanCompiler;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
@@ -57,6 +58,7 @@ final class PublicationFixture
             new GraphJsonDecoder(),
             new ArtifactManifestLoader($filesystem, new GraphJsonDecoder(), new GraphSchemaValidator(), $schema, $manifestPath),
             new ApprovalPolicyRegistry([new SingleApprovalPolicy(), new AllApprovalPolicy(), new AnyApprovalPolicy()]),
+            new ServiceLocator([]),
         );
     }
 

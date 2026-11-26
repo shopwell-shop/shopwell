@@ -16,6 +16,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCompletionReason;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\InitiatorAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelJoinExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelSplitExecutor;
@@ -59,6 +60,7 @@ class PaymentTransferParallelApprovalTest extends TestCase
         $this->filesystem = new Filesystem();
         $this->directory = sys_get_temp_dir() . '/transfer-parallel-' . Uuid::randomHex();
         $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [
+            InitiatorAssigneeSource::class,
             ParallelNodeCompiler::class,
             ParallelSplitExecutor::class,
             ParallelJoinExecutor::class,
@@ -115,6 +117,32 @@ class PaymentTransferParallelApprovalTest extends TestCase
         }
         static::assertSame(ApprovalInstanceStatus::Completed, $progress->status);
         static::assertSame($financeDecision, $progress->outcome);
+    }
+
+    public function testOnePublishedReleaseAssignsEachTransferToItsOwnRequester(): void
+    {
+        $container = static::getContainer();
+        $connection = $container->get(Connection::class);
+        $finance = TestUser::createNewTestUser($connection)->getUserId();
+        $risk = TestUser::createNewTestUser($connection)->getUserId();
+        $graph = $this->graph($finance, $risk);
+        $graph['nodes'][2]['config']['assignees'] = [
+            ['kind' => 'core:users', 'userIds' => [$finance]],
+            ['kind' => 'core:initiator', 'version' => '1.0.0', 'options' => new \stdClass()],
+        ];
+        $system = Context::createDefaultContext();
+        $release = $this->publish($graph);
+        $container->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $release, 0, 0, $system);
+
+        foreach ([$finance, $risk] as $requester) {
+            $transfer = PaymentTransferApprovalFixture::create($container, amount: self::THRESHOLD - 1);
+            $source = new AdminApiSource($requester);
+            $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create']);
+            $request = $container->get(PaymentTransferApprovalRequestService::class)->submit($transfer->id, Context::createDefaultContext($source));
+            $tasks = $this->tasks($request->getInstanceId(), $system);
+
+            static::assertEqualsCanonicalizing($requester === $finance ? [$finance] : [$finance, $requester], array_map(static fn (ApprovalTaskEntity $task): string => $task->getAssigneeId(), $tasks));
+        }
     }
 
     public static function decisions(): iterable

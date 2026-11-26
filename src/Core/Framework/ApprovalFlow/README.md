@@ -399,7 +399,7 @@ The waiting record identifies the node and incoming connection for later executi
 
 `ApprovalInstanceService::enterApproval(instanceId, executionId, commandId, expectedVersion, Context)` enters a waiting execution owned by that running instance.
 The command uses the execution's node and instance's verified release to obtain a `RequestApprovalEffect`.
-It requires every configured fixed assignee to identify an active Administration account.
+It combines fixed users with registered assignee sources and requires every resolved user to identify an active Administration account.
 The command checks account status with a shared locking read to serialize against concurrent account changes.
 The task records retain the assignee's identity without a foreign key to the user record.
 The command writes a pending task per assignee, moves the execution to `awaiting_approval`, and commits the new instance version and receipt.
@@ -458,7 +458,7 @@ Runtime command tests also seed execution facts explicitly to exercise their com
 Suspension does not rewrite execution or task facts and does not require loading code artifacts, so an unhealthy deployment can still be stopped.
 Progression and decision commands check the instance's running status under the same lock.
 The personal group decision completes only that node execution; scheduled progression separately enters its successors or commits the rejection outcome.
-Dynamic assignee sources and the empty-assignee skip policy remain subsequent increments.
+An empty resolved group stops the command, including when the graph requests the pending skip behavior.
 
 ## Personal approval queries
 

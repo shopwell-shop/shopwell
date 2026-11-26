@@ -27,6 +27,7 @@ emits
 computed
   businessOptions: any  [private]
   canReadUsers: boolean  [private]
+  includeInitiator: boolean  [private]
   policy: string  [private]
   policyOptions: any  [private]
   reviewerCriteria: any  [private]
@@ -36,6 +37,7 @@ computed
 
 methods
   update(key: string, value: ApprovalJsonValue): void  [private]
+  updateInitiator(enabled: boolean): void  [private]
   updatePolicy(kind: string): void  [private]
   updateReviewers(userIds: string[]): void  [private]
   updateTimeout(minutes: number | null): void  [private]

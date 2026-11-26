@@ -19,6 +19,7 @@ final readonly class NodeExecutionContext
         public string $formJson = '{}',
         public ?ApprovalScopeSnapshot $scope = null,
         public bool $subflowApproved = false,
+        public ?string $initiatorId = null,
     ) {
     }
 }

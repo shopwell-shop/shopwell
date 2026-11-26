@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\InitiatorAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphSchemaValidator;
@@ -35,7 +36,8 @@ class CoreNodeCompilerTest extends TestCase
     {
         $loader = new YamlNodeTypeLoader(new Filesystem(), [new NodeTypeSourceDirectory('core', \dirname(__DIR__, 7) . '/src/Core/Framework/ApprovalFlow/Resources/node-types')]);
         $policies = new ServiceLocator(['core:notify' => fn () => static::createStub(ApprovalTimeoutPolicy::class)]);
-        $this->compiler = new CoreNodeCompiler(new NodeTypeRegistry([$loader]), new GraphJsonDecoder(), new GraphSchemaValidator(), $policies);
+        $sources = new ServiceLocator(['core:initiator@1.0.0' => static fn () => new InitiatorAssigneeSource()]);
+        $this->compiler = new CoreNodeCompiler(new NodeTypeRegistry([$loader]), new GraphJsonDecoder(), new GraphSchemaValidator(), $policies, $sources);
     }
 
     public function testCompilesStartAndEndWithoutResolvingBusinessServices(): void
@@ -109,6 +111,8 @@ class CoreNodeCompilerTest extends TestCase
         yield 'missing business type' => [CoreNodeType::START, '{}', ''];
         yield 'present wrong type is not coerced' => [CoreNodeType::START, '{"businessType":17}', '/businessType'];
         yield 'unknown field is not discarded' => [CoreNodeType::END, '{"outcome":"approved","ignored":true}', ''];
+        yield 'uninstalled assignee source version' => [CoreNodeType::APPROVAL, '{"assignees":[{"kind":"core:initiator","version":"2.0.0","options":{}}],"policy":{"kind":"core:all","reject":"veto"},"fields":[],"emptyAssignees":"incident"}', '/assignees/0/kind'];
+        yield 'unexpected initiator option' => [CoreNodeType::APPROVAL, '{"assignees":[{"kind":"core:initiator","version":"1.0.0","options":{"userId":"other"}}],"policy":{"kind":"core:all","reject":"veto"},"fields":[],"emptyAssignees":"incident"}', '/assignees/0/options'];
         yield 'unknown timeout policy' => [CoreNodeType::APPROVAL, '{"assignees":[{"kind":"core:users","userIds":["one"]}],"policy":{"kind":"core:all","reject":"veto"},"fields":[],"emptyAssignees":"incident","timeout":{"minutes":15,"policy":"example:unknown"}}', '/timeout/policy'];
         yield 'single policy cannot contain two users' => [CoreNodeType::APPROVAL, '{"assignees":[{"kind":"core:users","userIds":["one","two"]}],"policy":{"kind":"core:single","reject":"veto"},"fields":[],"emptyAssignees":"incident"}', '/policy/kind'];
         yield 'required field must be editable' => [CoreNodeType::APPROVAL, '{"assignees":[{"kind":"core:users","userIds":["one"]}],"policy":{"kind":"core:any","reject":"veto"},"fields":[{"field":"form.amount","access":"readOnly","required":true}],"emptyAssignees":"incident"}', '/fields/0/required'];

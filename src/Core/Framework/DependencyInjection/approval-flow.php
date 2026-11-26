@@ -59,6 +59,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalDecisionEvaluato
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskAssignments;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDecisionStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDefinition;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\InitiatorAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTaskTimeoutRunner;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphCodec;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
@@ -203,7 +204,9 @@ return static function (ContainerConfigurator $container): void {
     ]);
     $services->set(ApprovalResultOutbox::class)->args([service(Connection::class), service(ClockInterface::class)]);
     $services->set(ApprovalInstanceWriteGuard::class)->tag('kernel.event_subscriber');
-    $services->set(ApprovalAssigneeResolver::class)->args([service(Connection::class)]);
+    $services->set(InitiatorAssigneeSource::class)->tag('approval_flow.assignee_source', ['identity' => 'core:initiator@1.0.0']);
+    $assigneeSources = tagged_locator('approval_flow.assignee_source', 'identity');
+    $services->set(ApprovalAssigneeResolver::class)->args([service(Connection::class), $assigneeSources]);
     $services->set(SingleApprovalPolicy::class)->tag('approval_flow.approval_policy');
     $services->set(AllApprovalPolicy::class)->tag('approval_flow.approval_policy');
     $services->set(AnyApprovalPolicy::class)->tag('approval_flow.approval_policy');
@@ -358,7 +361,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(GraphPlanCompiler::class)
         ->args([service(GraphPublicationPreflight::class), service(GraphJsonDecoder::class)]);
     $services->set(CoreNodeCompiler::class)
-        ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class), tagged_locator('approval_flow.timeout_policy', 'type')])
+        ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class), tagged_locator('approval_flow.timeout_policy', 'type'), $assigneeSources])
         ->tag('approval_flow.node_compiler');
     $services->set(ParallelNodeCompiler::class)
         ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class)])
@@ -395,6 +398,7 @@ return static function (ContainerConfigurator $container): void {
             service(GraphJsonDecoder::class),
             service(ArtifactManifestLoader::class),
             service(ApprovalPolicyRegistry::class),
+            $assigneeSources,
         ]);
     $services->set(GraphMutator::class)
         ->args([service(GraphCodec::class), service(GraphJsonDecoder::class)]);

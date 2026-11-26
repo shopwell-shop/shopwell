@@ -6,6 +6,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\EndExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\NodeExecutionContext;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\ApprovalAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeSourceDirectory;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\YamlNodeTypeLoader;
@@ -100,6 +102,25 @@ class ApprovalReleaseCompilerTest extends TestCase
         static::assertContains(FinanceNodeExecutor::class, array_column($dependencies['services'], 'class'));
     }
 
+    public function testPublicationPinsARegisteredAssigneeSourceWithoutResolvingIt(): void
+    {
+        $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [FinanceReviewerSource::class]);
+        $container = PublicationFixture::container($manifest);
+        $container->register(FinanceReviewerSource::class)->addTag('approval_flow.assignee_source', ['identity' => 'finance:reviewer@2.0.0']);
+        $container->compile();
+        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(GraphFixture::json()));
+        $graph->nodes[1]->config->assignees = [['kind' => 'finance:reviewer', 'version' => '2.0.0', 'options' => ['team' => 'treasury']]];
+        $compiler = $container->get(ApprovalReleaseCompiler::class);
+        static::assertInstanceOf(ApprovalReleaseCompiler::class, $compiler);
+
+        $release = $compiler->compile(new DraftGraph(json_encode($graph, \JSON_THROW_ON_ERROR)));
+
+        $dependencies = json_decode($release->dependenciesJson, associative: true, flags: \JSON_THROW_ON_ERROR);
+        static::assertContains(FinanceReviewerSource::class, array_column($dependencies['services'], 'class'));
+        $plan = json_decode($release->nodePlanJson, associative: true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame([['identity' => 'finance:reviewer@2.0.0', 'optionsJson' => '{"team":"treasury"}']], $plan['nodes'][1]['configuration']['sources']);
+    }
+
     public function testMissingExactExecutorArtifactPreventsPublicationPreparation(): void
     {
         $compiler = $this->compiler();
@@ -147,5 +168,22 @@ class ApprovalReleaseCompilerTest extends TestCase
         static::assertInstanceOf(ApprovalReleaseCompiler::class, $compiler);
 
         return $compiler;
+    }
+}
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+final class FinanceReviewerSource implements ApprovalAssigneeSource
+{
+    public function getConfigurationSchema(): string
+    {
+        return '{"type":"object","properties":{"team":{"type":"string"}},"required":["team"]}';
+    }
+
+    public function resolve(\stdClass $options, NodeExecutionContext $context): array
+    {
+        throw new \LogicException('Reviewers are resolved at node entry.');
     }
 }

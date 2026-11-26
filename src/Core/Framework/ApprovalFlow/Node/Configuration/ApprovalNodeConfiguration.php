@@ -3,6 +3,7 @@
 namespace Shopwell\Core\Framework\ApprovalFlow\Node\Configuration;
 
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\ApprovalAssigneeSourceConfiguration;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
@@ -24,7 +25,7 @@ final readonly class ApprovalNodeConfiguration implements NodeConfiguration
     public const EMPTY_SKIP = 'skip';
 
     /**
-     * @var non-empty-list<string>
+     * @var list<string>
      */
     public array $userIds;
 
@@ -34,8 +35,14 @@ final readonly class ApprovalNodeConfiguration implements NodeConfiguration
     public array $fields;
 
     /**
+     * @var list<ApprovalAssigneeSourceConfiguration>
+     */
+    public array $sources;
+
+    /**
      * @param list<string> $userIds
      * @param list<ApprovalFieldConfiguration> $fields
+     * @param list<ApprovalAssigneeSourceConfiguration> $sources
      * @param self::EMPTY_INCIDENT|self::EMPTY_SKIP $emptyAssignees
      */
     public function __construct(
@@ -45,27 +52,30 @@ final readonly class ApprovalNodeConfiguration implements NodeConfiguration
         public string $emptyAssignees,
         public string $policyVersion = '1.0.0',
         public ?ApprovalTimeout $timeout = null,
+        array $sources = [],
     ) {
-        if ($userIds === []) {
+        if ($userIds === [] && $sources === []) {
             throw ApprovalFlowException::emptyApprovalAssignees();
         }
-        if ($policy === self::SINGLE && \count($userIds) !== 1) {
+        if ($policy === self::SINGLE && \count($userIds) > 1) {
             throw ApprovalFlowException::singleApprovalAssigneeRequired();
         }
 
         // Copy list entries by value so callers cannot change the rules through array references.
         $this->userIds = array_map(static fn (string $userId): string => $userId, $userIds);
+        $this->sources = array_map(static fn (ApprovalAssigneeSourceConfiguration $source): ApprovalAssigneeSourceConfiguration => $source, $sources);
         $this->fields = array_map(static fn (ApprovalFieldConfiguration $field): ApprovalFieldConfiguration => $field, $fields);
     }
 
     /**
      * @return array{
-     *     userIds: non-empty-list<string>,
+     *     userIds: list<string>,
      *     policy: string,
      *     policyVersion: string,
      *     reject: 'veto',
      *     fields: list<array{field: string, access: 'hidden'|'readOnly'|'editable', required: bool}>,
      *     emptyAssignees: self::EMPTY_INCIDENT|self::EMPTY_SKIP,
+     *     sources?: list<array{identity: string, optionsJson: string}>,
      *     timeout?: array{minutes: int, policy: string}
      * }
      */
@@ -73,6 +83,7 @@ final readonly class ApprovalNodeConfiguration implements NodeConfiguration
     {
         return [
             'userIds' => $this->userIds,
+            ...($this->sources === [] ? [] : ['sources' => array_map(static fn (ApprovalAssigneeSourceConfiguration $source): array => $source->jsonSerialize(), $this->sources)]),
             'policy' => $this->policy,
             'policyVersion' => $this->policyVersion,
             'reject' => self::REJECT_VETO,

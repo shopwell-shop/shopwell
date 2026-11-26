@@ -216,15 +216,16 @@ class ApprovalExecutionStore
 
     public function nodeContext(string $instanceId, ApprovalExecutionState $execution): NodeExecutionContext
     {
-        $form = $this->connection->fetchOne('SELECT form_json FROM approval_flow_request WHERE instance_id = :instance', ['instance' => Uuid::fromHexToBytes($instanceId)]);
-        $formJson = $form === false ? '{}' : $form;
+        $request = $this->connection->fetchAssociative('SELECT form_json, initiator_id FROM approval_flow_request WHERE instance_id = :instance', ['instance' => Uuid::fromHexToBytes($instanceId)]);
+        $formJson = $request === false ? '{}' : $request['form_json'];
+        $initiatorId = $request === false ? null : Uuid::fromBytesToHex($request['initiator_id']);
         if ($execution->waitingScopeId === null) {
-            return new NodeExecutionContext($formJson);
+            return new NodeExecutionContext($formJson, initiatorId: $initiatorId);
         }
 
         $scope = $this->scope($instanceId, $execution->waitingScopeId);
         if ($scope['subflowReleaseId'] !== null) {
-            return new NodeExecutionContext($formJson, subflowApproved: $execution->outcome === ApprovalOutcome::Approved);
+            return new NodeExecutionContext($formJson, subflowApproved: $execution->outcome === ApprovalOutcome::Approved, initiatorId: $initiatorId);
         }
 
         $rows = $this->connection->fetchAllAssociative(
@@ -236,7 +237,7 @@ class ApprovalExecutionStore
             $members[Uuid::fromBytesToHex($row['id'])] = ApprovalExecutionBranchStatus::from($row['status']);
         }
 
-        return new NodeExecutionContext($formJson, new ApprovalScopeSnapshot($scope['id'], $scope['generation'], $members));
+        return new NodeExecutionContext($formJson, new ApprovalScopeSnapshot($scope['id'], $scope['generation'], $members), initiatorId: $initiatorId);
     }
 
     public function createExecution(string $instanceId, string $nodeId, ?string $connectionId, ?string $scopeId, ?string $branchId, int $generation, Context $context, ?string $waitingScopeId = null, ApprovalNodeExecutionStatus $status = ApprovalNodeExecutionStatus::Waiting): string

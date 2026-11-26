@@ -52,6 +52,17 @@ A rejection completes the request and cancels outstanding tasks in the other bra
 Draft diagnostics identify missing or crossed parallel connections, and publication rejects invalid parallel groups.
 Include `ParallelNodeCompiler`, `ParallelSplitExecutor` and `ParallelJoinExecutor` in the Approval Flow artifact manifest when publishing these nodes.
 
+### Resolve approval task members at node entry
+
+Approval nodes can include the original requester with `{"kind":"core:initiator","version":"1.0.0","options":{}}`.
+Plugins can implement `ApprovalAssigneeSource` and tag the service with `approval_flow.assignee_source` and its exact `identity` (for example `example:manager@1.0.0`).
+Include each configured source class in the deployment artifact manifest.
+The source validates its options through its JSON Schema and resolves users from the frozen request at node entry.
+Fixed and resolved members receive one task per distinct active user.
+The development baseline updates the published schema for `core:approval@1.0.0`.
+Existing releases containing that node fail frozen contract verification on this baseline.
+Republish and activate the definition for new requests.
+
 ### Call a published approval subflow
 
 Approval graph definitions can use `core:subflow@1.0.0` with a published `releaseId`.

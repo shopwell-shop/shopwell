@@ -4,11 +4,13 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Publication;
 
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\NodeExecutorRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\ApprovalAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompilerRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\Artifact\ArtifactManifestLoader;
 use Shopwell\Core\Framework\Log\Package;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 
 /**
  * @phpstan-import-type NodePlan from NodePlanCompiler
@@ -18,6 +20,9 @@ use Shopwell\Core\Framework\Log\Package;
 #[Package('framework')]
 class ApprovalReleaseCompiler
 {
+    /**
+     * @param ServiceLocator<ApprovalAssigneeSource> $assigneeSources
+     */
     public function __construct(
         private readonly NodePlanCompiler $nodePlanCompiler,
         private readonly NodeCompilerRegistry $nodeCompilers,
@@ -25,6 +30,7 @@ class ApprovalReleaseCompiler
         private readonly GraphJsonDecoder $jsonDecoder,
         private readonly ArtifactManifestLoader $artifacts,
         private readonly ApprovalPolicyRegistry $policies,
+        private readonly ServiceLocator $assigneeSources,
     ) {
     }
 
@@ -41,6 +47,10 @@ class ApprovalReleaseCompiler
 
         foreach ($plan->policies as $policy) {
             $classes[] = $this->policies->get($policy->type, $policy->version)::class;
+        }
+
+        foreach ($nodePlan->assigneeSourceIds as $identity) {
+            $classes[] = $this->assigneeSources->get($identity)::class;
         }
 
         return new CompiledApprovalRelease($nodePlan, $this->artifacts->load($classes));

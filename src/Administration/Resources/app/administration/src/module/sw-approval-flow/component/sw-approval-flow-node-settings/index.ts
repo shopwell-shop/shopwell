@@ -3,6 +3,7 @@ import type { PropType } from 'vue';
 import type Repository from 'src/core/data/repository.data';
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
 import type { ApprovalBusinessDescriptor, ApprovalJsonValue } from '../../service/approval-flow-design.api.service';
+import { assigneeSources, isInitiatorSource } from '../../designer/approval-assignee-sources';
 import template from './sw-approval-flow-node-settings.html.twig';
 
 type ApprovalTimeout = { minutes: number; policy: string };
@@ -33,9 +34,12 @@ export default Shopwell.Component.wrapComponentConfig({
                 .addSorting(Criteria.sort('username', 'ASC'));
         },
         reviewerIds(): string[] {
-            const sources = this.node.config.assignees as { userIds?: string[] }[] | undefined;
+            const sources = assigneeSources(this.node).filter((source) => source.kind === 'core:users');
 
-            return [...new Set(sources?.flatMap((source) => source.userIds ?? []))];
+            return [...new Set(sources.flatMap((source) => source.userIds ?? []))];
+        },
+        includeInitiator(): boolean {
+            return assigneeSources(this.node).some(isInitiatorSource);
         },
         timeout(): ApprovalTimeout | undefined {
             return this.node.config.timeout as ApprovalTimeout | undefined;
@@ -91,7 +95,20 @@ export default Shopwell.Component.wrapComponentConfig({
             }
         },
         updateReviewers(userIds: string[]): void {
-            this.update('assignees', userIds.length ? [{ kind: 'core:users', userIds }] : [{ kind: 'core:users' }]);
+            const sources = assigneeSources(this.node).filter((source) => source.kind !== 'core:users');
+            if (userIds.length) {
+                sources.unshift({ kind: 'core:users', userIds });
+            }
+            this.update('assignees', sources.length ? sources : [{ kind: 'core:users' }]);
+        },
+        updateInitiator(enabled: boolean): void {
+            const sources = assigneeSources(this.node).filter(
+                (source) => !isInitiatorSource(source) && (source.kind !== 'core:users' || source.userIds?.length),
+            );
+            if (enabled) {
+                sources.push({ kind: 'core:initiator', version: '1.0.0', options: {} });
+            }
+            this.update('assignees', sources.length ? sources : [{ kind: 'core:users' }]);
         },
     },
 });
