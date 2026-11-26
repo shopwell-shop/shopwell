@@ -11,6 +11,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalProgressionRunner;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStore;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\ProgressApprovalInstanceMessage;
 use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\ProgressApprovalFlowsTask;
 use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\ProgressApprovalFlowsTaskHandler;
 use Shopwell\Core\Framework\Context;
@@ -29,6 +30,9 @@ use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Publication\_fixtures\Public
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\ReceivedStamp;
+use Symfony\Component\Messenger\Stamp\SentStamp;
 
 /**
  * @internal
@@ -104,6 +108,28 @@ class ApprovalProgressionRunnerTest extends TestCase
         static::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM approval_flow_result'));
         static::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM approval_flow_outbox'));
         static::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM approval_flow_task WHERE status = :status', ['status' => 'pending']));
+    }
+
+    public function testTheAsyncTransportWakesOnlyTheNamedInstanceAndDuplicateDeliveryIsHarmless(): void
+    {
+        $ready = $this->instance(decided: true, outcome: ApprovalOutcome::Rejected);
+        $other = $this->instance(decided: true, outcome: ApprovalOutcome::Rejected);
+        $pending = $this->instance(decided: false);
+        $bus = static::getContainer()->get(MessageBusInterface::class);
+
+        $queued = $bus->dispatch(new ProgressApprovalInstanceMessage($ready));
+        static::assertInstanceOf(SentStamp::class, $queued->last(SentStamp::class));
+        static::assertSame('running', $this->instanceStatus($ready));
+
+        $bus->dispatch($queued->with(new ReceivedStamp('async')));
+        $bus->dispatch($queued->with(new ReceivedStamp('async')));
+        $bus->dispatch($bus->dispatch(new ProgressApprovalInstanceMessage($pending))->with(new ReceivedStamp('async')));
+
+        static::assertSame('completed', $this->instanceStatus($ready));
+        static::assertSame('running', $this->instanceStatus($other));
+        static::assertSame('running', $this->instanceStatus($pending));
+        static::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM approval_flow_result'));
+        static::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM approval_flow_outbox'));
     }
 
     public function testOneFailedInstanceDoesNotBlockOtherReadyInstancesAndCanBeRetried(): void
@@ -205,7 +231,7 @@ class ApprovalProgressionRunnerTest extends TestCase
         static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM approval_flow_result'));
     }
 
-    private function instance(bool $decided): string
+    private function instance(bool $decided, ApprovalOutcome $outcome = ApprovalOutcome::Approved): string
     {
         $id = InstanceFixture::create($this->connection, $this->releaseId, ApprovalInstanceStatus::Running);
         $context = Context::createDefaultContext();
@@ -216,7 +242,7 @@ class ApprovalProgressionRunnerTest extends TestCase
         if ($decided) {
             $task = $this->connection->fetchOne('SELECT id FROM approval_flow_task WHERE execution_id = :id', ['id' => $execution]);
             static::assertIsString($task);
-            $this->service->decide($id, Uuid::fromBytesToHex($task), Uuid::randomHex(), 3, ApprovalOutcome::Approved, '', $this->reviewer);
+            $this->service->decide($id, Uuid::fromBytesToHex($task), Uuid::randomHex(), 3, $outcome, '', $this->reviewer);
         }
 
         return $id;

@@ -2,7 +2,10 @@
 
 namespace Shopwell\Core\Framework\ApprovalFlow\Api;
 
+use Doctrine\DBAL\Connection;
+use Psr\Log\LoggerInterface;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\ProgressApprovalInstanceMessage;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Routing\ApiRouteScope;
@@ -12,21 +15,22 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * @internal
- *
- * @codeCoverageIgnore
- *
- * @see \Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Api\ApprovalTaskControllerTest
  */
 #[Package('framework')]
 #[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [ApiRouteScope::ID]])]
 class ApprovalTaskController
 {
-    public function __construct(private readonly ApprovalInstanceService $instances)
-    {
+    public function __construct(
+        private readonly ApprovalInstanceService $instances,
+        private readonly Connection $connection,
+        private readonly MessageBusInterface $messageBus,
+        private readonly LoggerInterface $logger,
+    ) {
     }
 
     #[Route(path: '/api/_action/approval-flow/instances/{instanceId}/tasks/{taskId}/decide', name: 'api.action.approval_flow.task.decide', defaults: [PlatformRequest::ATTRIBUTE_ACL => [ApprovalInstanceService::DECIDE_PRIVILEGE]], methods: [Request::METHOD_POST])]
@@ -37,7 +41,7 @@ class ApprovalTaskController
         ApprovalTaskDecisionRequest $payload,
         Context $context,
     ): JsonResponse {
-        return new JsonResponse($this->instances->decide(
+        $receipt = $this->instances->decide(
             $instanceId,
             $taskId,
             $payload->commandId,
@@ -45,7 +49,22 @@ class ApprovalTaskController
             $payload->outcome,
             $payload->reason,
             $context,
-        ));
+        );
+
+        // A caller-owned transaction can still roll back. The scheduled scan will discover committed work.
+        if (!$this->connection->isTransactionActive()) {
+            try {
+                $this->messageBus->dispatch(new ProgressApprovalInstanceMessage($instanceId));
+            } catch (\Throwable $exception) {
+                $this->logger->warning('Could not queue approval progression.', [
+                    'instanceId' => $instanceId,
+                    'commandId' => $receipt->commandId,
+                    'exception' => $exception,
+                ]);
+            }
+        }
+
+        return new JsonResponse($receipt);
     }
 
     #[Route(path: '/api/_action/approval-flow/instances/{instanceId}/tasks/{taskId}/return-targets', name: 'api.action.approval_flow.task.return_targets', defaults: [PlatformRequest::ATTRIBUTE_ACL => [ApprovalInstanceService::DECIDE_PRIVILEGE]], methods: [Request::METHOD_GET])]

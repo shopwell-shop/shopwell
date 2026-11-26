@@ -55,7 +55,8 @@ An identical retry returns the original receipt even after subsequent progressio
 A different command with an outdated version also returns 409 and writes no opinion.
 The response contains `instanceId`, `commandId`, `status`, `aggregateVersion` and `outcome` from the committed command.
 A personal opinion receipt remains `running` with null request outcome; it does not assert final approval or payment execution.
-The existing `approval_flow.progress` scheduled task continues the committed group outcome independently.
+After the decision commits, the action attempts to wake the instance through the async Messenger transport.
+If the message cannot be queued or the action returns inside a caller-owned transaction, the existing `approval_flow.progress` scheduled task can discover the committed outcome.
 The HTTP action delegates strategy execution to the decision command, which verifies the frozen release before evaluating a new opinion.
 It does not perform successor progression inside the decision request; receipt replay does not reload execution artifacts.
 
@@ -246,9 +247,11 @@ Each batch receives a one-use write permit which is consumed before ordinary DAL
 Only its exact admitted command objects and payloads may pass validation, so event listeners and write callbacks cannot borrow the caller Context to create another write batch.
 The original Context scope is restored and unused permits are removed when the write exits.
 An internal business admission path creates draft instances and starts them through the original initiator; there is no activation endpoint; personal query and task decision routes are documented above.
-The internal `approval_flow.progress` scheduled task scans completed approval groups and calls `progress` to dispatch its published successors through the same flow executor and controlled execution store.
-It uses keyset pages of 100 and consumes successive completed groups within each instance, retries failed continuations on subsequent runs and preserves already committed personal votes.
-Its runner and task services introduce no public PHP extension contract, HTTP route or additional service tag.
+The internal Messenger handler and `approval_flow.progress` scheduled task call the same runner to advance committed approval groups.
+The message wakes one instance and the fallback scan reads keyset pages of 100.
+Both read current storage and advance successive completed groups within the instance through the controlled execution store.
+A failed continuation preserves the committed personal votes for discovery on a later scan.
+The runner, message and handler are internal.
 Deployments require normal scheduled-task registration, the task runner and Messenger worker.
 Branch/join execution uses the public intents and scope snapshot described below; timers and external signals remain future work.
 The personal decision service remains internal; its HTTP adapter grants no arbitrary business execution or payment authority.

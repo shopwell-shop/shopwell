@@ -2,6 +2,11 @@
 
 ## Core
 
+### Approval Flow wakes progression after a decision
+
+The Administration decision action asks the existing async Messenger worker to advance the affected approval instance after the decision commits.
+The `approval_flow.progress` scheduled task remains the fallback when a message is lost or progression fails.
+
 ### Approval Flow telemetry
 
 Operators using the experimental `TELEMETRY_METRICS` feature can monitor Approval Flow with the `approval_flow.*` metrics.

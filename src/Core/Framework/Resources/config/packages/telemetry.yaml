@@ -289,7 +289,7 @@ shopwell:
                     type: 'gauge'
 
                 approval_flow.progression.delay:
-                    description: 'Time from an approval group decision to a successful scheduled progression attempt'
+                    description: 'Time from an approval group decision to a successful progression attempt'
                     type: 'histogram'
                     unit: 's'
                     parameters:

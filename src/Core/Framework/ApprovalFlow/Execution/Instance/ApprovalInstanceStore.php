@@ -32,6 +32,8 @@ use Shopwell\Core\Framework\Uuid\Uuid;
 /**
  * @phpstan-import-type Target from ApprovalReturnTargetsEvent
  *
+ * @phpstan-type ProgressionCandidate array{instanceId: string, executionId: string, version: int, releaseId: string, completedAt: ?string}
+ *
  * @internal
  *
  * @codeCoverageIgnore
@@ -99,7 +101,7 @@ class ApprovalInstanceStore
     /**
      * Candidate discovery only; the command rechecks all state under the instance lock.
      *
-     * @return list<array{instanceId: string, executionId: string, version: int, releaseId: string, completedAt: ?string}>
+     * @return list<ProgressionCandidate>
      */
     public function pendingProgressions(?string $after, int $limit): array
     {
@@ -107,7 +109,7 @@ class ApprovalInstanceStore
     }
 
     /**
-     * @return array{instanceId: string, executionId: string, version: int, releaseId: string, completedAt: ?string}|null
+     * @return ProgressionCandidate|null
      */
     public function nextProgression(string $instanceId): ?array
     {
@@ -423,7 +425,7 @@ class ApprovalInstanceStore
     }
 
     /**
-     * @return list<array{instanceId: string, executionId: string, version: int, releaseId: string, completedAt: ?string}>
+     * @return list<ProgressionCandidate>
      */
     private function findProgressions(?string $after, int $limit, ?string $instanceId = null): array
     {

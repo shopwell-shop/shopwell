@@ -3,7 +3,8 @@
 Approval Flow is an independent approval module in the existing Core host.
 Its first integration is payment transfer approval.
 The current skeleton includes node and approval business type declarations, versioned drafts, immutable compilation releases, verified node entry, internal approval commands, scoped branch execution and terminal result delivery work.
-Payment transfer submission now starts the initial approval tasks; committed group outcomes are advanced by the host scheduler.
+Payment transfer submission starts the initial approval tasks.
+The async worker advances committed group outcomes, with a scheduled scan as fallback.
 Committed approval results are delivered to the owning business module; an applied approval can authorize the existing payout entry point after its inputs are rechecked.
 
 ## Skeleton responsibilities
@@ -503,7 +504,8 @@ A changed command payload or stale version returns 409 without silently retrying
 The page only offers decisions for the signed-in user's pending tasks on a running instance.
 Its confirmation dialog freezes the first command and reuses it after an uncertain result, asks for a refresh after a definite conflict, and reloads when an attempted command is dismissed.
 A committed opinion and a subsequent detail reload have separate success/failure feedback.
-The HTTP request does not advance successors or perform Payment effects; the existing scheduled tasks own that work.
+The async worker advances successors after the HTTP action commits a decision.
+The separate result delivery task applies the final approval outcome in Payment.
 
 ## Terminal results and delivery work
 
@@ -656,7 +658,7 @@ There is no cross-command admission cache; large-graph performance has not been 
 This is still an internal integration path without Administration pages or payout execution.
 Entry-point resource authorization remains the responsibility of the future action endpoint, as with the existing business-owned paths.
 
-## Scheduled execution progression
+## Execution progression
 
 `ApprovalInstanceService::progress(instanceId, executionId, commandId, expectedVersion, Context)` advances a completed approval group under the existing instance lock.
 After approval it enters the single unconditional route, completing pure advance nodes and stopping at the next approval or the published end boundary.
@@ -666,18 +668,22 @@ A rejection completes the instance without requiring deployment artifacts or ent
 Executions, new tasks, the instance version, receipt and any terminal result/outbox record commit in one transaction.
 A failed progression rolls back that transaction and preserves the earlier personal decisions for retry.
 
-`ApprovalProgressionRunner` scans running instances with a completed, unadvanced approval group and frozen outcome.
-After a successful command it reads the next completed group for that instance, so multiple committed branches can join during one scheduled run.
-The host task `approval_flow.progress` runs every minute and uses the completed execution ID as its command ID.
-Candidates are read in pages of 100 ordered by instance ID; each command rechecks current facts under its instance lock.
-A failed candidate is logged and does not prevent later pages from running; subsequent task runs retry it from current storage.
-Concurrent stale candidates lose through the existing version or terminal-state checks instead of creating duplicate work.
-No new queue table is needed: the committed approval group is the durable continuation point.
+After the Administration decision action commits, it asks the existing async Messenger transport to wake that instance.
+The message carries the instance ID and the worker looks up completed, unadvanced approval groups from current storage.
+The worker skips instances with no eligible group, including duplicate or delayed messages delivered after progression.
+It uses the completed execution ID as the command ID and rechecks current facts under the instance lock.
+After success it reads the next completed group for that instance, so multiple committed branches can join in one run.
+
+The committed approval group is the durable continuation point.
+The host task `approval_flow.progress` scans running instances every minute to recover work after missing messages, failed progression, or decisions that ran inside a caller-owned transaction.
+The scan reads candidates in pages of 100 ordered by instance ID and uses the same progression runner as the worker.
+It logs failed candidates and continues to later instances.
 
 Deployments must register scheduled tasks with `bin/console scheduled-task:register` and run the normal scheduled-task runner and Messenger worker.
-Tests cover host task discovery, registered handler execution, repeat runs, suspended instances, failure recovery, 101 candidates across pages and competing processes.
-Actual broker delivery, multi-worker throughput and latency have not been measured.
-This task advances serial and scoped approval work; `approval_flow.deliver_results` separately applies business results without executing transfers.
+Tests cover async routing, duplicate messages, host task discovery, suspended instances, failure recovery, 101 candidates across pages and competing processes.
+Production broker latency and multi-worker throughput have not been measured.
+The worker and fallback task advance serial and scoped approval work.
+The separate `approval_flow.deliver_results` task applies business results without executing transfers.
 
 ## Flow definition workbench
 

@@ -97,6 +97,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Telemetry\ApprovalFlowHealthCollector;
 use Shopwell\Core\Framework\Telemetry\Metrics\Meter;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
@@ -115,13 +116,17 @@ return static function (ContainerConfigurator $container): void {
     $services->set(ApprovalReleaseController::class)->args([
         service(ApprovalDraftService::class), service(ApprovalReleaseService::class), service(ApprovalBindingService::class),
     ])->tag('controller.service_arguments');
-    $services->set(ApprovalTaskController::class)->args([service(ApprovalInstanceService::class)])->tag('controller.service_arguments');
+    $services->set(ApprovalTaskController::class)
+        ->args([service(ApprovalInstanceService::class), service(Connection::class), service(MessageBusInterface::class), service('logger')])
+        ->tag('controller.service_arguments');
     $services->set(ApprovalRequestController::class)->args([service(ApprovalRequestQuery::class)])->tag('controller.service_arguments');
 
-    $services->set(ApprovalProgressionRunner::class)->args([
-        service(ApprovalInstanceStore::class), service(ApprovalInstanceService::class), service('logger'),
-        service(Meter::class)->nullOnInvalid(), service(ClockInterface::class),
-    ]);
+    $services->set(ApprovalProgressionRunner::class)
+        ->args([
+            service(ApprovalInstanceStore::class), service(ApprovalInstanceService::class), service('logger'),
+            service(Meter::class)->nullOnInvalid(), service(ClockInterface::class),
+        ])
+        ->tag('messenger.message_handler');
     $services->set(ApprovalFlowHealthCollector::class)
         ->args([service(ApprovalInstanceStore::class), service(Connection::class), service(ClockInterface::class)])
         ->tag('shopwell.telemetry.periodic_metric_collector');
