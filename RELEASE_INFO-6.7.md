@@ -71,6 +71,13 @@ Each node entry resolves the active members of the selected roles and creates on
 Membership changes apply to subsequent node entries.
 Assigned users need the usual approval privileges to handle their tasks.
 
+### Assign approvals to department leaders
+
+Register `DepartmentLeaderAssigneeSource` in the deployment artifact manifest to publish nodes using `organization:department-leaders@1.0.0`.
+At node entry this source selects all active leaders of the requester's current primary department in an active organization and department.
+The node's existing approval policy governs how many decisions are needed.
+Administration extensions can register an option-free assignee source with `approvalDesignerService.registerAssigneeToggle({ kind, version, labelSnippet })`.
+
 ### Call a published approval subflow
 
 Approval graph definitions can use `core:subflow@1.0.0` with a published `releaseId`.

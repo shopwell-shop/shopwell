@@ -12,6 +12,16 @@ Shopwell.Component.register('sw-organization-unit-tree', () => import('./compone
 /** @private */
 Shopwell.Component.register('sw-organization-unit-tree-item', () => import('./component/sw-organization-unit-tree-item'));
 
+Shopwell.Service().registerDecorator('approvalDesignerService', (designer: ServiceContainer['approvalDesignerService']) => {
+    designer.registerAssigneeToggle({
+        kind: 'organization:department-leaders',
+        version: '1.0.0',
+        labelSnippet: 'sw-organization.approval.primaryDepartmentLeaders',
+    });
+
+    return designer;
+});
+
 const { Module } = Shopwell;
 
 /**

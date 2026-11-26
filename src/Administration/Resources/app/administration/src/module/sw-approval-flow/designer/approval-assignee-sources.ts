@@ -36,11 +36,25 @@ export function reviewerRoleIds(node: ApprovalDesignNode): string[] {
 
 /** @private */
 export function withReviewerRoles(node: ApprovalDesignNode, roleIds: string[]): AssigneeSource[] {
-    const sources = assigneeSources(node).filter(
-        (source) => !isRoleSource(source) && (source.kind !== 'core:users' || source.userIds?.length),
-    );
-    if (roleIds.length) {
-        sources.push({ kind: ROLE_SOURCE, version: ROLE_VERSION, options: { roleIds } });
+    return withAssigneeSource(node, ROLE_SOURCE, ROLE_VERSION, roleIds.length ? { roleIds } : null);
+}
+
+/** Replace one versioned source, or remove it when its control is cleared. @private */
+export function withAssigneeSource(
+    node: ApprovalDesignNode,
+    kind: string,
+    version: string,
+    options: Record<string, ApprovalJsonValue> | null,
+): AssigneeSource[] {
+    const sources = assigneeSources(node).filter((source) => {
+        if (source.kind === 'core:users') {
+            return Boolean(source.userIds?.length);
+        }
+
+        return source.kind !== kind || source.version !== version;
+    });
+    if (options !== null) {
+        sources.push({ kind, version, options });
     }
 
     return sources.length ? sources : [{ kind: 'core:users' }];

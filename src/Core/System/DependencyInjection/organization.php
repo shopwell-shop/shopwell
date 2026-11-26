@@ -11,6 +11,7 @@ use Shopwell\Core\System\Organization\Aggregate\OrganizationUnit\Aggregate\Organ
 use Shopwell\Core\System\Organization\Aggregate\OrganizationUnit\DataAbstractionLayer\OrganizationReportingValidator;
 use Shopwell\Core\System\Organization\Aggregate\OrganizationUnit\DataAbstractionLayer\OrganizationUnitIndexer;
 use Shopwell\Core\System\Organization\Aggregate\OrganizationUnit\OrganizationUnitDefinition;
+use Shopwell\Core\System\Organization\Approval\DepartmentLeaderAssigneeSource;
 use Shopwell\Core\System\Organization\OrganizationDefinition;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
@@ -30,6 +31,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(OrganizationUnitTranslationDefinition::class)
         ->tag('shopwell.entity.definition');
+
+    $services->set(DepartmentLeaderAssigneeSource::class)
+        ->args([service(Connection::class)])
+        ->tag('approval_flow.assignee_source', ['identity' => DepartmentLeaderAssigneeSource::IDENTITY]);
 
     $services->set(OrganizationReportingValidator::class)
         ->args([service(Connection::class)])

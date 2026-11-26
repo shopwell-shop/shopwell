@@ -5,10 +5,11 @@ import type { ApprovalDesignNode } from '../../designer/approval-editor-session'
 import type { ApprovalBusinessDescriptor, ApprovalJsonValue } from '../../service/approval-flow-design.api.service';
 import {
     assigneeSources,
-    isInitiatorSource,
     reviewerRoleIds,
+    withAssigneeSource,
     withReviewerRoles,
 } from '../../designer/approval-assignee-sources';
+import type { ApprovalAssigneeToggle } from '../../designer/approval-designer.service';
 import template from './sw-approval-flow-node-settings.html.twig';
 
 type ApprovalTimeout = { minutes: number; policy: string };
@@ -16,7 +17,7 @@ type ApprovalTimeout = { minutes: number; policy: string };
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
     template,
-    inject: ['repositoryFactory', 'acl'],
+    inject: ['repositoryFactory', 'acl', 'approvalDesignerService'],
     props: {
         node: { type: Object as PropType<ApprovalDesignNode>, required: true },
         businessTypes: { type: Array as PropType<ApprovalBusinessDescriptor[]>, required: true },
@@ -57,8 +58,8 @@ export default Shopwell.Component.wrapComponentConfig({
 
             return [...new Set(sources.flatMap((source) => source.userIds ?? []))];
         },
-        includeInitiator(): boolean {
-            return assigneeSources(this.node).some(isInitiatorSource);
+        assigneeToggles(): ApprovalAssigneeToggle[] {
+            return this.approvalDesignerService.getAssigneeToggles();
         },
         timeout(): ApprovalTimeout | undefined {
             return this.node.config.timeout as ApprovalTimeout | undefined;
@@ -123,14 +124,11 @@ export default Shopwell.Component.wrapComponentConfig({
         updateReviewerRoles(ids: string[]): void {
             this.update('assignees', withReviewerRoles(this.node, ids));
         },
-        updateInitiator(enabled: boolean): void {
-            const sources = assigneeSources(this.node).filter(
-                (source) => !isInitiatorSource(source) && (source.kind !== 'core:users' || source.userIds?.length),
-            );
-            if (enabled) {
-                sources.push({ kind: 'core:initiator', version: '1.0.0', options: {} });
-            }
-            this.update('assignees', sources.length ? sources : [{ kind: 'core:users' }]);
+        hasAssigneeSource({ kind, version }: ApprovalAssigneeToggle): boolean {
+            return assigneeSources(this.node).some((source) => source.kind === kind && source.version === version);
+        },
+        toggleAssigneeSource({ kind, version }: ApprovalAssigneeToggle, enabled: boolean): void {
+            this.update('assignees', withAssigneeSource(this.node, kind, version, enabled ? {} : null));
         },
     },
 });

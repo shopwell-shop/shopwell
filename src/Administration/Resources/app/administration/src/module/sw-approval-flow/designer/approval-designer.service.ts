@@ -51,11 +51,33 @@ export interface ApprovalNodePresentation {
     portCardinality?: Record<string, 'one' | 'many'>;
 }
 
+/** An approval source with empty options that the designer can enable or disable. @public */
+export interface ApprovalAssigneeToggle {
+    kind: string;
+    version: string;
+    labelSnippet: string;
+}
+
 /** @private */
 export default class ApprovalDesignerService {
     private readonly presentations = new Map<string, ApprovalNodePresentation>();
 
     private readonly extensions = new Map<string, CanvasExtension<ApprovalDesignGraph>>();
+
+    private readonly assigneeToggles = new Map<string, ApprovalAssigneeToggle>();
+
+    registerAssigneeToggle(toggle: ApprovalAssigneeToggle): void {
+        const key = `${toggle.kind}@${toggle.version}`;
+        if (this.assigneeToggles.has(key)) {
+            throw new Error(`Approval assignee toggle already registered: ${key}`);
+        }
+
+        this.assigneeToggles.set(key, toggle);
+    }
+
+    getAssigneeToggles(): ApprovalAssigneeToggle[] {
+        return Array.from(this.assigneeToggles.values());
+    }
 
     /** Register a contribution for approval designer sessions opened after registration. */
     registerExtension(extension: CanvasExtension<ApprovalDesignGraph>): void {

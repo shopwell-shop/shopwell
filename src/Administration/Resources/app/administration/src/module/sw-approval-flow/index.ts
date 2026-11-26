@@ -41,6 +41,12 @@ Shopwell.Service().register('approvalDesignerService', () => {
     const designer = new ApprovalDesignerService();
     const settingsComponent = 'sw-approval-flow-node-settings';
 
+    designer.registerAssigneeToggle({
+        kind: 'core:initiator',
+        version: '1.0.0',
+        labelSnippet: 'sw-approval-flow.designer.includeInitiator',
+    });
+
     designer.registerNode('core:start@1.0.0', {
         icon: 'regular-play',
         settingsComponent,

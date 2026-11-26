@@ -39,10 +39,12 @@
         />
         {% endblock %}
         <mt-switch
-            :model-value="includeInitiator"
-            :label="$t('sw-approval-flow.designer.includeInitiator')"
+            v-for="toggle in assigneeToggles"
+            :key="`${toggle.kind}@${toggle.version}`"
+            :model-value="hasAssigneeSource(toggle)"
+            :label="$t(toggle.labelSnippet)"
             :disabled="readOnly"
-            @update:model-value="updateInitiator"
+            @update:model-value="toggleAssigneeSource(toggle, $event)"
         />
         <mt-select
             :model-value="policy"

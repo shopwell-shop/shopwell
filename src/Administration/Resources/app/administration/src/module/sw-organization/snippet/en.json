@@ -1,5 +1,8 @@
 {
   "sw-organization": {
+    "approval": {
+      "primaryDepartmentLeaders": "Include the leaders of the requester’s primary department"
+    },
     "general": {
       "mainMenuItemGeneral": "Organizations",
       "description": "Manage organizations and their units.",

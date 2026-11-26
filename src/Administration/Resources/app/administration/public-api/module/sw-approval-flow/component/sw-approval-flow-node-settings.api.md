@@ -13,6 +13,7 @@ component sw-approval-flow-node-settings  private  ts  [private]
 
 inject
   acl  [private]
+  approvalDesignerService  [private]
   repositoryFactory  [private]
 
 props
@@ -25,9 +26,9 @@ emits
   update:configuration(...args: any[])  [private]
 
 computed
+  assigneeToggles: ApprovalAssigneeToggle[]  [private]
   businessOptions: any  [private]
   canReadUsers: boolean  [private]
-  includeInitiator: boolean  [private]
   policy: string  [private]
   policyOptions: any  [private]
   reviewerCriteria: any  [private]
@@ -39,8 +40,9 @@ computed
   users: Repository<'user'>  [private]
 
 methods
+  hasAssigneeSource(arg0: ApprovalAssigneeToggle): boolean  [private]
+  toggleAssigneeSource(arg0: ApprovalAssigneeToggle, enabled: boolean): void  [private]
   update(key: string, value: ApprovalJsonValue): void  [private]
-  updateInitiator(enabled: boolean): void  [private]
   updatePolicy(kind: string): void  [private]
   updateReviewerRoles(ids: string[]): void  [private]
   updateReviewers(userIds: string[]): void  [private]

@@ -1,5 +1,8 @@
 {
   "sw-organization": {
+    "approval": {
+      "primaryDepartmentLeaders": "发起人主部门负责人参与审批"
+    },
     "general": {
       "mainMenuItemGeneral": "组织机构",
       "description": "管理组织机构及其单元。",

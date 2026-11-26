@@ -2,7 +2,15 @@
 import { shallowMount } from '@vue/test-utils';
 import { nextTick, reactive } from 'vue';
 
+jest.mock('../../acl', () => ({}));
+jest.mock('src/module/sw-organization/acl', () => ({}));
+
 describe('approval node settings', () => {
+    beforeAll(async () => {
+        await import('../../index');
+        await import('src/module/sw-organization');
+    });
+
     it.each([
         [null, { minutes: 15, policy: 'core:notify' }],
         [
@@ -14,7 +22,11 @@ describe('approval node settings', () => {
         const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-node-settings', { sync: true }), {
             props: { node: { type: 'core:approval', config }, businessTypes: [] },
             global: {
-                provide: { acl: { can: () => false }, repositoryFactory: { create: () => ({}) } },
+                provide: {
+                    approvalDesignerService: Shopwell.Service('approvalDesignerService'),
+                    acl: { can: () => false },
+                    repositoryFactory: { create: () => ({}) },
+                },
                 stubs: {
                     'mt-select': true,
                     'mt-switch': true,
@@ -42,11 +54,15 @@ describe('approval node settings', () => {
         const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-node-settings', { sync: true }), {
             props: { node, businessTypes: [] },
             global: {
-                provide: { acl: { can: () => true }, repositoryFactory: { create: () => ({}) } },
+                provide: {
+                    approvalDesignerService: Shopwell.Service('approvalDesignerService'),
+                    acl: { can: () => true },
+                    repositoryFactory: { create: () => ({}) },
+                },
                 stubs: {
                     'mt-switch': {
-                        props: ['modelValue'],
-                        template: `<input type="checkbox" :checked="modelValue" @change="$emit('update:modelValue', $event.target.checked)">`,
+                        props: ['modelValue', 'label'],
+                        template: `<input :aria-label="label" type="checkbox" :checked="modelValue" @change="$emit('update:modelValue', $event.target.checked)">`,
                     },
                     'mt-number-field': true,
                     'mt-select': true,
@@ -57,7 +73,9 @@ describe('approval node settings', () => {
             },
         });
 
-        await wrapper.get('input[type="checkbox"]').setValue(true);
+        const requester = wrapper.get('input[aria-label="sw-approval-flow.designer.includeInitiator"]');
+        const leaders = wrapper.get('input[aria-label="sw-organization.approval.primaryDepartmentLeaders"]');
+        await requester.setValue(true);
         expect(wrapper.emitted('update:configuration')?.[0]).toEqual([{ assignees: [plugin, initiator] }]);
 
         config.assignees = [plugin, initiator];
@@ -67,8 +85,19 @@ describe('approval node settings', () => {
             { assignees: [{ kind: 'core:users', userIds: ['finance'] }, plugin, initiator] },
         ]);
 
-        await wrapper.get('input[type="checkbox"]').setValue(false);
+        await requester.setValue(false);
         expect(wrapper.emitted('update:configuration')?.[2]).toEqual([{ assignees: [plugin] }]);
+
+        const older = { kind: 'organization:department-leaders', version: '0.9.0', options: {} };
+        const current = { ...older, version: '1.0.0' };
+        config.assignees = [older, initiator];
+        await nextTick();
+        await leaders.setValue(true);
+        expect(wrapper.emitted('update:configuration')?.[3]).toEqual([{ assignees: [older, initiator, current] }]);
+        config.assignees = [older, initiator, current];
+        await nextTick();
+        await leaders.setValue(false);
+        expect(wrapper.emitted('update:configuration')?.[4]).toEqual([{ assignees: [older, initiator] }]);
         wrapper.unmount();
     });
 
@@ -82,7 +111,11 @@ describe('approval node settings', () => {
         const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-node-settings', { sync: true }), {
             props: { node, businessTypes: [] },
             global: {
-                provide: { acl: { can }, repositoryFactory: { create: (entity: string) => ({ entity }) } },
+                provide: {
+                    approvalDesignerService: Shopwell.Service('approvalDesignerService'),
+                    acl: { can },
+                    repositoryFactory: { create: (entity: string) => ({ entity }) },
+                },
                 stubs: {
                     'mt-select': true,
                     'mt-switch': true,

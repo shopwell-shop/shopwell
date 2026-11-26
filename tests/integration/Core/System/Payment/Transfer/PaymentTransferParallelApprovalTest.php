@@ -34,6 +34,8 @@ use Shopwell\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopwell\Core\Framework\Uuid\Uuid;
+use Shopwell\Core\System\Organization\Approval\DepartmentLeaderAssigneeSource;
+use Shopwell\Core\System\Organization\OrganizationDefaults;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferAmountNodeCompiler;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferAmountNodeExecutor;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalRequestService;
@@ -64,6 +66,7 @@ class PaymentTransferParallelApprovalTest extends TestCase
         $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [
             InitiatorAssigneeSource::class,
             RoleAssigneeSource::class,
+            DepartmentLeaderAssigneeSource::class,
             ParallelNodeCompiler::class,
             ParallelSplitExecutor::class,
             ParallelJoinExecutor::class,
@@ -214,6 +217,46 @@ class PaymentTransferParallelApprovalTest extends TestCase
         static::assertSame($backup->getUserId(), $tasks[0]->getAssigneeId());
     }
 
+    public function testTransferIsAssignedToActiveLeadersOfTheRequestersPrimaryDepartment(): void
+    {
+        $container = static::getContainer();
+        $system = Context::createDefaultContext();
+        $finance = Uuid::randomHex();
+        $sales = Uuid::randomHex();
+        $container->get('organization_unit.repository')->create([
+            ['id' => $finance, 'organizationId' => OrganizationDefaults::ORGANIZATION, 'name' => 'Finance', 'active' => true],
+            ['id' => $sales, 'organizationId' => OrganizationDefaults::ORGANIZATION, 'name' => 'Sales', 'active' => true],
+        ], $system);
+
+        $requester = $this->departmentMember($finance);
+        $container->get('user_organization_unit.repository')->create([['userId' => $requester, 'organizationUnitId' => $sales]], $system);
+        $firstLeader = $this->departmentMember($finance, leader: true);
+        $secondLeader = $this->departmentMember($finance, leader: true);
+        $this->departmentMember($finance, leader: true, active: false);
+        $this->departmentMember($sales, leader: true);
+
+        $graph = $this->graph($firstLeader, $secondLeader);
+        $graph['nodes'][2]['config']['assignees'] = [
+            ['kind' => 'organization:department-leaders', 'version' => '1.0.0', 'options' => new \stdClass()],
+        ];
+        $release = $this->publish($graph);
+        $container->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $release, 0, 0, $system);
+
+        $source = new AdminApiSource($requester);
+        $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create']);
+        $context = Context::createDefaultContext($source);
+        $requests = $container->get(PaymentTransferApprovalRequestService::class);
+        $transfer = PaymentTransferApprovalFixture::create($container, amount: self::THRESHOLD - 1);
+        $request = $requests->submit($transfer->id, $context);
+        $tasks = $this->tasks($request->getInstanceId(), $system);
+        static::assertEqualsCanonicalizing([$firstLeader, $secondLeader], array_map(static fn (ApprovalTaskEntity $task): string => $task->getAssigneeId(), $tasks));
+
+        $container->get('organization_unit.repository')->update([['id' => $finance, 'active' => false]], $system);
+        $transfer = PaymentTransferApprovalFixture::create($container, amount: self::THRESHOLD - 1);
+        $this->expectExceptionObject(ApprovalFlowException::emptyApprovalAssignees());
+        $requests->submit($transfer->id, $context);
+    }
+
     public static function decisions(): iterable
     {
         yield 'both reviewers approve' => [ApprovalOutcome::Approved];
@@ -253,6 +296,20 @@ class PaymentTransferParallelApprovalTest extends TestCase
         yield 'a split outlet has no branch' => ['missing branch', 'parallel_split_output', '/nodes/3/ports/2'];
         yield 'one branch skips the join' => ['path escapes', 'parallel_branch_escapes', '/connections/7/target'];
         yield 'an incoming path skips the split' => ['bypass', 'parallel_branch_entry', '/connections/3/target'];
+    }
+
+    private function departmentMember(string $department, bool $leader = false, bool $active = true): string
+    {
+        $container = static::getContainer();
+        $userId = TestUser::createNewTestUser($container->get(Connection::class))->getUserId();
+        $container->get('user.repository')->update([[
+            'id' => $userId,
+            'active' => $active,
+            'organizationUnitMappings' => [['organizationUnitId' => $department, 'isPrimary' => true, 'isLeader' => $leader]],
+            'positionMappings' => [['positionId' => OrganizationDefaults::POSITION, 'organizationUnitId' => $department, 'isPrimary' => true]],
+        ]], Context::createDefaultContext());
+
+        return $userId;
     }
 
     /**
