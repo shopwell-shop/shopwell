@@ -159,6 +159,11 @@
             "noCompatibleBusiness": "No compatible business type is registered for this version."
         },
         "condition": {
+            "newReview": "Add approval node",
+            "linkExisting": "Connect to an existing node",
+            "destinationMode": "Branch routing",
+            "afterReview": "Continue after approval",
+            "destination": "Target node",
             "fieldUnavailable": "This field is unavailable for the selected business. Choose a field.",
             "currencyChanged": "The currency field has changed. Select the amount field again.",
             "operatorUnavailable": "Choose a comparison supported by this field.",

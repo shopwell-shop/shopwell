@@ -67,20 +67,27 @@ class PaymentTransferAmountRoutingTest extends TestCase
     }
 
     #[DataProvider('transfers')]
-    public function testOnlyTheSelectedBranchCreatesATransferApprovalTask(int $amount, string $currency, bool $requiresManager, bool $conditional = false): void
+    public function testOnlyTheSelectedBranchCreatesATransferApprovalTask(int $amount, string $currency, string $expectedNode, bool $conditional = false): void
     {
         $container = static::getContainer();
         $connection = $container->get(Connection::class);
         $finance = TestUser::createNewTestUser($connection)->getUserId();
         $manager = TestUser::createNewTestUser($connection)->getUserId();
-        $graph = $conditional ? $this->conditionGraph($finance, $manager) : $this->graph($finance, $manager);
+        $reviewers = ['review' => $finance, 'manager' => $manager];
+        if ($conditional) {
+            $reviewers['foreign'] = TestUser::createNewTestUser($connection)->getUserId();
+            $graph = $this->conditionGraph($finance, $manager, $reviewers['foreign']);
+        } else {
+            $graph = $this->graph($finance, $manager);
+        }
         $releaseId = $this->publish($graph);
 
         $preview = $container->get(ApprovalRoutePreview::class)->preview(
             new DraftGraph($graph),
             new NodeExecutionContext(json_encode(['amount' => $amount, 'currency' => $currency], \JSON_THROW_ON_ERROR)),
         );
-        static::assertSame(['start', 'amount', $requiresManager ? 'manager' : 'review', 'end'], array_column($preview, 'nodeId'));
+        static::assertSame(['start', 'amount', $expectedNode, 'end'], array_column($preview, 'nodeId'));
+        static::assertSame([$reviewers[$expectedNode]], $preview[2]['assigneeIds'] ?? null);
 
         $container->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $releaseId, 0, 0, Context::createDefaultContext());
         $transfer = PaymentTransferApprovalFixture::create($container, amount: $amount, currency: $currency);
@@ -97,21 +104,21 @@ class PaymentTransferAmountRoutingTest extends TestCase
         );
 
         static::assertSame([[
-            'node_id' => $requiresManager ? 'manager' : 'review',
-            'assignee_id' => $requiresManager ? $manager : $finance,
+            'node_id' => $expectedNode,
+            'assignee_id' => $reviewers[$expectedNode],
             'status' => 'pending',
         ]], $tasks);
     }
 
     public static function transfers(): iterable
     {
-        yield 'below the threshold goes to finance' => [self::THRESHOLD - 1, 'CNY', false];
-        yield 'exactly at the threshold goes to the manager' => [self::THRESHOLD, 'CNY', true];
-        yield 'above the threshold goes to the manager' => [self::THRESHOLD + 1, 'CNY', true];
-        yield 'a different currency goes to the manager' => [1, 'JPY', true];
-        yield 'conditional lower amount follows the explicit branch' => [self::THRESHOLD - 1, 'CNY', false, true];
-        yield 'conditional exact threshold follows the default' => [self::THRESHOLD, 'CNY', true, true];
-        yield 'conditional different currency follows the default' => [1, 'JPY', true, true];
+        yield 'below the threshold goes to finance' => [self::THRESHOLD - 1, 'CNY', 'review'];
+        yield 'exactly at the threshold goes to the manager' => [self::THRESHOLD, 'CNY', 'manager'];
+        yield 'above the threshold goes to the manager' => [self::THRESHOLD + 1, 'CNY', 'manager'];
+        yield 'a different currency goes to the manager' => [1, 'JPY', 'manager'];
+        yield 'conditional lower amount follows the explicit branch' => [self::THRESHOLD - 1, 'CNY', 'review', true];
+        yield 'conditional exact threshold follows the default' => [self::THRESHOLD, 'CNY', 'manager', true];
+        yield 'conditional different currency goes to the foreign currency reviewer' => [1, 'JPY', 'foreign', true];
     }
 
     public function testABindingCannotActivateAnUnconnectedAmountBranch(): void
@@ -127,7 +134,7 @@ class PaymentTransferAmountRoutingTest extends TestCase
     public function testBindingRejectsAnUndeclaredConditionField(): void
     {
         $reviewer = TestUser::createNewTestUser(static::getContainer()->get(Connection::class))->getUserId();
-        $graph = str_replace('"field":"amount"', '"field":"recipient"', $this->conditionGraph($reviewer, $reviewer));
+        $graph = str_replace('"field":"amount"', '"field":"recipient"', $this->conditionGraph($reviewer, $reviewer, $reviewer));
         $releaseId = $this->publish($graph);
         $this->expectExceptionObject(ApprovalFlowException::invalidNodeConfiguration(
             'core:condition',
@@ -139,7 +146,7 @@ class PaymentTransferAmountRoutingTest extends TestCase
         static::getContainer()->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $releaseId, 0, 0, Context::createDefaultContext());
     }
 
-    private function conditionGraph(string $finance, string $manager): string
+    private function conditionGraph(string $finance, string $manager, string $foreign): string
     {
         $graph = static::getContainer()->get(GraphCodec::class)->decodeWritable(new DraftGraph($this->graph($finance, $manager)));
         $route = $graph->nodes[3];
@@ -149,7 +156,30 @@ class PaymentTransferAmountRoutingTest extends TestCase
             'label' => 'Routine domestic transfer',
             'groups' => [[['field' => 'amount', 'operator' => '<', 'value' => self::THRESHOLD, 'currencyField' => 'currency', 'currency' => 'CNY']]],
         ]]];
+        $route->config->branches[] = [
+            'id' => 'foreign-currency',
+            'label' => 'Foreign currency',
+            'groups' => [[['field' => 'currency', 'operator' => '!=', 'value' => 'CNY']]],
+        ];
         $route->ports[2]->id = 'fallback';
+        $foreignPort = clone $route->ports[2];
+        $foreignPort->id = 'foreign-currency';
+        $route->ports[] = $foreignPort;
+
+        $foreignReview = clone $graph->nodes[1];
+        $foreignReview->id = 'foreign';
+        $foreignReview->config = clone $foreignReview->config;
+        $foreignReview->config->assignees = [(object) ['kind' => 'core:users', 'userIds' => [$foreign]]];
+        $graph->nodes[] = $foreignReview;
+
+        $foreignEntry = clone $graph->connections[2];
+        $foreignEntry->id = 'amount-foreign';
+        $foreignEntry->sourcePort = $foreignPort->id;
+        $foreignEntry->target = $foreignReview->id;
+        $foreignExit = clone $graph->connections[1];
+        $foreignExit->id = 'foreign-end';
+        $foreignExit->source = $foreignReview->id;
+        array_push($graph->connections, $foreignEntry, $foreignExit);
         foreach ($graph->connections as $connection) {
             if ($connection->source === $route->id && $connection->sourcePort === 'atOrAbove') {
                 $connection->sourcePort = 'fallback';

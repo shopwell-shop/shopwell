@@ -1,6 +1,7 @@
 /** @sw-package framework */
 import { CanvasEditorSession } from 'src/core/canvas-editor/canvas-editor-session';
 import type { CanvasExtension, CanvasSessionOptions } from 'src/core/canvas-editor/canvas-extension.types';
+import type { ApprovalAssigneeNames } from './approval-assignee-sources';
 import { configuredNodePorts } from './approval-node-ports';
 import { APPROVAL_EDITING, createApprovalEditing } from './approval-editing.extension';
 import type {
@@ -45,6 +46,7 @@ export interface ApprovalNodePresentation {
         node: ApprovalDesignGraph['nodes'][number],
         translate: (key: string, count?: number) => string,
         business?: ApprovalBusinessDescriptor,
+        assigneeNames?: ApprovalAssigneeNames,
     ) => Partial<ApprovalNodeView>;
     picker?: {
         icon?: string;
@@ -144,7 +146,7 @@ export default class ApprovalDesignerService {
     nodeViews(
         graph: ApprovalDesignGraph,
         catalog: ApprovalDesignCatalog,
-        businessType: string | undefined,
+        { businessType, assigneeNames }: { businessType?: string; assigneeNames?: ApprovalAssigneeNames },
         translate: (key: string, count?: number) => string | undefined,
     ): Record<string, ApprovalNodeView> {
         const types = new Map(catalog.nodeTypes.map((node) => [node.key, node]));
@@ -160,6 +162,7 @@ export default class ApprovalDesignerService {
                 node,
                 (name, count) => translate(labels.get(name) ?? name, count) ?? name,
                 business,
+                assigneeNames,
             );
             views.set(node.id, {
                 title: translate(types.get(key)?.labelSnippet ?? key) ?? key,

@@ -327,6 +327,16 @@ function sharedInputOffsets(document: ApprovalDesignGraph): Map<string, number> 
     return offsets;
 }
 
+function branchLabel(text: string, straight: boolean) {
+    return {
+        position: straight ? { distance: 0.5, offset: { x: 20, y: 0 } } : { distance: 0.68, offset: { x: 0, y: -24 } },
+        attrs: {
+            label: { text, fill: MUTED_TEXT, fontSize: 12, textAnchor: straight ? 'start' : 'middle' },
+            body: { fill: 'var(--color-background-secondary-default)' },
+        },
+    };
+}
+
 /** @private */
 export function projectGraph(
     document: ApprovalDesignGraph,
@@ -368,10 +378,13 @@ export function projectGraph(
         outgoing.set(edge.source, (outgoing.get(edge.source) ?? 0) + 1);
     }
 
+    const columns = new Map(document.nodes.map((node) => [node.id, node.position.x]));
     const edges = document.connections.map((edge): EdgeMetadata => {
         const label = views[edge.source]?.outputLabels?.[edge.sourcePort];
         const offset = offsets.get(edge.id);
         const branch = vertical && (offset !== undefined || (outgoing.get(edge.source) ?? 0) > 1);
+
+        const straight = vertical && columns.get(edge.source) === columns.get(edge.target);
 
         return {
             id: connectionCell(edge.id),
@@ -390,17 +403,7 @@ export function projectGraph(
             },
             router: branch ? APPROVAL_BRANCH_ROUTER : 'orth',
             connector: { name: 'rounded', args: { radius: 8 } },
-            labels: label
-                ? [
-                      {
-                          position: { distance: 0.68, offset: { x: 0, y: -24 } },
-                          attrs: {
-                              label: { text: label, fill: MUTED_TEXT, fontSize: 12 },
-                              body: { fill: 'var(--color-background-secondary-default)' },
-                          },
-                      },
-                  ]
-                : undefined,
+            labels: label ? [branchLabel(label, straight)] : undefined,
             tools: addButton ? [addButton(edge.id)] : undefined,
         };
     });

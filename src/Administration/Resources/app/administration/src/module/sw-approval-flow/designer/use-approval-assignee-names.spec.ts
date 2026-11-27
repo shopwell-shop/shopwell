@@ -1,0 +1,74 @@
+/** @sw-package framework */
+import { computed, defineComponent, shallowRef } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import type { ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import { assigneeSummary } from './approval-assignee-sources';
+import { useApprovalAssigneeNames } from './use-approval-assignee-names';
+
+const node: ApprovalDesignGraph['nodes'][number] = {
+    id: 'review',
+    type: 'core:approval',
+    typeVersion: '1.0.0',
+    position: { x: 0, y: 0 },
+    ports: [],
+    extensions: {},
+    config: {
+        assignees: [
+            { kind: 'core:users', userIds: ['one', 'two'] },
+            { kind: 'acl:roles', version: '1.0.0', options: { roleIds: ['finance'] } },
+            { kind: 'core:initiator', version: '1.0.0' },
+        ],
+    },
+};
+
+describe('approval card reviewers', () => {
+    it('loads configured reviewers once, keeps dynamic sources and counts unreadable reviewers', async () => {
+        const graph = shallowRef<ApprovalDesignGraph>({
+            id: 'sample',
+            schemaVersion: '1.0.0',
+            nodes: [node, { ...node, id: 'second' }],
+            connections: [],
+            extensions: {},
+            meta: { name: '', formSchemaRef: '', editingMode: 'oa' },
+            layout: { algorithm: '', nodes: [] },
+        });
+        const search = jest.fn().mockResolvedValue([{ id: 'one', name: '陈晓' }]);
+        const create = jest.fn().mockReturnValue({ search });
+        const wrapper = mount(
+            defineComponent({
+                setup() {
+                    const names = useApprovalAssigneeNames(graph);
+                    return {
+                        summary: computed(() =>
+                            assigneeSummary(
+                                node,
+                                [{ kind: 'core:initiator', version: '1.0.0', labelSnippet: 'Requester' }],
+                                (key, count) => (count ? key + ' ' + count : key),
+                                names.value,
+                            ),
+                        ),
+                    };
+                },
+                template: '<span>{{ summary }}</span>',
+            }),
+            {
+                global: {
+                    provide: {
+                        repositoryFactory: { create },
+                        acl: { can: (privilege: string) => privilege === 'user:read' },
+                    },
+                },
+            },
+        );
+        await flushPromises();
+        expect(create.mock.calls).toEqual([['user']]);
+        expect(search).toHaveBeenCalledTimes(1);
+        expect(wrapper.text()).toBe(
+            '陈晓 · sw-approval-flow.designer.reviewerCount 1 · sw-approval-flow.designer.roleCount 1 · Requester',
+        );
+        graph.value = { ...graph.value, nodes: graph.value.nodes.map((item) => ({ ...item, position: { x: 150, y: 0 } })) };
+        await flushPromises();
+        expect(search).toHaveBeenCalledTimes(1);
+        wrapper.unmount();
+    });
+});

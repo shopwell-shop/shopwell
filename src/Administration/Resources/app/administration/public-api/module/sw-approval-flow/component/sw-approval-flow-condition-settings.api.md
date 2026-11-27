@@ -20,6 +20,7 @@ props
   settingsFocus?: { path: string }  default=null  [private]
 
 emits
+  run-action(...args: any[])  [private]
   update:configuration(...args: any[])  [private]
 
 data

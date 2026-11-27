@@ -37,22 +37,37 @@ export function reviewerRoleIds(node: ApprovalDesignNode): string[] {
     return [...new Set(roleIds)];
 }
 
+/** @public */
+export interface ApprovalAssigneeNames {
+    users: Readonly<Record<string, string>>;
+    roles: Readonly<Record<string, string>>;
+}
+
+function sourceLabels(
+    ids: string[],
+    names: Readonly<Record<string, string>> | undefined,
+    countLabel: (count: number) => string,
+): string[] {
+    const resolved = ids.flatMap((id) => (names?.[id] ? [names[id]] : []));
+    const remaining = ids.length - resolved.length;
+    return remaining ? [...resolved, countLabel(remaining)] : resolved;
+}
+
 /** @private */
 export function assigneeSummary(
     node: ApprovalDesignNode,
     toggles: ApprovalAssigneeToggle[],
     translate: (key: string, count?: number) => string,
+    names?: ApprovalAssigneeNames,
 ): string {
-    const labels = new Set<string>();
-    const users = reviewerUserIds(node);
-    if (users.length) {
-        labels.add(translate('sw-approval-flow.designer.reviewerCount', users.length));
-    }
-
-    const roles = reviewerRoleIds(node);
-    if (roles.length) {
-        labels.add(translate('sw-approval-flow.designer.roleCount', roles.length));
-    }
+    const labels = [
+        ...sourceLabels(reviewerUserIds(node), names?.users, (count) =>
+            translate('sw-approval-flow.designer.reviewerCount', count),
+        ),
+        ...sourceLabels(reviewerRoleIds(node), names?.roles, (count) =>
+            translate('sw-approval-flow.designer.roleCount', count),
+        ),
+    ];
 
     for (const source of assigneeSources(node)) {
         if (source.kind === 'core:users' || isRoleSource(source)) {
@@ -60,12 +75,12 @@ export function assigneeSummary(
         }
 
         const toggle = toggles.find(({ kind, version }) => kind === source.kind && version === source.version);
-        labels.add(
+        labels.push(
             translate(toggle?.summarySnippet ?? toggle?.labelSnippet ?? 'sw-approval-flow.designer.dynamicReviewers'),
         );
     }
 
-    return [...labels].join(' · ');
+    return labels.join(' · ');
 }
 
 /** @private */

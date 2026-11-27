@@ -1,0 +1,56 @@
+{% block sw_approval_flow_condition_branch_modal %}
+<mt-modal-root
+    :is-open="true"
+    @change="!$event && close()"
+>
+    <mt-modal
+        width="s"
+        :title="$t('sw-approval-flow.condition.addBranch')"
+    >
+        <mt-text-field
+            v-model="label"
+            :label="$t('sw-approval-flow.condition.name')"
+            required
+        />
+        <mt-radio-group-root
+            :model-value="mode"
+            :label="$t('sw-approval-flow.condition.destinationMode')"
+            @update:model-value="selectMode"
+        >
+            <mt-radio-group-item
+                v-for="option in modeOptions"
+                :id="'condition-mode-' + option.value"
+                :key="option.value"
+                :value="option.value"
+                :label="option.label"
+                :disabled="option.disabled"
+            />
+        </mt-radio-group-root>
+        <mt-select
+            v-if="targets.length"
+            v-model="destination"
+            :label="$t(mode === 'review' ? 'sw-approval-flow.condition.afterReview' : 'sw-approval-flow.condition.destination')"
+            :options="targets"
+            :hide-clearable-button="true"
+            required
+        />
+        <template #footer>
+            <div class="sw-approval-flow-condition-branch-modal__footer">
+                <mt-button
+                    variant="secondary"
+                    @click="close"
+                >
+                    {{ $t('global.default.cancel') }}
+                </mt-button>
+                <mt-button
+                    variant="primary"
+                    :disabled="!canConfirm"
+                    @click="confirm"
+                >
+                    {{ $t('sw-approval-flow.condition.addBranch') }}
+                </mt-button>
+            </div>
+        </template>
+    </mt-modal>
+</mt-modal-root>
+{% endblock %}

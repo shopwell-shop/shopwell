@@ -2,6 +2,7 @@
 import type { RouteLocationNormalized } from 'vue-router';
 import type { HttpError } from 'src/core/factory/http-client.types';
 import type { ApprovalConnectionEndpoints } from '../../designer/approval-editor-session';
+import { useApprovalAssigneeNames } from '../../designer/use-approval-assignee-names';
 import { useApprovalEditorSession } from '../../designer/approval-editor-session';
 import { createApprovalDesignGraph } from '../../designer/approval-design-graph';
 import { configurationDiagnostics, graphDiagnosticTarget } from '../../designer/approval-graph-diagnostic';
@@ -53,7 +54,8 @@ export default Shopwell.Component.wrapComponentConfig({
     },
 
     setup() {
-        return useApprovalEditorSession();
+        const editor = useApprovalEditorSession();
+        return { ...editor, assigneeNames: useApprovalAssigneeNames(editor.graph) };
     },
 
     data() {
@@ -136,8 +138,11 @@ export default Shopwell.Component.wrapComponentConfig({
             if (!this.graph || !this.catalog) {
                 return {};
             }
-            return this.approvalDesignerService.nodeViews(this.graph, this.catalog, this.businessType, (key, count) =>
-                this.$te(key) ? this.$t(key, count ?? 1) : undefined,
+            return this.approvalDesignerService.nodeViews(
+                this.graph,
+                this.catalog,
+                { businessType: this.businessType, assigneeNames: this.assigneeNames },
+                (key, count) => (this.$te(key) ? this.$t(key, count ?? 1) : undefined),
             );
         },
         nodeOptions(): NodeOption[] {
@@ -547,14 +552,6 @@ export default Shopwell.Component.wrapComponentConfig({
         setDiagnostics(diagnostics: ApprovalGraphDiagnostic[]): void {
             this.savedDiagnostics = diagnostics;
             this.showDiagnostics = this.diagnostics.length > 0;
-        },
-
-        undo(): void {
-            this.editorSession?.undo();
-        },
-
-        redo(): void {
-            this.editorSession?.redo();
         },
 
         fit(): void {

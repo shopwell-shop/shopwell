@@ -75,6 +75,17 @@ describe('approval canvas connections', () => {
         expect(right.target).toMatchObject({ cell: 'node:end', port: 'in', anchor: { name: 'center', args: { dx: 18 } } });
     });
 
+    it('places the label beside the insertion button on a vertical branch', () => {
+        const aligned = { ...graph, nodes: graph.nodes.map((node) => ({ ...node, position: { ...node.position, x: 0 } })) };
+        const { edges } = projectGraph(aligned, { right: { title: 'Condition', outputLabels: { out: 'Routine' } } });
+        expect(edges[0].labels).toMatchObject([
+            {
+                position: { distance: 0.5, offset: { x: 20, y: 0 } },
+                attrs: { label: { textAnchor: 'start' } },
+            },
+        ]);
+    });
+
     it('dims untaken paths and marks the node that stopped the trial', () => {
         const preview = {
             steps: [

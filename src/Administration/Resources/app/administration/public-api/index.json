@@ -274,6 +274,14 @@
                 "sw_approval_flow_canvas"
             ]
         },
+        "sw-approval-flow-condition-branch-modal": {
+            "file": "module/sw-approval-flow/component/sw-approval-flow-condition-branch-modal",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_approval_flow_condition_branch_modal"
+            ]
+        },
         "sw-approval-flow-condition-settings": {
             "file": "module/sw-approval-flow/component/sw-approval-flow-condition-settings",
             "visibility": "private",

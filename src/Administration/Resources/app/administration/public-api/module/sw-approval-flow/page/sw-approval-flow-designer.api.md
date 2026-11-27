@@ -76,7 +76,6 @@ methods
   openCanvasMenu(menu: CanvasMenu): void  [private]
   openNodeActions(nodeId: string, anchor: SVGElement): void  [private]
   openNodePicker(connectionId: string | null, anchor: HTMLElement | SVGElement): void  [private]
-  redo(): void  [private]
   removeConnection(): void  [private]
   runNodeAction(name: string): void  [private]
   saveDraft(): Promise<void>  [private]
@@ -87,7 +86,6 @@ methods
   setName(name: string): void  [private]
   showLoadedDiagnostics(diagnostics: ApprovalGraphDiagnostic[], sequence: number): void  [private]
   togglePreview(): void  [private]
-  undo(): void  [private]
   updateConfiguration(config: Record<string, ApprovalJsonValue>): void  [private]
   zoom(delta: number): void  [private]
 

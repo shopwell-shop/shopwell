@@ -110,7 +110,7 @@
                                 :aria-label="$t('sw-approval-flow.designer.undo')"
                                 :title="$t('sw-approval-flow.designer.undo')"
                                 :disabled="readOnly || !editorState?.canUndo"
-                                @click="undo"
+                                @click="editorSession?.undo()"
                             >
                                 <mt-icon
                                     name="regular-undo"
@@ -124,7 +124,7 @@
                                 :aria-label="$t('sw-approval-flow.designer.redo')"
                                 :title="$t('sw-approval-flow.designer.redo')"
                                 :disabled="readOnly || !editorState?.canRedo"
-                                @click="redo"
+                                @click="editorSession?.redo()"
                             >
                                 <mt-icon
                                     name="regular-redo"
@@ -308,6 +308,7 @@
                             :read-only="readOnly"
                             @update:configuration="updateConfiguration"
                             @select-business="selectBusiness"
+                            @run-action="editorSession?.runAction($event, { nodeId: selectedNode.id })"
                         />
                         <component
                             :is="panel.component"
@@ -354,6 +355,8 @@
                 v-if="activeDialog && editorSession"
                 :key="activeDialog.component.name"
                 v-bind="activeDialog.props"
+                :node-types="catalog?.nodeTypes ?? []"
+                :node-views="nodeViews"
                 :context="editorSession.contextForComponent(activeDialog.component.name)"
             />
         </div>

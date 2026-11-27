@@ -68,8 +68,8 @@ Shopwell.Service().register('approvalDesignerService', () => {
             fields: [],
             emptyAssignees: 'incident',
         }),
-        view: (node, translate) => {
-            const summary = assigneeSummary(node, designer.getAssigneeToggles(), translate);
+        view: (node, translate, _business, names) => {
+            const summary = assigneeSummary(node, designer.getAssigneeToggles(), translate, names);
 
             return {
                 tone: summary ? 'brand' : 'attention',
@@ -126,6 +126,12 @@ Shopwell.Component.register(
 Shopwell.Component.register(
     'sw-approval-flow-subflow-settings',
     () => import('./component/sw-approval-flow-subflow-settings'),
+);
+
+/** @private */
+Shopwell.Component.register(
+    'sw-approval-flow-condition-branch-modal',
+    () => import('./component/sw-approval-flow-condition-branch-modal'),
 );
 
 /** @private */

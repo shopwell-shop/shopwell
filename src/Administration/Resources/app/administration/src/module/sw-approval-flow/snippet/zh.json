@@ -159,6 +159,11 @@
             "noCompatibleBusiness": "此版本暂无可用的业务类型。"
         },
         "condition": {
+            "newReview": "新增审批节点",
+            "linkExisting": "连接已有节点",
+            "destinationMode": "分支去向",
+            "afterReview": "审批后流向",
+            "destination": "目标节点",
             "fieldUnavailable": "当前业务不支持此条件字段，请重新选择。",
             "currencyChanged": "金额字段的币种设置已更改，请重新选择字段。",
             "operatorUnavailable": "当前字段不支持原比较方式，请重新选择。",

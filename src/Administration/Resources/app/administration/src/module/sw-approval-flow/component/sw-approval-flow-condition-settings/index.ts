@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
+import { ADD_CONDITION_BRANCH } from '../../designer/approval-condition-branch';
 import { conditionProblem } from '../../designer/approval-condition-diagnostics';
 import { fromMinorUnits, parseMinorUnits } from 'src/core/service/utils/currency.utils';
 import type { ApprovalBusinessDescriptor } from '../../service/approval-flow-design.api.service';
@@ -7,7 +8,6 @@ import type { ApprovalDesignNode } from '../../designer/approval-editor-session'
 import {
     conditionFieldLabel,
     conditionFields,
-    createConditionBranch,
     type ConditionField,
     type ConditionBranch,
     type ConditionRule,
@@ -27,7 +27,7 @@ export default Shopwell.Component.wrapComponentConfig({
         settingsFocus: { type: Object as PropType<{ path: string }>, default: null },
         readOnly: { type: Boolean, default: false },
     },
-    emits: ['update:configuration'],
+    emits: ['update:configuration', 'run-action'],
 
     data() {
         return { selectedId: '', editingAmount: null as { key: string; text: string } | null };
@@ -65,6 +65,14 @@ export default Shopwell.Component.wrapComponentConfig({
     },
 
     watch: {
+        branches(current: ConditionBranch[], previous: ConditionBranch[]) {
+            if (current.length > previous.length) {
+                const added = current.find((branch) => !previous.some(({ id }) => id === branch.id));
+                if (added) {
+                    this.selectedId = added.id;
+                }
+            }
+        },
         settingsFocus: {
             immediate: true,
             handler(focus: { path: string } | null) {
@@ -99,9 +107,7 @@ export default Shopwell.Component.wrapComponentConfig({
             this.save(this.branches.map((branch) => (branch === this.active ? { ...branch, ...update } : branch)));
         },
         addBranch(): void {
-            const branch = createConditionBranch();
-            this.selectedId = branch.id;
-            this.save([...this.branches, branch]);
+            this.$emit('run-action', ADD_CONDITION_BRANCH);
         },
         removeBranch(): void {
             this.save(this.branches.filter((branch) => branch !== this.active));

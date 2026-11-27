@@ -10,6 +10,7 @@ import './sw-approval-flow-parallel-remove-modal.scss';
 export default Shopwell.Component.wrapComponentConfig({
     name: 'sw-approval-flow-parallel-remove-modal',
     template,
+    inheritAttrs: false,
 
     props: {
         context: {

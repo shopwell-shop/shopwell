@@ -3,6 +3,7 @@ import { fromMinorUnits } from 'src/core/service/utils/currency.utils';
 import type { ApprovalBusinessDescriptor } from '../service/approval-flow-design.api.service';
 import type ApprovalDesignerService from './approval-designer.service';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
+import { registerConditionBranchActions } from './approval-condition-branch';
 import { conditionDiagnostics } from './approval-condition-diagnostics';
 import { insertApprovalNode } from './approval-editing.extension';
 import { findApprovalBranchPlacement, insertApprovalBranch } from './approval-branch-insertion';
@@ -46,8 +47,7 @@ export function conditionFieldLabel(
     return snippet ? translate(snippet) : (field?.title ?? name);
 }
 
-/** @private */
-export function createConditionBranch(): ConditionBranch {
+function createConditionBranch(): ConditionBranch {
     return { id: Shopwell.Utils.createId(), label: '', groups: [[{}]] };
 }
 
@@ -83,7 +83,7 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
                             .join(` ${translate('sw-approval-flow.condition.any')} `),
                     ]),
                 ),
-                summary: translate('sw-approval-flow.condition.branchCount', branches.length),
+                summary: translate('sw-approval-flow.condition.branchCount', branches.length + 1),
                 outputLabels: {
                     fallback: translate('sw-approval-flow.condition.fallback'),
                     ...Object.fromEntries(
@@ -95,7 +95,9 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
     });
     designer.registerExtension({
         name: 'approval:condition',
-        setup({ commands }) {
+        setup(context) {
+            registerConditionBranchActions(context);
+            const { commands } = context;
             commands.register({
                 name: insertCommand,
                 canExecute: ({ document }, payload) =>

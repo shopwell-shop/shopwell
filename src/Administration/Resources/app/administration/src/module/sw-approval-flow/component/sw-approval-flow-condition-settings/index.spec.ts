@@ -109,6 +109,20 @@ describe('approval condition settings', () => {
         wrapper.unmount();
     });
 
+    it('opens the branch action before changing the draft and selects the new branch after confirmation', async () => {
+        const wrapper = await mountSettings();
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'sw-approval-flow.condition.addBranch')!
+            .trigger('click');
+        expect(wrapper.emitted('run-action')).toEqual([['approval:add-condition-branch']]);
+        expect(wrapper.emitted('update:configuration')).toBeUndefined();
+        const added = { id: 'foreign', label: 'Foreign', groups: [[{}]] };
+        await wrapper.setProps({ node: { ...node, config: { branches: [...branches, added] } } });
+        expect(wrapper.get<HTMLSelectElement>('select').element.value).toBe(added.id);
+        wrapper.unmount();
+    });
+
     it('allows switching branches when viewing a read-only definition', async () => {
         const wrapper = await mountSettings(true);
         await wrapper.get('select').setValue('large');
