@@ -1,0 +1,128 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:shopwell:approval-flow:node:condition:1.0.0",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "branches": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "label": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "groups": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "$ref": "#/$defs/comparison"
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "label",
+                    "groups"
+                ]
+            }
+        }
+    },
+    "required": [
+        "branches"
+    ],
+    "$defs": {
+        "comparison": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "field": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "operator": {
+                    "enum": [
+                        "=",
+                        "!=",
+                        "<",
+                        "<=",
+                        ">",
+                        ">="
+                    ]
+                },
+                "value": {
+                    "oneOf": [
+                        {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                        },
+                        {
+                            "type": "string",
+                            "minLength": 1
+                        }
+                    ]
+                },
+                "currencyField": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$",
+                    "maxLength": 3
+                }
+            },
+            "required": [
+                "field",
+                "operator",
+                "value"
+            ],
+            "dependentRequired": {
+                "currencyField": [
+                    "currency"
+                ],
+                "currency": [
+                    "currencyField"
+                ]
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "value": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "operator": {
+                                "enum": [
+                                    "=",
+                                    "!="
+                                ]
+                            }
+                        },
+                        "not": {
+                            "required": [
+                                "currency"
+                            ]
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}

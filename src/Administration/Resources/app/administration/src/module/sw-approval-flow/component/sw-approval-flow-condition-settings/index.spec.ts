@@ -1,0 +1,92 @@
+/** @sw-package framework */
+import { shallowMount } from '@vue/test-utils';
+import type { ConditionBranch } from '../../designer/approval-condition.extension';
+
+const branches: ConditionBranch[] = [
+    { id: 'ordinary', label: 'Ordinary', groups: [[{ field: 'quantity', operator: '=', value: 1 }]] },
+    {
+        id: 'large',
+        label: 'Large',
+        groups: [[{ field: 'cost', operator: '>=', value: 1250, currencyField: 'unit', currency: 'CNY' }]],
+    },
+];
+const node = { id: 'route', type: 'core:condition', config: { branches } };
+const formSchema = JSON.stringify({
+    properties: {
+        quantity: { type: 'integer', 'x-shopwell-condition': { operators: ['='] } },
+        cost: { type: 'integer', 'x-shopwell-condition': { operators: ['>='], currencyField: 'unit' } },
+        confidential: { type: 'string' },
+    },
+});
+
+async function mountSettings(readOnly = false) {
+    return shallowMount(await wrapTestComponent('sw-approval-flow-condition-settings', { sync: true }), {
+        props: {
+            node,
+            readOnly,
+            businessType: 'purchasing:order',
+            formSchemaRef: 'order',
+            businessTypes: [{ type: 'purchasing:order', formSchemaId: 'order', formSchema }],
+        },
+        global: {
+            stubs: {
+                'mt-text-field': {
+                    props: ['modelValue', 'disabled', 'label'],
+                    template:
+                        '<input :aria-label="label" :disabled="disabled" :value="modelValue" @input="$emit(\'update:model-value\', $event.target.value)">',
+                },
+                'mt-select': {
+                    props: [
+                        'modelValue',
+                        'options',
+                        'label',
+                        'disabled',
+                    ],
+                    template:
+                        '<select :aria-label="label" :disabled="disabled" :value="modelValue" @change="$emit(\'update:model-value\', $event.target.value)"><option v-for="option in options" :value="option.value">{{ option.label }}</option></select>',
+                },
+                'mt-button': { template: '<button><slot /></button>' },
+                'mt-number-field': true,
+            },
+        },
+    });
+}
+
+describe('approval condition settings', () => {
+    it('selects fields from the business form and preserves port IDs when promoting a branch', async () => {
+        const wrapper = await mountSettings();
+        const field = wrapper.get('[aria-label="sw-approval-flow.condition.field"]');
+        expect(field.findAll('option').map((option) => option.element.value)).toEqual(['quantity', 'cost']);
+        await wrapper.get('select').setValue('large');
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'sw-approval-flow.condition.moveUp')!
+            .trigger('click');
+        expect(wrapper.emitted('update:configuration')?.at(-1)).toEqual([{ branches: [branches[1], branches[0]] }]);
+        const amount = wrapper.get<HTMLInputElement>('[aria-label="sw-approval-flow.condition.amount"]');
+        expect(amount.element.value).toBe('12.50');
+        await amount.setValue('12.51');
+        expect(wrapper.emitted('update:configuration')?.at(-1)).toEqual([
+            {
+                branches: [
+                    branches[0],
+                    {
+                        ...branches[1],
+                        groups: [[{ ...branches[1].groups[0][0], value: 1251 }]],
+                    },
+                ],
+            },
+        ]);
+        wrapper.unmount();
+    });
+
+    it('allows switching branches when viewing a read-only definition', async () => {
+        const wrapper = await mountSettings(true);
+        await wrapper.get('select').setValue('large');
+        expect(wrapper.get<HTMLInputElement>('[aria-label="sw-approval-flow.condition.amount"]').element.disabled).toBe(
+            true,
+        );
+        expect(wrapper.findAll('button')).toHaveLength(0);
+        wrapper.unmount();
+    });
+});

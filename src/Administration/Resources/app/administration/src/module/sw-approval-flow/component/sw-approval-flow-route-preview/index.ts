@@ -112,11 +112,16 @@ export default Shopwell.Component.wrapComponentConfig({
                 return this.$t(`sw-approval-flow.designer.${step.outcome}`);
             }
 
-            const labels = this.views[step.nodeId]?.outputLabels;
+            const view = this.views[step.nodeId];
             return (step.connectionIds ?? [])
                 .map((id) => {
                     const edge = this.graph.connections.find((connection) => connection.id === id);
-                    return edge && labels?.[edge.sourcePort];
+                    return (
+                        edge &&
+                        [view?.outputLabels?.[edge.sourcePort], view?.outputDescriptions?.[edge.sourcePort]]
+                            .filter(Boolean)
+                            .join(' · ')
+                    );
                 })
                 .filter(Boolean)
                 .join(' · ');

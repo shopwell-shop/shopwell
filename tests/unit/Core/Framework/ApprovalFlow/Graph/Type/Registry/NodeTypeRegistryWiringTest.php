@@ -39,7 +39,7 @@ class NodeTypeRegistryWiringTest extends TestCase
 
         $registry = $container->get(NodeTypeRegistry::class);
         static::assertInstanceOf(NodeTypeRegistry::class, $registry);
-        static::assertCount(7, $registry->all());
+        static::assertSame('branches', $registry->get('core:condition', '1.0.0')->outputPortsFrom);
         static::assertSame('finance:review.yaml', $registry->get('finance:review', '1.0.0')->source);
         static::assertSame('core:start.yaml', $registry->get('core:start', '1.0.0')->source);
     }

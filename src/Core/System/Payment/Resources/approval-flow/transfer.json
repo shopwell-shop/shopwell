@@ -10,13 +10,31 @@
             "minimum": 1,
             "maximum": 10000000000,
             "title": "Transfer amount (minor units)",
-            "x-shopwell-label-snippet": "sw-finance.transfer.approvalForm.amount"
+            "x-shopwell-label-snippet": "sw-finance.transfer.approvalForm.amount",
+            "x-shopwell-condition": {
+                "operators": [
+                    "=",
+                    "!=",
+                    "<",
+                    "<=",
+                    ">",
+                    ">="
+                ],
+                "currencyField": "currency",
+                "labelSnippet": "sw-finance.transfer.create.fieldAmount"
+            }
         },
         "currency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$",
             "title": "Currency",
-            "x-shopwell-label-snippet": "sw-finance.transfer.approvalForm.currency"
+            "x-shopwell-label-snippet": "sw-finance.transfer.approvalForm.currency",
+            "x-shopwell-condition": {
+                "operators": [
+                    "=",
+                    "!="
+                ]
+            }
         },
         "recipient": {
             "description": "Business-generated recipient label with the account identity masked; never the raw or encrypted account identity.",

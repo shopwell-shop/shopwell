@@ -4,6 +4,8 @@ import type { CanvasExtension, CanvasSessionOptions } from 'src/core/canvas-edit
 import { configuredNodePorts } from './approval-node-ports';
 import { APPROVAL_EDITING, createApprovalEditing } from './approval-editing.extension';
 import type {
+    ApprovalBusinessDescriptor,
+    ApprovalDesignCatalog,
     ApprovalDesignGraph,
     ApprovalJsonValue,
     ApprovalNodeDescriptor,
@@ -15,6 +17,7 @@ export interface ApprovalNodeView {
     icon?: string;
     summary?: string;
     outputLabels?: Record<string, string>;
+    outputDescriptions?: Record<string, string>;
     shape?: 'step' | 'terminal';
     tone?: 'brand' | 'attention' | 'neutral';
 }
@@ -39,6 +42,7 @@ export interface ApprovalNodePresentation {
     view?: (
         node: ApprovalDesignGraph['nodes'][number],
         translate: (key: string, count?: number) => string,
+        business?: ApprovalBusinessDescriptor,
     ) => Partial<ApprovalNodeView>;
     picker?: {
         icon?: string;
@@ -133,6 +137,35 @@ export default class ApprovalDesignerService {
 
     getNode(key: string): ApprovalNodePresentation | undefined {
         return this.presentations.get(key);
+    }
+
+    nodeViews(
+        graph: ApprovalDesignGraph,
+        catalog: ApprovalDesignCatalog,
+        businessType: string | undefined,
+        translate: (key: string, count?: number) => string | undefined,
+    ): Record<string, ApprovalNodeView> {
+        const types = new Map(catalog.nodeTypes.map((node) => [node.key, node]));
+        const labels = new Map(catalog.businessTypes.map((item) => [item.type, item.labelSnippet]));
+        const business = catalog.businessTypes.find(
+            (item) => item.type === businessType && item.formSchemaId === graph.meta.formSchemaRef,
+        );
+        const views = new Map<string, ApprovalNodeView>();
+        for (const node of graph.nodes) {
+            const key = `${node.type}@${node.typeVersion}`;
+            const presentation = this.getNode(key);
+            const view = presentation?.view?.(
+                node,
+                (name, count) => translate(labels.get(name) ?? name, count) ?? name,
+                business,
+            );
+            views.set(node.id, {
+                title: translate(types.get(key)?.labelSnippet ?? key) ?? key,
+                icon: presentation?.icon ?? presentation?.picker?.icon,
+                ...view,
+            });
+        }
+        return Object.fromEntries(views);
     }
 
     createNode(descriptor: ApprovalNodeDescriptor, position: ApprovalDesignGraph['nodes'][number]['position']) {

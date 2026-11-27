@@ -25,7 +25,8 @@ export interface ApprovalEditPayloads {
 /** @private */
 export type ApprovalEditCommand = keyof ApprovalEditPayloads;
 
-function insertNode(
+/** @private */
+export function insertApprovalNode(
     document: ApprovalDesignGraph,
     { connectionId, node, nextConnectionId }: ApprovalEditPayloads['approval:insert-node'],
 ): void {
@@ -146,7 +147,7 @@ export function createApprovalEditing(
                 document.nodes.push(node);
             });
 
-            register('approval:insert-node', insertNode);
+            register('approval:insert-node', insertApprovalNode);
 
             register('approval:move-node', (document, { id, position }) => {
                 const node = document.nodes.find((item) => item.id === id);

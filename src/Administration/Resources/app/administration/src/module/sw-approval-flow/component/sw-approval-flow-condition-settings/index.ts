@@ -1,0 +1,125 @@
+/** @sw-package framework */
+import type { PropType } from 'vue';
+import { fromMinorUnits, parseMinorUnits } from 'src/core/service/utils/currency.utils';
+import type { ApprovalBusinessDescriptor } from '../../service/approval-flow-design.api.service';
+import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
+import {
+    conditionFieldLabel,
+    conditionFields,
+    createConditionBranch,
+    type ConditionField,
+    type ConditionBranch,
+    type ConditionRule,
+} from '../../designer/approval-condition.extension';
+import template from './sw-approval-flow-condition-settings.html.twig';
+import './sw-approval-flow-condition-settings.scss';
+
+/** @private */
+export default Shopwell.Component.wrapComponentConfig({
+    template,
+    inheritAttrs: false,
+    props: {
+        node: { type: Object as PropType<ApprovalDesignNode>, required: true },
+        businessType: { type: String, default: undefined },
+        formSchemaRef: { type: String, default: undefined },
+        businessTypes: { type: Array as PropType<ApprovalBusinessDescriptor[]>, required: true },
+        readOnly: { type: Boolean, default: false },
+    },
+    emits: ['update:configuration'],
+
+    data() {
+        return { selectedId: '', editingAmount: null as { key: string; text: string } | null };
+    },
+
+    computed: {
+        branches(): ConditionBranch[] {
+            return this.node.config.branches as ConditionBranch[];
+        },
+        active(): ConditionBranch | undefined {
+            return this.branches.find(({ id }) => id === this.selectedId) ?? this.branches[0];
+        },
+        branchOptions() {
+            return this.branches.map(({ id, label }, index) => ({
+                value: id,
+                label: `${index + 1}. ${label || this.$t('sw-approval-flow.node.condition')}`,
+            }));
+        },
+        fields(): Record<string, ConditionField> {
+            const business = this.businessTypes.find(
+                (item) => item.type === this.businessType && item.formSchemaId === this.formSchemaRef,
+            );
+            return conditionFields(business);
+        },
+        fieldOptions() {
+            return Object.entries(this.fields)
+                .filter(([, field]) => field['x-shopwell-condition']?.operators.length)
+                .map(([value, field]) => ({
+                    value,
+                    label: conditionFieldLabel(value, field, (key) => this.$t(key)),
+                }));
+        },
+    },
+
+    methods: {
+        save(branches: ConditionBranch[]): void {
+            this.$emit('update:configuration', { branches });
+        },
+        updateBranch(update: Partial<ConditionBranch>): void {
+            this.save(this.branches.map((branch) => (branch === this.active ? { ...branch, ...update } : branch)));
+        },
+        addBranch(): void {
+            const branch = createConditionBranch();
+            this.selectedId = branch.id;
+            this.save([...this.branches, branch]);
+        },
+        removeBranch(): void {
+            this.save(this.branches.filter((branch) => branch !== this.active));
+        },
+        moveUp(): void {
+            const index = this.branches.findIndex((branch) => branch === this.active);
+            if (index < 1) {
+                return;
+            }
+            const next = [...this.branches];
+            next.splice(index - 1, 0, ...next.splice(index, 1));
+            this.save(next);
+        },
+        setGroup(index: number, rules: ConditionRule[]): void {
+            if (!this.active) {
+                return;
+            }
+            const groups = [...this.active.groups];
+            groups.splice(index, 1, ...(rules.length ? [rules] : []));
+            this.updateBranch({ groups });
+        },
+        setRule(group: number, row: number, rule: ConditionRule): void {
+            const rules = [...(this.active?.groups[group] ?? [])];
+            rules[row] = rule;
+            this.setGroup(group, rules);
+        },
+        chooseField(group: number, row: number, field: string): void {
+            const config = this.fields[field]['x-shopwell-condition'];
+            this.setRule(group, row, { field, operator: config?.operators[0], currencyField: config?.currencyField });
+        },
+        operators(field?: string) {
+            return (this.fields[field ?? '']?.['x-shopwell-condition']?.operators ?? []).map((value) => ({
+                value,
+                label: value,
+            }));
+        },
+        setCurrency(group: number, row: number, rule: ConditionRule, input: string): void {
+            this.setRule(group, row, { ...rule, currency: input.trim().toUpperCase(), value: undefined });
+        },
+        amountText(key: string, rule: ConditionRule): string {
+            if (this.editingAmount?.key === key) {
+                return this.editingAmount.text;
+            }
+            return fromMinorUnits(typeof rule.value === 'number' ? rule.value : null, rule.currency);
+        },
+        setAmount(group: number, row: number, rule: ConditionRule, text: string): void {
+            this.editingAmount = { key: `${group}:${row}`, text };
+            const amount = rule.currency ? parseMinorUnits(text, rule.currency) : null;
+            this.setRule(group, row, { ...rule, value: amount ?? undefined });
+        },
+    },
+});

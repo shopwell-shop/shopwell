@@ -1,0 +1,84 @@
+{% block sw_approval_flow_condition_settings %}
+<div class="sw-approval-flow-condition-settings">
+    <mt-select
+        v-if="active"
+        :model-value="active.id"
+        :label="$t('sw-approval-flow.condition.priority')"
+        :options="branchOptions"
+        :hide-clearable-button="true"
+        @update:model-value="selectedId = $event"
+    />
+    <div v-if="!readOnly" class="sw-approval-flow-condition-settings__actions">
+        <mt-button size="small" @click="addBranch">{{ $t('sw-approval-flow.condition.addBranch') }}</mt-button>
+        <mt-button v-if="active && active !== branches[0]" size="small" @click="moveUp">{{ $t('sw-approval-flow.condition.moveUp') }}</mt-button>
+        <mt-button v-if="active" size="small" variant="critical" @click="removeBranch">{{ $t('sw-approval-flow.condition.removeBranch') }}</mt-button>
+    </div>
+    <template v-if="active">
+        <mt-text-field
+            :model-value="active.label"
+            :label="$t('sw-approval-flow.condition.name')"
+            :disabled="readOnly"
+            @update:model-value="updateBranch({ label: $event })"
+        />
+        <section v-for="(rules, group) in active.groups" :key="active.id + ':' + group" class="sw-approval-flow-condition-settings__group">
+            <strong>{{ $t(group === 0 ? 'sw-approval-flow.condition.matchAll' : 'sw-approval-flow.condition.orMatchAll') }}</strong>
+            <div v-for="(rule, row) in rules" :key="row" class="sw-approval-flow-condition-settings__rule">
+                <mt-select
+                    :model-value="rule.field"
+                    :label="$t('sw-approval-flow.condition.field')"
+                    :options="fieldOptions"
+                    :hide-clearable-button="true"
+                    :disabled="readOnly"
+                    @update:model-value="chooseField(group, row, $event)"
+                />
+                <template v-if="rule.field">
+                    <mt-select
+                        :model-value="rule.operator"
+                        :label="$t('sw-approval-flow.condition.operator')"
+                        :options="operators(rule.field)"
+                        :hide-clearable-button="true"
+                        :disabled="readOnly"
+                        @update:model-value="setRule(group, row, { ...rule, operator: $event })"
+                    />
+                    <template v-if="rule.currencyField">
+                        <mt-text-field
+                            :model-value="rule.currency"
+                            :label="$t('sw-approval-flow.condition.currency')"
+                            :max-length="3"
+                            :disabled="readOnly"
+                            @update:model-value="setCurrency(group, row, rule, $event)"
+                        />
+                        <mt-text-field
+                            :model-value="amountText(group + ':' + row, rule)"
+                            :label="$t('sw-approval-flow.condition.amount')"
+                            :disabled="readOnly || !/^[A-Z]{3}$/.test(rule.currency ?? '')"
+                            @blur="editingAmount = null"
+                            @update:model-value="setAmount(group, row, rule, $event)"
+                        />
+                    </template>
+                    <mt-number-field
+                        v-else-if="fields[rule.field]?.type === 'integer'"
+                        :model-value="rule.value"
+                        :label="$t('sw-approval-flow.condition.value')"
+                        number-type="int"
+                        :disabled="readOnly"
+                        @update:model-value="setRule(group, row, { ...rule, value: $event ?? undefined })"
+                    />
+                    <mt-text-field
+                        v-else
+                        :model-value="rule.value"
+                        :label="$t('sw-approval-flow.condition.value')"
+                        :disabled="readOnly"
+                        @update:model-value="setRule(group, row, { ...rule, value: $event })"
+                    />
+                </template>
+                <mt-button v-if="!readOnly" size="small" variant="ghost" @click="setGroup(group, rules.filter((_, i) => i !== row))">
+                    {{ $t('sw-approval-flow.condition.removeRule') }}
+                </mt-button>
+            </div>
+            <mt-button v-if="!readOnly" size="small" @click="setGroup(group, [...rules, {}])">{{ $t('sw-approval-flow.condition.and') }}</mt-button>
+        </section>
+        <mt-button v-if="!readOnly" size="small" @click="updateBranch({ groups: [...active.groups, [{}]] })">{{ $t('sw-approval-flow.condition.addGroup') }}</mt-button>
+    </template>
+</div>
+{% endblock %}

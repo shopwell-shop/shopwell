@@ -1,0 +1,48 @@
+/** @sw-package framework */
+import ApprovalDesignerService from './approval-designer.service';
+import { registerConditionNode } from './approval-condition.extension';
+import type { ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
+
+describe('conditional branch presentation', () => {
+    it('describes the selected stable output using the business field and currency precision', () => {
+        const designer = new ApprovalDesignerService();
+        registerConditionNode(designer);
+        const descriptor: ApprovalNodeDescriptor = {
+            key: 'core:condition@1.0.0',
+            type: 'core:condition',
+            version: '1.0.0',
+            labelSnippet: 'condition',
+            ports: { in: 'input', fallback: 'output' },
+            outputPortsFrom: 'branches',
+            allowedEffects: ['advance'],
+            configurationSchema: '{}',
+            configurationSchemaId: 'condition',
+            configurationSchemaHash: '',
+            draftConfigurationSchema: '{}',
+        };
+        const node = designer.createNode(descriptor, { x: 0, y: 0 });
+        const branchId = node.ports[2].id;
+        node.config = {
+            branches: [
+                {
+                    id: branchId,
+                    label: 'Capital expenditure',
+                    groups: [[{ field: 'budget', operator: '>=', value: 100005, currencyField: 'unit', currency: 'CNY' }]],
+                },
+            ],
+        };
+        const business = {
+            type: 'purchase:order',
+            version: '1.0.0',
+            key: 'purchase:order@1.0.0',
+            labelSnippet: 'purchase',
+            formSchemaId: 'purchase',
+            formSchemaHash: '',
+            formSchema: JSON.stringify({ properties: { budget: { title: 'Budget' } } }),
+        };
+        const view = designer.getNode(descriptor.key)?.view?.(node, (key) => key, business);
+        expect(view?.outputLabels?.[branchId]).toBe('Capital expenditure');
+        expect(view?.outputDescriptions?.[branchId]).toBe('Budget >= 1000.05 CNY');
+        expect(view?.outputLabels?.fallback).toBe('sw-approval-flow.condition.fallback');
+    });
+});

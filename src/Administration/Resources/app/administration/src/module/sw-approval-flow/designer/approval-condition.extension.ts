@@ -1,0 +1,113 @@
+/** @sw-package framework */
+import { fromMinorUnits } from 'src/core/service/utils/currency.utils';
+import type { ApprovalBusinessDescriptor } from '../service/approval-flow-design.api.service';
+import type ApprovalDesignerService from './approval-designer.service';
+import type { ApprovalNodeInsertion } from './approval-designer.service';
+import { insertApprovalNode } from './approval-editing.extension';
+import { findApprovalBranchPlacement, insertApprovalBranch } from './approval-branch-insertion';
+
+/** @private */
+export type ConditionRule = {
+    field?: string;
+    operator?: string;
+    value?: number | string;
+    currencyField?: string;
+    currency?: string;
+};
+
+/** @private */
+export type ConditionBranch = { id: string; label: string; groups: ConditionRule[][] };
+
+/** @private */
+export type ConditionField = {
+    type: 'integer' | 'string';
+    title?: string;
+    'x-shopwell-label-snippet'?: string;
+    'x-shopwell-condition'?: { operators: string[]; currencyField?: string; labelSnippet?: string };
+};
+
+/** @private */
+export function conditionFields(business?: ApprovalBusinessDescriptor): Record<string, ConditionField> {
+    if (!business) {
+        return {};
+    }
+    const schema = JSON.parse(business.formSchema) as { properties?: Record<string, ConditionField> };
+    return schema.properties ?? {};
+}
+
+/** @private */
+export function conditionFieldLabel(
+    name: string,
+    field: ConditionField | undefined,
+    translate: (key: string) => string,
+): string {
+    const snippet = field?.['x-shopwell-condition']?.labelSnippet ?? field?.['x-shopwell-label-snippet'];
+    return snippet ? translate(snippet) : (field?.title ?? name);
+}
+
+/** @private */
+export function createConditionBranch(): ConditionBranch {
+    return { id: Shopwell.Utils.createId(), label: '', groups: [[{}]] };
+}
+
+/** @private */
+export function registerConditionNode(designer: ApprovalDesignerService): void {
+    const insertCommand = 'approval:insert-condition';
+    designer.registerNode('core:condition@1.0.0', {
+        icon: 'regular-filter',
+        settingsComponent: 'sw-approval-flow-condition-settings',
+        initialConfiguration: () => ({ branches: [createConditionBranch()] }),
+        insertCommand,
+        view(node, translate, business) {
+            const branches = node.config.branches as ConditionBranch[];
+            const fields = conditionFields(business);
+            function describe(rule: ConditionRule): string {
+                if (!rule.field || rule.value === undefined) {
+                    return '';
+                }
+                const name = conditionFieldLabel(rule.field, fields[rule.field], translate);
+                const value =
+                    rule.currency && typeof rule.value === 'number'
+                        ? `${fromMinorUnits(rule.value, rule.currency)} ${rule.currency}`
+                        : rule.value;
+                return `${name} ${rule.operator} ${value}`;
+            }
+            return {
+                outputDescriptions: Object.fromEntries(
+                    branches.map((branch) => [
+                        branch.id,
+                        branch.groups
+                            .map((group) => group.map(describe).join(` ${translate('sw-approval-flow.condition.all')} `))
+                            .join(` ${translate('sw-approval-flow.condition.any')} `),
+                    ]),
+                ),
+                summary: translate('sw-approval-flow.condition.branchCount', branches.length),
+                outputLabels: {
+                    fallback: translate('sw-approval-flow.condition.fallback'),
+                    ...Object.fromEntries(
+                        branches.map((branch) => [branch.id, branch.label || translate('sw-approval-flow.node.condition')]),
+                    ),
+                },
+            };
+        },
+    });
+    designer.registerExtension({
+        name: 'approval:condition',
+        setup({ commands }) {
+            commands.register({
+                name: insertCommand,
+                canExecute: ({ document }, payload) =>
+                    document.connections.some((edge) => edge.id === (payload as ApprovalNodeInsertion).connectionId),
+                execute(document, payload) {
+                    const insertion = payload as ApprovalNodeInsertion;
+                    if (!findApprovalBranchPlacement(document, insertion.connectionId)) {
+                        insertApprovalNode(document, insertion);
+                        return document;
+                    }
+                    const [branch] = insertion.node.config.branches as ConditionBranch[];
+                    return insertApprovalBranch(document, insertion, 'fallback', branch.id);
+                },
+            });
+        },
+    });
+}

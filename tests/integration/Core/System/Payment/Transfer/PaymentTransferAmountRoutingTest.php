@@ -6,9 +6,15 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\Api\Context\AdminApiSource;
+use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\NodeExecutionContext;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphCodec;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeCompiler;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRoutePreview;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
@@ -47,6 +53,8 @@ class PaymentTransferAmountRoutingTest extends TestCase
         $this->filesystem = new Filesystem();
         $this->directory = sys_get_temp_dir() . '/transfer-amount-' . Uuid::randomHex();
         $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [
+            ConditionNodeCompiler::class,
+            ConditionNodeExecutor::class,
             PaymentTransferAmountNodeCompiler::class,
             PaymentTransferAmountNodeExecutor::class,
         ]);
@@ -59,13 +67,20 @@ class PaymentTransferAmountRoutingTest extends TestCase
     }
 
     #[DataProvider('transfers')]
-    public function testOnlyTheSelectedBranchCreatesATransferApprovalTask(int $amount, string $currency, bool $requiresManager): void
+    public function testOnlyTheSelectedBranchCreatesATransferApprovalTask(int $amount, string $currency, bool $requiresManager, bool $conditional = false): void
     {
         $container = static::getContainer();
         $connection = $container->get(Connection::class);
         $finance = TestUser::createNewTestUser($connection)->getUserId();
         $manager = TestUser::createNewTestUser($connection)->getUserId();
-        $releaseId = $this->publish($this->graph($finance, $manager));
+        $graph = $conditional ? $this->conditionGraph($finance, $manager) : $this->graph($finance, $manager);
+        $releaseId = $this->publish($graph);
+
+        $preview = $container->get(ApprovalRoutePreview::class)->preview(
+            new DraftGraph($graph),
+            new NodeExecutionContext(json_encode(['amount' => $amount, 'currency' => $currency], \JSON_THROW_ON_ERROR)),
+        );
+        static::assertSame(['start', 'amount', $requiresManager ? 'manager' : 'review', 'end'], array_column($preview, 'nodeId'));
 
         $container->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $releaseId, 0, 0, Context::createDefaultContext());
         $transfer = PaymentTransferApprovalFixture::create($container, amount: $amount, currency: $currency);
@@ -94,6 +109,9 @@ class PaymentTransferAmountRoutingTest extends TestCase
         yield 'exactly at the threshold goes to the manager' => [self::THRESHOLD, 'CNY', true];
         yield 'above the threshold goes to the manager' => [self::THRESHOLD + 1, 'CNY', true];
         yield 'a different currency goes to the manager' => [1, 'JPY', true];
+        yield 'conditional lower amount follows the explicit branch' => [self::THRESHOLD - 1, 'CNY', false, true];
+        yield 'conditional exact threshold follows the default' => [self::THRESHOLD, 'CNY', true, true];
+        yield 'conditional different currency follows the default' => [1, 'JPY', true, true];
     }
 
     public function testABindingCannotActivateAnUnconnectedAmountBranch(): void
@@ -104,6 +122,41 @@ class PaymentTransferAmountRoutingTest extends TestCase
         $this->expectExceptionObject(PaymentTransferApprovalException::blocked('amount_branch_requires_both_paths'));
 
         static::getContainer()->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $releaseId, 0, 0, Context::createDefaultContext());
+    }
+
+    public function testBindingRejectsAnUndeclaredConditionField(): void
+    {
+        $reviewer = TestUser::createNewTestUser(static::getContainer()->get(Connection::class))->getUserId();
+        $graph = str_replace('"field":"amount"', '"field":"recipient"', $this->conditionGraph($reviewer, $reviewer));
+        $releaseId = $this->publish($graph);
+        $this->expectExceptionObject(ApprovalFlowException::invalidNodeConfiguration(
+            'core:condition',
+            '1.0.0',
+            '/nodes/3/config/branches/0/groups/0/0',
+            'Unsupported condition for field "recipient" in payment:transfer@1.0.0.',
+        ));
+
+        static::getContainer()->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $releaseId, 0, 0, Context::createDefaultContext());
+    }
+
+    private function conditionGraph(string $finance, string $manager): string
+    {
+        $graph = static::getContainer()->get(GraphCodec::class)->decodeWritable(new DraftGraph($this->graph($finance, $manager)));
+        $route = $graph->nodes[3];
+        $route->type = 'core:condition';
+        $route->config = (object) ['branches' => [[
+            'id' => 'below',
+            'label' => 'Routine domestic transfer',
+            'groups' => [[['field' => 'amount', 'operator' => '<', 'value' => self::THRESHOLD, 'currencyField' => 'currency', 'currency' => 'CNY']]],
+        ]]];
+        $route->ports[2]->id = 'fallback';
+        foreach ($graph->connections as $connection) {
+            if ($connection->source === $route->id && $connection->sourcePort === 'atOrAbove') {
+                $connection->sourcePort = 'fallback';
+            }
+        }
+
+        return json_encode($graph, \JSON_THROW_ON_ERROR);
     }
 
     private function publish(string $graphJson): string

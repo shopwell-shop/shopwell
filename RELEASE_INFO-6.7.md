@@ -101,6 +101,15 @@ Register `DirectSupervisorAssigneeSource` in the deployment artifact manifest to
 At node entry, this source follows the reporting line on the requester's current primary membership, including supervisors in another department of the same organization.
 A missing supervisor, a disabled supervisor account, or an inactive department or organization contributes no reviewer.
 
+### Route approvals by business form fields
+
+Business types expose comparable form properties using `x-shopwell-condition` with an `operators` list and an optional `currencyField` for integer amounts in minor units.
+The `core:condition@1.0.0` node selects the first matching branch in definition order, or the default output when none match.
+Each branch matches any of its groups, and each group must match all its comparisons.
+Include `ConditionNodeCompiler` and `ConditionNodeExecutor` in the deployment artifact manifest for definitions using the node.
+The development baseline adds condition metadata to the transfer form schema.
+Activate a new binding revision before submitting transfers against an existing development database.
+
 ### Declare configurable outputs for approval nodes
 
 Approval node declarations can set `outputPortsFrom` to a configuration list such as `branches`.

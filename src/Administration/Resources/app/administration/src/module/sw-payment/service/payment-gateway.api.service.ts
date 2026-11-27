@@ -8,6 +8,9 @@
  * currency and the states arrive as plain ids. Both are translated here once, for the payment pages
  * and for the payout pages that read the same entities.
  */
+import { getCurrencyFractionDigits } from 'src/core/service/utils/currency.utils';
+/** @private */
+export { getCurrencyFractionDigits } from 'src/core/service/utils/currency.utils';
 import type {
     PaymentProviderView,
     PaymentAppView,
@@ -178,26 +181,6 @@ export function findPaymentStateVariant(states: ArrayLike<PaymentState>, stateId
  */
 export function statusVariant(status: string | null | undefined): string {
     return badgeVariant(STATUS_VARIANTS[status ?? ''] || 'neutral');
-}
-
-/**
- * The number of fraction digits of a currency, e.g. 2 for CNY and 0 for JPY. The amounts of the
- * gateway are stored in the smallest unit of the currency, so this is what they are divided by.
- *
- * @private
- */
-export function getCurrencyFractionDigits(currency: string | null | undefined): number {
-    if (!currency) {
-        return 2;
-    }
-
-    try {
-        const { maximumFractionDigits } = new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions();
-
-        return maximumFractionDigits ?? 2;
-    } catch {
-        return 2;
-    }
 }
 
 /**

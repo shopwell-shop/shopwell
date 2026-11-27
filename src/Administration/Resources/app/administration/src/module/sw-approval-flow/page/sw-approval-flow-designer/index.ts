@@ -128,30 +128,11 @@ export default Shopwell.Component.wrapComponentConfig({
             return this.approvalDesignerService.getNode(`${node.type}@${node.typeVersion}`)?.settingsComponent;
         },
         nodeViews(): Record<string, ApprovalNodeView> {
-            const nodeTypes = new Map(this.catalog?.nodeTypes.map((node) => [node.key, node]));
-            const businessLabels = new Map(
-                this.catalog?.businessTypes.map((business) => [business.type, business.labelSnippet]),
-            );
-
-            return Object.fromEntries(
-                (this.graph?.nodes ?? []).map((node) => {
-                    const key = `${node.type}@${node.typeVersion}`;
-                    const label = nodeTypes.get(key)?.labelSnippet ?? key;
-                    const presentation = this.approvalDesignerService.getNode(key);
-                    const view = presentation?.view?.(node, (name, count) => {
-                        const snippet = businessLabels.get(name) ?? name;
-                        return this.$te(snippet) ? this.$t(snippet, count ?? 1) : name;
-                    });
-
-                    return [
-                        node.id,
-                        {
-                            title: this.$te(label) ? this.$t(label) : key,
-                            icon: presentation?.icon ?? presentation?.picker?.icon,
-                            ...view,
-                        },
-                    ];
-                }),
+            if (!this.graph || !this.catalog) {
+                return {};
+            }
+            return this.approvalDesignerService.nodeViews(this.graph, this.catalog, this.businessType, (key, count) =>
+                this.$te(key) ? this.$t(key, count ?? 1) : undefined,
             );
         },
         nodeOptions(): NodeOption[] {
