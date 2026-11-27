@@ -211,6 +211,7 @@
         },
         "preview": {
             "matchedPriority": "优先级 {count} · 首个命中",
+            "ruleGroup": "条件组 {count}",
             "noMatch": "已检查 {count} 条分支，均未命中",
             "sampleValue": "本次输入：{value}",
             "title": "流程试跑",

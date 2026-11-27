@@ -32,7 +32,7 @@ use Shopwell\Core\Framework\Log\Package;
  *
  * @phpstan-import-type GraphPayload from GraphDiagnostics
  *
- * @phpstan-type Step array{nodeId: string, connectionIds?: list<string>, configurationPath?: string, assigneeIds?: list<string>, policy?: string, outcome?: string, problem?: string, message?: string}
+ * @phpstan-type Step array{nodeId: string, connectionIds?: list<string>, configurationPath?: string, unmatchedPaths?: list<string>, assigneeIds?: list<string>, policy?: string, outcome?: string, problem?: string, message?: string}
  *
  * @internal
  */
@@ -71,7 +71,7 @@ class ApprovalRoutePreview
             if ($scope !== null) {
                 array_pop($boundaries);
             }
-            $context = new NodeExecutionContext($sample->formJson, $scope, initiatorId: $sample->initiatorId);
+            $context = new NodeExecutionContext($sample->formJson, $scope, initiatorId: $sample->initiatorId, explainRouting: true);
             $execution = new ApprovalExecutionState($id, $id, ApprovalNodeExecutionStatus::Waiting, waitingScopeId: $scope?->id);
             $position = $index['nodes'][$id]['index'];
             $step = ['nodeId' => $id];
@@ -79,6 +79,9 @@ class ApprovalRoutePreview
                 $effect = $this->nodes->preview($document->nodes[$position], $position, $context);
                 if ($effect instanceof AdvanceEffect && $effect->configurationPath !== null) {
                     $step['configurationPath'] = $effect->configurationPath;
+                    if ($effect->unmatchedPaths !== []) {
+                        $step['unmatchedPaths'] = $effect->unmatchedPaths;
+                    }
                 }
                 if ($effect instanceof RequestApprovalEffect) {
                     $step += $this->previewApproval($effect->configuration, $context);

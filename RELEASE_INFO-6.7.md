@@ -30,6 +30,7 @@ The `approval_flow.progress` scheduled task remains the fallback when a message 
 ### Explain a routing decision in the approval designer
 
 The draft route preview can return a `configurationPath` relative to the node configuration for a selected output.
+For a default condition branch, the optional `unmatchedPaths` list identifies the first failed comparison in each alternative group, in evaluation order.
 Node extensions can supply this JSON Pointer with an `AdvanceEffect` and format the matching rule and sample values with the Administration node view’s `explainOutput` hook.
 
 ### Approval Flow telemetry

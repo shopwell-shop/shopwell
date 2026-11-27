@@ -82,19 +82,48 @@ function insertConditionBeforeTarget(
     }
 }
 
+function formatValue(value: number | string, currency?: string): string {
+    if (!currency || typeof value !== 'number') {
+        return String(value);
+    }
+    const locale = Shopwell.Store.get('session').currentLocale ?? 'en-US';
+    const amount = new Intl.NumberFormat(locale, { maximumFractionDigits: 20 }).format(
+        Number(fromMinorUnits(value, currency)),
+    );
+    return `${amount} ${currency}`;
+}
+
+function unmatchedComparisons(
+    branches: ConditionBranch[],
+    paths: readonly string[],
+    describeComparison: (rule: ConditionRule) => { condition: string; actual: string },
+    translate: (key: string, count?: number) => string,
+) {
+    return paths.flatMap((path) => {
+        const match = /^\/branches\/(\d+)\/groups\/(\d+)\/(\d+)\/(currency|value)$/.exec(path);
+        if (!match) {
+            return [];
+        }
+        const priority = Number(match[1]);
+        const group = Number(match[2]);
+        const branch = branches[priority];
+        const rule = branch?.groups[group]?.[Number(match[3])];
+        if (!rule) {
+            return [];
+        }
+
+        const comparison: ConditionRule =
+            match[4] === 'currency' ? { field: rule.currencyField, operator: '=', value: rule.currency } : rule;
+        const label = branch.label || translate('sw-approval-flow.node.condition');
+        const heading =
+            branch.groups.length > 1 ? `${label} · ${translate('sw-approval-flow.preview.ruleGroup', group + 1)}` : label;
+        return [{ heading: `${priority + 1}. ${heading}`, ...describeComparison(comparison) }];
+    });
+}
+
 const conditionView: NonNullable<ApprovalNodePresentation['view']> = (node, translate, business) => {
     const branches = node.config.branches as ConditionBranch[];
     const fields = conditionFields(business);
-    function formatValue(value: number | string, currency?: string): string {
-        if (!currency || typeof value !== 'number') {
-            return String(value);
-        }
-        const locale = Shopwell.Store.get('session').currentLocale ?? 'en-US';
-        const amount = new Intl.NumberFormat(locale, { maximumFractionDigits: 20 }).format(
-            Number(fromMinorUnits(value, currency)),
-        );
-        return `${amount} ${currency}`;
-    }
     function describe(rule: ConditionRule): string {
         if (!rule.field || !rule.operator || rule.value === undefined) {
             return '';
@@ -113,9 +142,20 @@ const conditionView: NonNullable<ApprovalNodePresentation['view']> = (node, tran
     }
     return {
         configurationIssues: business ? conditionDiagnostics(branches, fields, translate) : [],
-        explainOutput(output, path, form) {
+        explainOutput(output, path, form, unmatchedPaths = []) {
+            function describeComparison(rule: ConditionRule) {
+                const actual = form[rule.field ?? ''];
+                return {
+                    condition: describe(rule),
+                    actual:
+                        typeof actual === 'number' || typeof actual === 'string' ? formatValue(actual, rule.currency) : '',
+                };
+            }
             if (output === 'fallback' && path === '/branches') {
-                return { summary: translate('sw-approval-flow.preview.noMatch', branches.length), comparisons: [] };
+                return {
+                    summary: translate('sw-approval-flow.preview.noMatch', branches.length),
+                    comparisons: unmatchedComparisons(branches, unmatchedPaths, describeComparison, translate),
+                };
             }
             const match = /^\/branches\/(\d+)\/groups\/(\d+)$/.exec(path);
             if (!match) {
@@ -129,16 +169,7 @@ const conditionView: NonNullable<ApprovalNodePresentation['view']> = (node, tran
             }
             return {
                 summary: translate('sw-approval-flow.preview.matchedPriority', priority + 1),
-                comparisons: group.map((rule) => {
-                    const actual = form[rule.field ?? ''];
-                    return {
-                        condition: describe(rule),
-                        actual:
-                            typeof actual === 'number' || typeof actual === 'string'
-                                ? formatValue(actual, rule.currency)
-                                : '',
-                    };
-                }),
+                comparisons: group.map(describeComparison),
             };
         },
         outputOrder: [...branches.map((branch) => branch.id), 'fallback'],

@@ -55,7 +55,10 @@
                     <mt-banner v-if="row.step.problem" variant="attention">{{ row.caption }}</mt-banner>
                     <dl v-else-if="row.comparisons.length && selectedNodeId === row.step.nodeId">
                         <template v-for="(comparison, index) in row.comparisons" :key="index">
-                            <dt>{{ comparison.condition }}</dt>
+                            <dt>
+                                <strong v-if="comparison.heading">{{ comparison.heading }}</strong>
+                                {{ comparison.condition }}
+                            </dt>
                             <dd>{{ $t('sw-approval-flow.preview.sampleValue', { value: comparison.actual }) }}</dd>
                         </template>
                     </dl>

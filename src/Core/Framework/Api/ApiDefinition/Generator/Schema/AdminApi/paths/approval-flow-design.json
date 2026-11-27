@@ -277,6 +277,13 @@
                                                             "type": "string"
                                                         }
                                                     },
+                                                    "unmatchedPaths": {
+                                                        "type": "array",
+                                                        "description": "Configuration-relative JSON Pointers in evaluation order. For the default condition branch, each points to the first failed comparison in an alternative group, ending in /currency or /value.",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
                                                     "configurationPath": {
                                                         "type": "string",
                                                         "description": "JSON Pointer relative to the node configuration identifying the rule that selected the output. For the default condition branch it points to the branches collection."

@@ -93,13 +93,20 @@ describe('approval route preview', () => {
             views: { gate: { title: 'Supplier', outputLabels: { express: 'Express' }, explainOutput } },
         });
         await wrapper.findAll('input')[1].setValue('25');
-        const step = { nodeId: 'gate', connectionIds: ['chosen'], configurationPath: '/suppliers/1' };
+        const step = {
+            nodeId: 'gate',
+            connectionIds: ['chosen'],
+            configurationPath: '/suppliers/1',
+            unmatchedPaths: ['/suppliers/0/minimum'],
+        };
         await wrapper.setProps({ preview: { steps: [step], names: {} } });
         const button = wrapper.get('li button');
         expect(button.get('strong').text()).toBe('Express');
         expect(button.get('small').text()).toBe('First eligible supplier');
         expect(button.attributes('aria-expanded')).toBe('false');
-        expect(explainOutput).toHaveBeenCalledWith('express', '/suppliers/1', { currency: 'CNY', amount: 2500 });
+        expect(explainOutput).toHaveBeenCalledWith('express', '/suppliers/1', { currency: 'CNY', amount: 2500 }, [
+            '/suppliers/0/minimum',
+        ]);
         await button.trigger('click');
         expect(wrapper.emitted('focus-node')?.at(-1)).toEqual(['gate']);
         await wrapper.setProps({ selectedNodeId: 'gate' });

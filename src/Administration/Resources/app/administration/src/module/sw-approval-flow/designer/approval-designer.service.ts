@@ -28,7 +28,8 @@ export interface ApprovalNodeView {
         output: string,
         configurationPath: string,
         form: Record<string, ApprovalJsonValue>,
-    ) => { summary: string; comparisons: { condition: string; actual: string }[] } | undefined;
+        unmatchedPaths?: readonly string[],
+    ) => { summary: string; comparisons: { heading?: string; condition: string; actual: string }[] } | undefined;
     shape?: 'step' | 'terminal';
     tone?: 'brand' | 'attention' | 'neutral';
 }

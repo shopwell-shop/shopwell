@@ -211,6 +211,7 @@
         },
         "preview": {
             "matchedPriority": "Priority {count} · first match",
+            "ruleGroup": "Group {count}",
             "noMatch": "No match in {count} branch | No match in {count} branches",
             "sampleValue": "Sample input: {value}",
             "title": "Test flow",

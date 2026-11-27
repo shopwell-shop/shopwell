@@ -106,6 +106,12 @@
         font-size: var(--font-size-xs);
     }
 
+    dt strong {
+        display: block;
+        margin-bottom: var(--scale-size-2);
+        font-weight: var(--font-weight-semibold);
+    }
+
     dd {
         margin: 0;
     }

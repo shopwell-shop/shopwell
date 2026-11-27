@@ -20,6 +20,7 @@ final readonly class NodeExecutionContext
         public ?ApprovalScopeSnapshot $scope = null,
         public bool $subflowApproved = false,
         public ?string $initiatorId = null,
+        public bool $explainRouting = false,
     ) {
     }
 }

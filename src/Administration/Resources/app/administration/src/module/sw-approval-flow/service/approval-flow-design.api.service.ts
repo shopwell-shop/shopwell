@@ -85,6 +85,7 @@ export interface ApprovalPreviewStep {
     nodeId: string;
     connectionIds?: string[];
     configurationPath?: string;
+    unmatchedPaths?: string[];
     assigneeIds?: string[];
     policy?: string;
     outcome?: string;

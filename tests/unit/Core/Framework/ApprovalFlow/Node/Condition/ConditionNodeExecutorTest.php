@@ -35,6 +35,38 @@ class ConditionNodeExecutorTest extends TestCase
         yield 'no matching group uses the default' => ['{"category":"supplies","quantity":10}', 'fallback', '/branches'];
     }
 
+    public function testFallbackExplainsTheFirstMismatchInEachGroupInPriorityOrder(): void
+    {
+        $executor = new ConditionNodeExecutor();
+        $quantity = (object) ['field' => 'quantity', 'operator' => '>=', 'value' => 10];
+        $category = (object) ['field' => 'category', 'operator' => '=', 'value' => 'equipment'];
+        $budget = (object) ['field' => 'budget', 'currencyField' => 'unit', 'currency' => 'CNY', 'operator' => '>=', 'value' => 100];
+        $configuration = new ConditionNodeConfiguration([
+            (object) ['id' => 'capital', 'label' => 'Capital', 'groups' => [[$category, $quantity], [$budget]]],
+            (object) ['id' => 'bulk', 'label' => 'Bulk', 'groups' => [[$quantity, $category]]],
+        ]);
+        $form = '{"quantity":9,"category":"equipment","budget":200,"unit":"EUR"}';
+
+        $effect = $executor->enter($configuration, new NodeExecutionContext($form, explainRouting: true));
+
+        static::assertSame(['fallback'], $effect->outputPorts);
+        static::assertSame([
+            '/branches/0/groups/0/1/value',
+            '/branches/0/groups/1/0/currency',
+            '/branches/1/groups/0/0/value',
+        ], $effect->unmatchedPaths);
+        static::assertSame([], $executor->enter($configuration, new NodeExecutionContext($form))->unmatchedPaths);
+    }
+
+    public function testMatchingAnAlternativeDiscardsEarlierMissesAndSkipsLaterBranches(): void
+    {
+        $effect = (new ConditionNodeExecutor())->enter($this->configuration(), new NodeExecutionContext('{"category":"property"}', explainRouting: true));
+
+        static::assertSame(['capital'], $effect->outputPorts);
+        static::assertSame('/branches/0/groups/1', $effect->configurationPath);
+        static::assertSame([], $effect->unmatchedPaths);
+    }
+
     public function testMissingQuantityCannotFallThroughToAnotherReviewer(): void
     {
         $this->expectExceptionObject(ApprovalFlowException::invalidRequestForm('/quantity', 'Missing or invalid condition field.'));

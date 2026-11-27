@@ -133,7 +133,7 @@ export default Shopwell.Component.wrapComponentConfig({
             if (!output || !step.configurationPath || !this.form || step.problem || !view?.explainOutput) {
                 return;
             }
-            const reason = view.explainOutput(output, step.configurationPath, this.form);
+            const reason = view.explainOutput(output, step.configurationPath, this.form, step.unmatchedPaths);
             if (reason) {
                 return {
                     title: view.outputLabels?.[output] ?? view.title,
