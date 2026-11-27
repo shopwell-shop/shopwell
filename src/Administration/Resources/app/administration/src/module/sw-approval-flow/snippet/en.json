@@ -185,6 +185,8 @@
             "removeRule": "Remove condition",
             "and": "Add AND condition",
             "addGroup": "Add OR group",
+            "incompleteRule": "Set conditions",
+            "fallbackDescription": "When no condition matches",
             "fallback": "Default branch",
             "branchCount": "{count} branch | {count} branches"
         },

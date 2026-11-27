@@ -170,7 +170,7 @@
             "valueTypeChanged": "字段类型已更改，请重新输入比较值。",
             "all": "且",
             "any": "或",
-            "priority": "优先级（从上到下匹配）",
+            "priority": "分支优先级",
             "addBranch": "添加分支",
             "moveUp": "上移",
             "removeBranch": "删除分支",
@@ -185,6 +185,8 @@
             "removeRule": "删除条件",
             "and": "添加且条件",
             "addGroup": "添加或条件组",
+            "incompleteRule": "待设置条件",
+            "fallbackDescription": "其他条件均不满足时",
             "fallback": "默认分支",
             "branchCount": "{count} 个分支"
         },

@@ -62,7 +62,7 @@ export default Shopwell.Component.wrapComponentConfig({
         return {
             catalog: null as ApprovalDesignCatalog | null,
             savedDiagnostics: [] as ApprovalGraphDiagnostic[],
-            settingsFocus: null as { path: string } | null,
+            settingsFocus: null as { path?: string; output?: string } | null,
             revision: null as number | null,
             canvasMenu: null as CanvasMenu | null,
             isLoading: false,
@@ -232,7 +232,9 @@ export default Shopwell.Component.wrapComponentConfig({
             this.preview = null;
             this.closeCanvasMenu();
             this.savedDiagnostics = [];
-            this.settingsFocus = null;
+            if (!this.settingsFocus?.output) {
+                this.settingsFocus = null;
+            }
         },
         'diagnostics.length'(count: number, previous: number) {
             if (count === 0 || previous === 0) {
@@ -377,6 +379,12 @@ export default Shopwell.Component.wrapComponentConfig({
         selectNode(id: string | null): void {
             this.settingsFocus = null;
             this.editorSession?.selectNode(id);
+        },
+
+        selectOutput(owner: string, output: string): void {
+            this.selectNode(owner);
+            this.showPreview = false;
+            this.settingsFocus = { output };
         },
 
         selectConnection(id: string): void {
@@ -552,14 +560,6 @@ export default Shopwell.Component.wrapComponentConfig({
         setDiagnostics(diagnostics: ApprovalGraphDiagnostic[]): void {
             this.savedDiagnostics = diagnostics;
             this.showDiagnostics = this.diagnostics.length > 0;
-        },
-
-        fit(): void {
-            (this.$refs.canvas as DesignerCanvas | undefined)?.fit();
-        },
-
-        zoom(delta: number): void {
-            (this.$refs.canvas as DesignerCanvas | undefined)?.zoom(delta);
         },
     },
 });

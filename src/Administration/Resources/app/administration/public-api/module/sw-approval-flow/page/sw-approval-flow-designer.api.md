@@ -67,7 +67,6 @@ methods
   connect(endpoints: ApprovalConnectionEndpoints): void  [private]
   diagnosticMessage(diagnostic: ApprovalGraphDiagnostic): string  [private]
   diagnosticTarget(path: string): any  [private]
-  fit(): void  [private]
   focusTarget(target: ReturnType<typeof graphDiagnosticTarget>): void  [private]
   loadDesigner(): Promise<void>  [private]
   loadDraft(definitionId: string): Promise<any>  [private]
@@ -82,12 +81,12 @@ methods
   selectBusiness(type: string): void  [private]
   selectConnection(id: string): void  [private]
   selectNode(id: string | null): void  [private]
+  selectOutput(owner: string, output: string): void  [private]
   setDiagnostics(diagnostics: ApprovalGraphDiagnostic[]): void  [private]
   setName(name: string): void  [private]
   showLoadedDiagnostics(diagnostics: ApprovalGraphDiagnostic[], sequence: number): void  [private]
   togglePreview(): void  [private]
   updateConfiguration(config: Record<string, ApprovalJsonValue>): void  [private]
-  zoom(delta: number): void  [private]
 
 blocks
   sw_approval_flow_designer  [private]

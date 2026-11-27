@@ -17,6 +17,8 @@ export interface ApprovalNodeView {
     title: string;
     icon?: string;
     summary?: string;
+    /** Outputs shown as editable branch cards in evaluation order. */
+    outputOrder?: string[];
     outputLabels?: Record<string, string>;
     /** Diagnostics relative to the node configuration, evaluated against the current editor document. */
     configurationIssues?: { path: string; message: string }[];

@@ -32,11 +32,13 @@ async function mountSettings(readOnly = false): Promise<VueWrapper> {
         global: {
             stubs: {
                 'mt-text-field': {
+                    inheritAttrs: false,
                     props: ['modelValue', 'disabled', 'label'],
                     template:
                         '<input :aria-label="label" :disabled="disabled" :value="modelValue" @input="$emit(\'update:model-value\', $event.target.value)">',
                 },
                 'mt-select': {
+                    inheritAttrs: false,
                     props: [
                         'modelValue',
                         'error',
@@ -120,6 +122,16 @@ describe('approval condition settings', () => {
         const added = { id: 'foreign', label: 'Foreign', groups: [[{}]] };
         await wrapper.setProps({ node: { ...node, config: { branches: [...branches, added] } } });
         expect(wrapper.get<HTMLSelectElement>('select').element.value).toBe(added.id);
+        wrapper.unmount();
+    });
+
+    it('opens the requested output and hides rule controls for the default branch', async () => {
+        const wrapper = await mountSettings();
+        await wrapper.setProps({ settingsFocus: { output: 'large' } });
+        expect(wrapper.get<HTMLInputElement>('[aria-label="sw-approval-flow.condition.name"]').element.value).toBe('Large');
+        await wrapper.setProps({ settingsFocus: { output: 'fallback' } });
+        expect(wrapper.find('input').exists()).toBe(false);
+        expect(wrapper.text()).toContain('sw-approval-flow.condition.fallbackDescription');
         wrapper.unmount();
     });
 

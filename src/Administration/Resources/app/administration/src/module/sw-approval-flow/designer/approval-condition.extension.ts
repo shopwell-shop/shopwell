@@ -47,6 +47,12 @@ export function conditionFieldLabel(
     return snippet ? translate(snippet) : (field?.title ?? name);
 }
 
+/** @private */
+export function conditionOperatorLabel(operator: string): string {
+    const symbols: Record<string, string> = { '!=': '≠', '<=': '≤', '>=': '≥' };
+    return symbols[operator] ?? operator;
+}
+
 function createConditionBranch(): ConditionBranch {
     return { id: Shopwell.Utils.createId(), label: '', groups: [[{}]] };
 }
@@ -63,26 +69,36 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
             const branches = node.config.branches as ConditionBranch[];
             const fields = conditionFields(business);
             function describe(rule: ConditionRule): string {
-                if (!rule.field || rule.value === undefined) {
+                if (!rule.field || !rule.operator || rule.value === undefined) {
                     return '';
                 }
                 const name = conditionFieldLabel(rule.field, fields[rule.field], translate);
                 const value =
                     rule.currency && typeof rule.value === 'number'
-                        ? `${fromMinorUnits(rule.value, rule.currency)} ${rule.currency}`
+                        ? new Intl.NumberFormat(Shopwell.Store.get('session').currentLocale ?? 'en-US', {
+                              maximumFractionDigits: 20,
+                          }).format(Number(fromMinorUnits(rule.value, rule.currency))) +
+                          ' ' +
+                          rule.currency
                         : rule.value;
-                return `${name} ${rule.operator} ${value}`;
+                return `${name} ${conditionOperatorLabel(rule.operator)} ${value}`;
+            }
+            function describeBranch({ groups }: ConditionBranch): string {
+                const descriptions = groups.map((group) => group.map(describe));
+                if (!groups.length || descriptions.some((group) => !group.length || group.includes(''))) {
+                    return translate('sw-approval-flow.condition.incompleteRule');
+                }
+                return descriptions
+                    .map((group) => group.join(` ${translate('sw-approval-flow.condition.all')} `))
+                    .join(` ${translate('sw-approval-flow.condition.any')} `);
             }
             return {
                 configurationIssues: business ? conditionDiagnostics(branches, fields, translate) : [],
-                outputDescriptions: Object.fromEntries(
-                    branches.map((branch) => [
-                        branch.id,
-                        branch.groups
-                            .map((group) => group.map(describe).join(` ${translate('sw-approval-flow.condition.all')} `))
-                            .join(` ${translate('sw-approval-flow.condition.any')} `),
-                    ]),
-                ),
+                outputOrder: [...branches.map((branch) => branch.id), 'fallback'],
+                outputDescriptions: {
+                    fallback: translate('sw-approval-flow.condition.fallbackDescription'),
+                    ...Object.fromEntries(branches.map((branch) => [branch.id, describeBranch(branch)])),
+                },
                 summary: translate('sw-approval-flow.condition.branchCount', branches.length + 1),
                 outputLabels: {
                     fallback: translate('sw-approval-flow.condition.fallback'),

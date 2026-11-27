@@ -17,10 +17,11 @@ props
   formSchemaRef?: string  default=undefined  [private]
   node: ApprovalDesignNode  [private]
   readOnly?: boolean  default=false  [private]
-  settingsFocus?: { path: string }  default=null  [private]
+  settingsFocus?: { path?: string; output?: string }  default=null  [private]
 
 emits
   run-action(...args: any[])  [private]
+  select-output(...args: any[])  [private]
   update:configuration(...args: any[])  [private]
 
 data
@@ -44,6 +45,7 @@ methods
   removeBranch(): void  [private]
   ruleError(rule: ConditionRule): { detail: string } | undefined  [private]
   save(branches: ConditionBranch[]): void  [private]
+  selectOutput(id: string): void  [private]
   setAmount(group: number, row: number, rule: ConditionRule, text: string): void  [private]
   setCurrency(group: number, row: number, rule: ConditionRule, input: string): void  [private]
   setGroup(index: number, rules: ConditionRule[]): void  [private]

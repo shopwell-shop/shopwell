@@ -2,6 +2,11 @@
     display: grid;
     gap: var(--scale-size-16);
 
+    &__rule {
+        display: grid;
+        gap: var(--scale-size-12);
+    }
+
     &__actions {
         display: flex;
         flex-wrap: wrap;

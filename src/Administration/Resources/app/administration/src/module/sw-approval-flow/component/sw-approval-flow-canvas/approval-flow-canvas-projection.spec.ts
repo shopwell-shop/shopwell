@@ -3,7 +3,7 @@ import { createI18n } from 'vue-i18n';
 import organizationZh from 'src/module/sw-organization/snippet/zh.json';
 import approvalZh from '../../snippet/zh.json';
 import type { ApprovalDesignGraph, ApprovalJsonValue } from '../../service/approval-flow-design.api.service';
-import { APPROVAL_BRANCH_ROUTER, branchBendPoints, projectGraph } from './approval-flow-canvas-projection';
+import { APPROVAL_JOIN_ROUTER, branchBendPoints, projectGraph } from './approval-flow-canvas-projection';
 
 jest.mock('../../acl', () => ({}));
 jest.mock('src/module/sw-organization/acl', () => ({}));
@@ -66,13 +66,39 @@ const graph: ApprovalDesignGraph = {
 };
 
 describe('approval canvas connections', () => {
-    it('routes branches above the target with separate anchors on the same registered input', () => {
-        const { edges } = projectGraph(graph, {});
-        const [right, left] = edges;
+    it('merges branches at the same input into one arrow and keeps an insertion point on each branch', () => {
+        const insert = jest.fn();
+        const { edges } = projectGraph(graph, {}, { addButton: insert });
+        const [right, left, trunk] = edges;
+        expect(edges).toHaveLength(3);
+        expect(left.router).toBe(APPROVAL_JOIN_ROUTER);
+        expect(left).toMatchObject({ attrs: { line: { targetMarker: null } } });
+        expect(right).toMatchObject({ attrs: { line: { targetMarker: null } } });
+        expect(left.target).toEqual(right.target);
+        expect(trunk.source).toEqual(left.target);
+        expect(trunk.target).toEqual({ cell: 'node:end', port: 'in' });
+        expect(trunk.tools).toBeUndefined();
+        expect(insert.mock.calls).toEqual([
+            ['right-end', 18],
+            ['left-end', 18],
+        ]);
+    });
 
-        expect(left.router).toBe(APPROVAL_BRANCH_ROUTER);
-        expect(left.target).toMatchObject({ cell: 'node:end', port: 'in', anchor: { name: 'center', args: { dx: -18 } } });
-        expect(right.target).toMatchObject({ cell: 'node:end', port: 'in', anchor: { name: 'center', args: { dx: 18 } } });
+    it('keeps distinct input ports and free layouts separate', () => {
+        const separate = { ...graph, connections: graph.connections.map((e) => ({ ...e, targetPort: e.id })) };
+        expect(projectGraph(separate, {}).edges).toHaveLength(2);
+        expect(projectGraph({ ...graph, meta: { ...graph.meta, editingMode: 'free' } }, {}).edges).toHaveLength(2);
+    });
+
+    it('projects even unconnected ordered outputs and preserves the saved graph', () => {
+        const view = { title: 'Condition', outputOrder: ['extra', 'out'], outputLabels: { out: 'Default' } };
+        const saved = JSON.stringify(graph);
+        const { nodes, edges } = projectGraph(graph, { left: view });
+        const [extra, fallback] = nodes.slice(graph.nodes.length);
+        expect(extra.x).toBeLessThan(fallback.x!);
+        expect(extra.data).toMatchObject({ output: 'extra', owner: 'left' });
+        expect(edges[1].source).toMatchObject({ cell: fallback.id });
+        expect(JSON.stringify(graph)).toBe(saved);
     });
 
     it('places the label beside the insertion button on a vertical branch', () => {

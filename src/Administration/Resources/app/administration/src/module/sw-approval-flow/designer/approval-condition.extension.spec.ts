@@ -51,7 +51,7 @@ describe('conditional branch presentation', () => {
         };
         const view = designer.getNode(descriptor.key)?.view?.(node, (key) => key, business);
         expect(view?.outputLabels?.[branchId]).toBe('Capital expenditure');
-        expect(view?.outputDescriptions?.[branchId]).toBe('Budget >= 1000.05 CNY');
+        expect(view?.outputDescriptions?.[branchId]).toBe('Budget ≥ 1,000.05 CNY');
         expect(view?.configurationIssues).toEqual([]);
         const changed = designer.getNode(descriptor.key)?.view?.(node, (key) => key, {
             ...business,

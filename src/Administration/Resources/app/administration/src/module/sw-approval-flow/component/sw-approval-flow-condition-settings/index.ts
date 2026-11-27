@@ -8,6 +8,7 @@ import type { ApprovalDesignNode } from '../../designer/approval-editor-session'
 import {
     conditionFieldLabel,
     conditionFields,
+    conditionOperatorLabel,
     type ConditionField,
     type ConditionBranch,
     type ConditionRule,
@@ -24,10 +25,10 @@ export default Shopwell.Component.wrapComponentConfig({
         businessType: { type: String, default: undefined },
         formSchemaRef: { type: String, default: undefined },
         businessTypes: { type: Array as PropType<ApprovalBusinessDescriptor[]>, required: true },
-        settingsFocus: { type: Object as PropType<{ path: string }>, default: null },
+        settingsFocus: { type: Object as PropType<{ path?: string; output?: string }>, default: null },
         readOnly: { type: Boolean, default: false },
     },
-    emits: ['update:configuration', 'run-action'],
+    emits: ['update:configuration', 'run-action', 'select-output'],
 
     data() {
         return { selectedId: '', editingAmount: null as { key: string; text: string } | null };
@@ -38,13 +39,19 @@ export default Shopwell.Component.wrapComponentConfig({
             return this.node.config.branches as ConditionBranch[];
         },
         active(): ConditionBranch | undefined {
+            if (this.selectedId === 'fallback') {
+                return;
+            }
             return this.branches.find(({ id }) => id === this.selectedId) ?? this.branches[0];
         },
         branchOptions() {
-            return this.branches.map(({ id, label }, index) => ({
-                value: id,
-                label: `${index + 1}. ${label || this.$t('sw-approval-flow.node.condition')}`,
-            }));
+            return [
+                ...this.branches.map(({ id, label }, index) => ({
+                    value: id,
+                    label: `${index + 1}. ${label || this.$t('sw-approval-flow.node.condition')}`,
+                })),
+                { value: 'fallback', label: this.$t('sw-approval-flow.condition.fallback') },
+            ];
         },
         business(): ApprovalBusinessDescriptor | undefined {
             return this.businessTypes.find(
@@ -69,14 +76,25 @@ export default Shopwell.Component.wrapComponentConfig({
             if (current.length > previous.length) {
                 const added = current.find((branch) => !previous.some(({ id }) => id === branch.id));
                 if (added) {
-                    this.selectedId = added.id;
+                    this.selectOutput(added.id);
                 }
+            } else if (
+                this.selectedId &&
+                this.selectedId !== 'fallback' &&
+                !current.some(({ id }) => id === this.selectedId)
+            ) {
+                this.selectOutput(current[0]?.id ?? 'fallback');
             }
         },
         settingsFocus: {
             immediate: true,
-            handler(focus: { path: string } | null) {
-                const match = focus?.path.match(/^\/branches\/(\d+)\/groups\/(\d+)\/(\d+)(?:\/|$)/);
+            handler(focus: { path?: string; output?: string } | null) {
+                if (focus?.output) {
+                    this.selectedId = focus.output;
+                    this.editingAmount = null;
+                    return;
+                }
+                const match = focus?.path?.match(/^\/branches\/(\d+)\/groups\/(\d+)\/(\d+)(?:\/|$)/);
                 if (!match) {
                     return;
                 }
@@ -105,6 +123,11 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         updateBranch(update: Partial<ConditionBranch>): void {
             this.save(this.branches.map((branch) => (branch === this.active ? { ...branch, ...update } : branch)));
+        },
+        selectOutput(id: string): void {
+            this.selectedId = id;
+            this.editingAmount = null;
+            this.$emit('select-output', id);
         },
         addBranch(): void {
             this.$emit('run-action', ADD_CONDITION_BRANCH);
@@ -141,7 +164,7 @@ export default Shopwell.Component.wrapComponentConfig({
         operators(field?: string) {
             return (this.fields[field ?? '']?.['x-shopwell-condition']?.operators ?? []).map((value) => ({
                 value,
-                label: value,
+                label: conditionOperatorLabel(value),
             }));
         },
         setCurrency(group: number, row: number, rule: ConditionRule, input: string): void {

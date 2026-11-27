@@ -69,9 +69,11 @@
                         :can-insert="!readOnly && insertionOptions.length > 0"
                         :node-action-ids="nodeActionIds"
                         :selected-id="selectedNodeId"
+                        :selected-output="settingsFocus?.output"
                         :selected-connection="selectedConnection"
                         :read-only="readOnly"
                         @select-node="selectNode"
+                        @select-output="selectOutput"
                         @select-connection="selectConnection"
                         @move-node="moveNode"
                         @connect="connect"
@@ -217,7 +219,7 @@
                             variant="tertiary"
                             :aria-label="$t('sw-approval-flow.designer.zoomOut')"
                             :title="$t('sw-approval-flow.designer.zoomOut')"
-                            @click="zoom(-0.15)"
+                            @click="$refs.canvas?.zoom(-0.15)"
                         >
                             −
                         </mt-button>
@@ -227,7 +229,7 @@
                             square
                             :aria-label="$t('sw-approval-flow.designer.fit')"
                             :title="$t('sw-approval-flow.designer.fit')"
-                            @click="fit"
+                            @click="$refs.canvas?.fit()"
                         >
                             <mt-icon
                                 name="regular-compress-arrows"
@@ -239,7 +241,7 @@
                             variant="tertiary"
                             :aria-label="$t('sw-approval-flow.designer.zoomIn')"
                             :title="$t('sw-approval-flow.designer.zoomIn')"
-                            @click="zoom(0.15)"
+                            @click="$refs.canvas?.zoom(0.15)"
                         >
                             +
                         </mt-button>
@@ -289,7 +291,7 @@
                     </header>
                     <div class="sw-approval-flow-designer__settings-content">
                         <mt-text-field
-                            v-if="!definitionId"
+                            v-if="!definitionId && !settingsFocus?.output"
                             :model-value="graph.meta.name"
                             :label="$t('sw-approval-flow.design.name')"
                             :disabled="readOnly"
@@ -307,6 +309,7 @@
                             v-bind="settingsFocus ? { settingsFocus } : {}"
                             :read-only="readOnly"
                             @update:configuration="updateConfiguration"
+                            @select-output="selectOutput(selectedNode.id, $event)"
                             @select-business="selectBusiness"
                             @run-action="editorSession?.runAction($event, { nodeId: selectedNode.id })"
                         />

@@ -19,6 +19,7 @@ props
   readOnly?: boolean  default=false  [private]
   selectedConnection?: string  default=null  [private]
   selectedId?: string  default=null  [private]
+  selectedOutput?: string  default=undefined  [private]
   views: Record<string, ApprovalNodeView>  [private]
 
 emits
@@ -28,6 +29,7 @@ emits
   open-node-actions(...args: any[])  [private]
   select-connection(...args: any[])  [private]
   select-node(...args: any[])  [private]
+  select-output(...args: any[])  [private]
 
 blocks
   sw_approval_flow_canvas  [private]

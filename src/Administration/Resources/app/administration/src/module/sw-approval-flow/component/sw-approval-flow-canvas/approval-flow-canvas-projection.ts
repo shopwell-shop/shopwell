@@ -4,13 +4,16 @@ import type { ApprovalNodeView } from '../../designer/approval-designer.service'
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
 import type { ApprovalDesignGraph, ApprovalRoutePreview } from '../../service/approval-flow-design.api.service';
 
+import { APPROVAL_BRANCH_ROUTER, layoutBranchRows } from './approval-branch-layout';
+
 const NODE_HEIGHT = 72;
 const NODE_ACTION_SIZE = 28;
 const NODE_WIDTH = 284;
 const FREE_NODE_WIDTH = 204;
 const TERMINAL_WIDTH = 180;
 const TERMINAL_INSET = 15;
-const SHARED_INPUT_SPAN = 36;
+/** @private */
+export const APPROVAL_JOIN_ROUTER = 'approval-flow-join';
 const TEXT = 'var(--color-text-primary-default)';
 const MUTED_TEXT = 'var(--color-text-secondary-default)';
 const ATTENTION = 'var(--color-text-attention-default)';
@@ -152,6 +155,12 @@ function stepAttributes(view: ApprovalNodeView, width: number): NodeMetadata['at
     };
 }
 
+function projectedPorts(node: ApprovalDesignNode, view: ApprovalNodeView, vertical: boolean) {
+    const order = vertical ? view.outputOrder : undefined;
+    const ports = order ? [...node.ports].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)) : node.ports;
+    return ports.map((port) => ({ id: port.id, group: port.direction }));
+}
+
 function projectNode(
     node: ApprovalDesignNode,
     view: ApprovalNodeView,
@@ -189,6 +198,7 @@ function projectNode(
             icon: { 'data-approval-node-icon': view.icon ?? 'regular-square' },
             body: {
                 ...attrs?.body,
+                strokeWidth: 1,
                 role: 'button',
                 tabindex: 0,
                 'aria-label': view.title,
@@ -207,17 +217,22 @@ function projectNode(
                     attrs: { circle: { r: 3.5, magnet: true, fill: NODE_FILL, stroke: CONNECTION_STROKE } },
                 },
             },
-            items: node.ports.map((port) => ({ id: port.id, group: port.direction })),
+            items: projectedPorts(node, view, vertical),
         },
     };
 }
 
 /** @private */
-export function insertionButton(id: string, label: string, onInsert: (id: string, anchor: SVGElement) => void) {
+export function insertionButton(
+    id: string,
+    label: string,
+    onInsert: (id: string, anchor: SVGElement) => void,
+    distance = 0.5,
+) {
     return {
         name: 'button',
         args: {
-            distance: 0.5,
+            distance,
             markup: [
                 {
                     tagName: 'circle',
@@ -281,7 +296,7 @@ function nodeActionAttributes(id: string, label: string, right: number): NodeMet
 }
 
 /** @private */
-export const APPROVAL_BRANCH_ROUTER = 'approval-flow-vertical-branch';
+export { APPROVAL_BRANCH_ROUTER };
 
 /**
  * Midpoint bend for facing top and bottom ports, as in React Flow's smooth step routing.
@@ -300,31 +315,64 @@ export function branchBendPoints(source: PointLike, target: PointLike): PointLik
     ];
 }
 
-function sharedInputOffsets(document: ApprovalDesignGraph): Map<string, number> {
-    const inputConnections = new Map<string, ApprovalDesignGraph['connections']>();
-    const positions = new Map(document.nodes.map((node) => [node.id, node.position.x]));
-
-    for (const edge of document.connections) {
-        const key = JSON.stringify([edge.target, edge.targetPort]);
-        const connections = inputConnections.get(key) ?? [];
-        connections.push(edge);
-        inputConnections.set(key, connections);
-    }
-
-    const offsets = new Map<string, number>();
-    for (const connections of inputConnections.values()) {
-        if (connections.length < 2) {
+// Branches retain their own connection ID and insertion tool up to the shared rail.
+function joinIncomingEdges(
+    cells: { nodes: NodeMetadata[]; edges: EdgeMetadata[] },
+    connections: ApprovalDesignGraph['connections'],
+    preview?: Set<string>,
+): void {
+    const byCell = new Map(cells.nodes.map((node) => [String(node.id), node]));
+    const incoming = new Map<string, { edge: EdgeMetadata; bottom: number; reached: boolean }[]>();
+    connections.forEach((connection, index) => {
+        const edge = cells.edges[index];
+        const source = byCell.get((edge.source as { cell: string }).cell);
+        if (source) {
+            const key = JSON.stringify([connection.target, connection.targetPort]);
+            const group = incoming.get(key) ?? [];
+            group.push({
+                edge,
+                bottom: (source.y ?? 0) + (source.height ?? 0),
+                reached: !preview || preview.has(connection.id),
+            });
+            incoming.set(key, group);
+        }
+    });
+    for (const [key, group] of incoming) {
+        const target = group[0].edge.target as { cell: string; port: string };
+        const destination = byCell.get(target.cell);
+        if (group.length < 2 || !destination) {
             continue;
         }
-
-        connections.sort((left, right) => (positions.get(left.source) ?? 0) - (positions.get(right.source) ?? 0));
-        connections.forEach((connection, index) => {
-            const offset = SHARED_INPUT_SPAN * (index / (connections.length - 1) - 0.5);
-            offsets.set(connection.id, offset);
+        const clearance = (destination.y ?? 0) - Math.max(...group.map((arm) => arm.bottom));
+        if (clearance < 48) {
+            continue;
+        }
+        const junction = {
+            ...target,
+            anchor: { name: 'center', args: { dy: -Math.round(clearance / 2) } },
+            connectionPoint: 'anchor',
+        };
+        for (const { edge, reached } of group) {
+            edge.target = junction;
+            edge.router = APPROVAL_JOIN_ROUTER;
+            edge.attrs = { root: { opacity: reached ? 1 : 0.25 }, line: { targetMarker: null } };
+            edge.zIndex = preview && reached ? 1 : 0;
+        }
+        const reached = group.some((arm) => arm.reached);
+        cells.edges.push({
+            id: 'join:' + key,
+            shape: 'edge',
+            source: junction,
+            target,
+            router: 'normal',
+            zIndex: 0,
+            attrs: {
+                root: { opacity: reached ? 1 : 0.25, pointerEvents: 'none' },
+                wrap: { pointerEvents: 'none' },
+                line: { stroke: CONNECTION_STROKE, strokeWidth: 1, pointerEvents: 'none' },
+            },
         });
     }
-
-    return offsets;
 }
 
 function branchLabel(text: string, straight: boolean) {
@@ -337,6 +385,39 @@ function branchLabel(text: string, straight: boolean) {
     };
 }
 
+function outputLabel(
+    view: ApprovalNodeView | undefined,
+    edge: ApprovalDesignGraph['connections'][number],
+    straight: boolean,
+    vertical: boolean,
+) {
+    const text = view?.outputLabels?.[edge.sourcePort];
+    if (!text) {
+        return;
+    }
+    if (!vertical && view.outputOrder?.includes(edge.sourcePort)) {
+        const description = view.outputDescriptions?.[edge.sourcePort];
+        const label = branchLabel([text, description].filter(Boolean).join(' · '), straight);
+        return [
+            {
+                ...label,
+                attrs: {
+                    ...label.attrs,
+                    label: {
+                        ...label.attrs.label,
+                        cursor: 'pointer',
+                        role: 'button',
+                        tabindex: 0,
+                        'data-approval-output': edge.sourcePort,
+                        'data-approval-owner': edge.source,
+                    },
+                },
+            },
+        ];
+    }
+    return [branchLabel(text, straight)];
+}
+
 /** @private */
 export function projectGraph(
     document: ApprovalDesignGraph,
@@ -346,7 +427,7 @@ export function projectGraph(
         nodeActions,
         preview,
     }: {
-        addButton?: (id: string) => ReturnType<typeof insertionButton>;
+        addButton?: (id: string, distance?: number) => ReturnType<typeof insertionButton>;
         nodeActions?: { ids: string[]; label: string };
         preview?: ApprovalRoutePreview | null;
     } = {},
@@ -372,7 +453,6 @@ export function projectGraph(
 
         return cell;
     });
-    const offsets = vertical ? sharedInputOffsets(document) : new Map<string, number>();
     const outgoing = new Map<string, number>();
     for (const edge of document.connections) {
         outgoing.set(edge.source, (outgoing.get(edge.source) ?? 0) + 1);
@@ -380,9 +460,7 @@ export function projectGraph(
 
     const columns = new Map(document.nodes.map((node) => [node.id, node.position.x]));
     const edges = document.connections.map((edge): EdgeMetadata => {
-        const label = views[edge.source]?.outputLabels?.[edge.sourcePort];
-        const offset = offsets.get(edge.id);
-        const branch = vertical && (offset !== undefined || (outgoing.get(edge.source) ?? 0) > 1);
+        const branch = vertical && (outgoing.get(edge.source) ?? 0) > 1;
 
         const straight = vertical && columns.get(edge.source) === columns.get(edge.target);
 
@@ -391,38 +469,50 @@ export function projectGraph(
             shape: 'edge',
             attrs: preview ? { root: { opacity: connections.has(edge.id) ? 1 : 0.25 } } : undefined,
             source: { cell: nodeCell(edge.source), port: edge.sourcePort },
-            target: {
-                cell: nodeCell(edge.target),
-                port: edge.targetPort,
-                ...(offset === undefined
-                    ? {}
-                    : {
-                          anchor: { name: 'center', args: { dx: offset } },
-                          connectionPoint: 'anchor',
-                      }),
-            },
+            target: { cell: nodeCell(edge.target), port: edge.targetPort },
             router: branch ? APPROVAL_BRANCH_ROUTER : 'orth',
             connector: { name: 'rounded', args: { radius: 8 } },
-            labels: label ? [branchLabel(label, straight)] : undefined,
-            tools: addButton ? [addButton(edge.id)] : undefined,
+            labels: outputLabel(views[edge.source], edge, straight, vertical),
         };
     });
 
+    layoutBranchRows({ nodes, edges }, document, views, preview ? connections : undefined);
+    if (vertical) {
+        joinIncomingEdges({ nodes, edges }, document.connections, preview ? connections : undefined);
+    }
+    if (addButton) {
+        document.connections.forEach(({ id }, index) => {
+            edges[index].tools = [addButton(id, edges[index].router === APPROVAL_JOIN_ROUTER ? 18 : undefined)];
+        });
+    }
     return { nodes, edges };
 }
 
 /** @private */
-export function applySelection(canvas: Graph, nodeId: string | null, connectionId: string | null): void {
+export function applySelection(canvas: Graph, nodeId: string | null, connectionId: string | null, output?: string): void {
     for (const node of canvas.getNodes()) {
+        const branch = node.getData<{ output: string; owner: string }>();
+        if (branch?.output) {
+            const selected = branch.owner === nodeId && branch.output === output;
+            node.attr('body/stroke', selected ? SELECTION_STROKE : NODE_STROKE);
+            node.attr('body/aria-pressed', selected ? 'true' : 'false');
+            continue;
+        }
         const selected = node.id === nodeCell(nodeId ?? '');
-        node.attr('body/stroke', selected ? 'var(--color-border-brand-selected)' : NODE_STROKE);
-        node.attr('body/strokeWidth', selected ? 2 : 1.5);
+        node.attr('body/stroke', selected && !output ? 'var(--color-border-brand-selected)' : NODE_STROKE);
         node.attr('body/aria-pressed', selected ? 'true' : 'false');
         canvas.findViewByCell(node)?.container.classList.toggle('sw-approval-flow-designer__selected-node', selected);
     }
+    selectConnectionEdges(canvas, connectionId);
+}
+
+function selectConnectionEdges(canvas: Graph, connectionId: string | null): void {
     for (const edge of canvas.getEdges()) {
+        if (!edge.id.startsWith('connection:')) {
+            continue;
+        }
         const selected = edge.id === connectionCell(connectionId ?? '');
         edge.attr('line/stroke', selected ? SELECTION_STROKE : CONNECTION_STROKE);
-        edge.attr('line/strokeWidth', selected ? 3 : 1.5);
+        edge.attr('line/strokeWidth', selected ? 1.5 : 1);
     }
 }

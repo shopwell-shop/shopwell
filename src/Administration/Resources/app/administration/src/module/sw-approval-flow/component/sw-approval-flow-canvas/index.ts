@@ -11,6 +11,7 @@ import type { ApprovalConnectionEndpoints } from '../../designer/approval-editor
 import { canConnect } from '../../designer/approval-editor-session';
 import {
     APPROVAL_BRANCH_ROUTER,
+    APPROVAL_JOIN_ROUTER,
     applySelection,
     branchBendPoints,
     insertionButton,
@@ -32,13 +33,25 @@ Graph.registerRouter(
     true,
 );
 
+Graph.registerRouter(
+    APPROVAL_JOIN_ROUTER,
+    (_vertices, _options, { sourceAnchor, targetAnchor }) =>
+        sourceAnchor.x === targetAnchor.x ? [] : [{ x: sourceAnchor.x, y: targetAnchor.y }],
+    true,
+);
+
 function createCanvas(viewport: HTMLElement, document: () => ApprovalDesignGraph, canEdit: () => boolean): Graph {
     return new Graph({
         container: viewport,
         autoResize: true,
         panning: true,
         mousewheel: { enabled: true, modifiers: ['ctrl', 'meta'], minScale: 0.3, maxScale: 2 },
-        interacting: () => ({ nodeMovable: canEdit(), edgeMovable: false, arrowheadMovable: false }),
+        interacting: ({ cell }) => ({
+            nodeMovable: canEdit() && !cell.getData<{ autoPositioned?: boolean }>()?.autoPositioned,
+            edgeMovable: false,
+            edgeLabelMovable: false,
+            arrowheadMovable: false,
+        }),
         connecting: {
             allowBlank: false,
             allowNode: false,
@@ -94,6 +107,45 @@ function focusCanvasCell(canvas: Graph | undefined, kind: 'node' | 'connection',
     }
 }
 
+interface CanvasActions {
+    insertNode: (id: string, anchor: SVGElement) => void;
+    openNodeActions: (id: string, anchor: SVGElement) => void;
+    selectConnection(id: string): void;
+    moveNode(id: string, position: ApprovalDesignGraph['nodes'][number]['position']): void;
+    selectNode(id: string): void;
+    selectOutput(owner: string, port: string): void;
+}
+
+function handleCanvasKey(event: KeyboardEvent, actions: CanvasActions): void {
+    if (!(event.target instanceof SVGElement) || (event.key !== 'Enter' && event.key !== ' ')) {
+        return;
+    }
+
+    if (event.target.hasAttribute('data-approval-output')) {
+        event.preventDefault();
+        actions.selectOutput(
+            event.target.getAttribute('data-approval-owner') ?? '',
+            event.target.getAttribute('data-approval-output') ?? '',
+        );
+        return;
+    }
+    const insertion = event.target.getAttribute('data-approval-insert');
+    const nodeActions = event.target.getAttribute('data-approval-node-actions');
+    const selection = event.target.getAttribute('data-approval-select');
+    if (insertion === null && nodeActions === null && selection === null) {
+        return;
+    }
+
+    event.preventDefault();
+    if (insertion !== null) {
+        actions.insertNode(insertion, event.target);
+    } else if (nodeActions !== null) {
+        actions.openNodeActions(nodeActions, event.target);
+    } else if (selection !== null) {
+        actions.selectNode(selection);
+    }
+}
+
 function useCanvasControls(
     props: {
         document: ApprovalDesignGraph;
@@ -102,18 +154,14 @@ function useCanvasControls(
         nodeActionIds: string[];
         preview: ApprovalRoutePreview | null;
     },
-    actions: {
-        insertNode: (id: string, anchor: SVGElement) => void;
-        openNodeActions: (id: string, anchor: SVGElement) => void;
-        selectNode(id: string): void;
-    },
+    actions: CanvasActions,
 ) {
     const { t } = useI18n();
 
     const cells = computed<ReturnType<typeof projectGraph>>((previous) => {
         const projection = projectGraph(props.document, props.views, {
             addButton: props.canInsert
-                ? (id) => insertionButton(id, t('sw-approval-flow.designer.addNode'), actions.insertNode)
+                ? (id, distance) => insertionButton(id, t('sw-approval-flow.designer.addNode'), actions.insertNode, distance)
                 : undefined,
             nodeActions: { ids: props.nodeActionIds, label: t('global.sw-data-grid.actionsMenu') },
             preview: props.preview,
@@ -122,29 +170,12 @@ function useCanvasControls(
         return previous && JSON.stringify(previous) === JSON.stringify(projection) ? previous : projection;
     });
 
-    function onCanvasKeydown(event: KeyboardEvent): void {
-        if (!(event.target instanceof SVGElement) || (event.key !== 'Enter' && event.key !== ' ')) {
-            return;
-        }
-
-        const insertion = event.target.getAttribute('data-approval-insert');
-        const nodeActions = event.target.getAttribute('data-approval-node-actions');
-        const selection = event.target.getAttribute('data-approval-select');
-        if (insertion === null && nodeActions === null && selection === null) {
-            return;
-        }
-
-        event.preventDefault();
-        if (insertion !== null) {
-            actions.insertNode(insertion, event.target);
-        } else if (nodeActions !== null) {
-            actions.openNodeActions(nodeActions, event.target);
-        } else if (selection !== null) {
-            actions.selectNode(selection);
-        }
-    }
-
     function onNodeClick({ e, node }: EventArgs['node:click']): void {
+        const branch = node.getData<{ owner: string; output: string }>();
+        if (branch?.output) {
+            actions.selectOutput(branch.owner, branch.output);
+            return;
+        }
         const id = node.id.slice('node:'.length);
         const target: unknown = e.target;
         const anchor = target instanceof Element ? target.closest('[data-approval-node-actions]') : null;
@@ -155,7 +186,41 @@ function useCanvasControls(
         }
     }
 
-    return { cells, onKeydown: onCanvasKeydown, onNodeClick };
+    function onConnectionClick({ edge, e }: EventArgs['edge:click']): void {
+        const target = e.target instanceof Element ? e.target.closest('.x6-edge-label') : null;
+        const owner = edge.getSourceCellId()?.slice('node:'.length);
+        const port = edge.getSourcePortId();
+        if (target && owner && port && props.views[owner]?.outputOrder?.includes(port)) {
+            actions.selectOutput(owner, port);
+            return;
+        }
+        const branch = edge.getData<{ owner: string; output: string }>();
+        if (branch?.output) {
+            actions.selectOutput(branch.owner, branch.output);
+            return;
+        }
+        actions.selectConnection(edge.id.slice('connection:'.length));
+    }
+
+    function onNodeMoved({ node }: EventArgs['node:moved']): void {
+        const id = node.id.slice('node:'.length);
+        const original = props.document.nodes.find((item) => item.id === id);
+        const projected = cells.value.nodes.find((item) => item.id === node.id);
+        if (original && projected) {
+            actions.moveNode(id, {
+                x: original.position.x + node.position().x - (projected.x ?? 0),
+                y: original.position.y + node.position().y - (projected.y ?? 0),
+            });
+        }
+    }
+
+    return {
+        cells,
+        onKeydown: (event: KeyboardEvent) => handleCanvasKey(event, actions),
+        onNodeClick,
+        onConnectionClick,
+        onNodeMoved,
+    };
 }
 
 /** @private */
@@ -169,12 +234,14 @@ export default Shopwell.Component.wrapComponentConfig({
         canInsert: { type: Boolean, default: false },
         nodeActionIds: { type: Array as PropType<string[]>, default: () => [] },
         selectedId: { type: String, default: null },
+        selectedOutput: { type: String, default: undefined },
         selectedConnection: { type: String, default: null },
         readOnly: { type: Boolean, default: false },
     },
 
     emits: [
         'select-node',
+        'select-output',
         'select-connection',
         'move-node',
         'connect',
@@ -188,15 +255,14 @@ export default Shopwell.Component.wrapComponentConfig({
         let viewWidth = 0;
         let disposeIcons: (() => void) | undefined;
 
-        const { cells, onKeydown, onNodeClick } = useCanvasControls(props, {
+        const { cells, onKeydown, onNodeClick, onConnectionClick, onNodeMoved } = useCanvasControls(props, {
             insertNode: (id, anchor) => emit('insert-node', id, anchor),
             openNodeActions: (id, anchor) => emit('open-node-actions', id, anchor),
             selectNode: (id) => emit('select-node', id),
+            selectConnection: (id) => emit('select-connection', id),
+            moveNode: (id, position) => emit('move-node', id, position),
+            selectOutput: (id, port) => emit('select-output', id, port),
         });
-
-        function onConnectionClick({ edge }: EventArgs['edge:click']): void {
-            emit('select-connection', edge.id.slice('connection:'.length));
-        }
 
         function onResize({ width }: EventArgs['resize']): void {
             if (canvas && viewWidth) {
@@ -211,10 +277,6 @@ export default Shopwell.Component.wrapComponentConfig({
             emit('select-node', null);
         }
 
-        function onNodeMoved({ node }: EventArgs['node:moved']): void {
-            emit('move-node', node.id.slice('node:'.length), node.position());
-        }
-
         function onEdgeConnected({ edge, isNew }: EventArgs['edge:connected']): void {
             if (isNew) {
                 const endpoints = connectionEndpoints(edge);
@@ -227,7 +289,7 @@ export default Shopwell.Component.wrapComponentConfig({
 
         function updateSelection(): void {
             if (canvas) {
-                applySelection(canvas, props.selectedId, props.selectedConnection);
+                applySelection(canvas, props.selectedId, props.selectedConnection, props.selectedOutput);
             }
         }
 
@@ -237,7 +299,7 @@ export default Shopwell.Component.wrapComponentConfig({
         }
 
         watch(cells, renderGraph);
-        watch(() => [props.selectedId, props.selectedConnection], updateSelection);
+        watch(() => [props.selectedId, props.selectedConnection, props.selectedOutput], updateSelection);
 
         useEventListener(viewport, 'keydown', onKeydown);
 
