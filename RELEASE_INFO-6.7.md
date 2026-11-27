@@ -27,6 +27,11 @@ Remove any `shopwell.usage_data` configuration and references to the `backend_da
 The Administration decision action asks the existing async Messenger worker to advance the affected approval instance after the decision commits.
 The `approval_flow.progress` scheduled task remains the fallback when a message is lost or progression fails.
 
+### Explain a routing decision in the approval designer
+
+The draft route preview can return a `configurationPath` relative to the node configuration for a selected output.
+Node extensions can supply this JSON Pointer with an `AdvanceEffect` and format the matching rule and sample values with the Administration node view’s `explainOutput` hook.
+
 ### Approval Flow telemetry
 
 Operators using the experimental `TELEMETRY_METRICS` feature can monitor Approval Flow with the `approval_flow.*` metrics.

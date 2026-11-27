@@ -18,8 +18,9 @@ final readonly class AdvanceEffect implements NodeEffect
 
     /**
      * @param list<string>|null $outputPorts
+     * @param string|null $configurationPath JSON Pointer relative to the node configuration that selected the route
      */
-    public function __construct(?array $outputPorts = null)
+    public function __construct(?array $outputPorts = null, public ?string $configurationPath = null)
     {
         $this->outputPorts = $outputPorts === null ? null : array_map(static fn (string $port): string => $port, $outputPorts);
     }

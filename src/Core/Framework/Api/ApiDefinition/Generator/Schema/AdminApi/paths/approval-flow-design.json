@@ -277,6 +277,10 @@
                                                             "type": "string"
                                                         }
                                                     },
+                                                    "configurationPath": {
+                                                        "type": "string",
+                                                        "description": "JSON Pointer relative to the node configuration identifying the rule that selected the output. For the default condition branch it points to the branches collection."
+                                                    },
                                                     "connectionIds": {
                                                         "type": "array",
                                                         "items": {

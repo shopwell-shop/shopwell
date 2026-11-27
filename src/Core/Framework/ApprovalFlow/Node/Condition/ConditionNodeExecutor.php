@@ -35,15 +35,15 @@ class ConditionNodeExecutor implements NodeExecutor
         }
 
         $form = json_decode($context->formJson, associative: true, flags: \JSON_THROW_ON_ERROR);
-        foreach ($configuration->branches as $branch) {
-            foreach ($branch->groups as $group) {
+        foreach ($configuration->branches as $priority => $branch) {
+            foreach ($branch->groups as $index => $group) {
                 if ($this->matchesGroup($form, $group)) {
-                    return new AdvanceEffect([$branch->id]);
+                    return new AdvanceEffect([$branch->id], '/branches/' . $priority . '/groups/' . $index);
                 }
             }
         }
 
-        return new AdvanceEffect([ConditionNodeConfiguration::FALLBACK]);
+        return new AdvanceEffect([ConditionNodeConfiguration::FALLBACK], '/branches');
     }
 
     /**

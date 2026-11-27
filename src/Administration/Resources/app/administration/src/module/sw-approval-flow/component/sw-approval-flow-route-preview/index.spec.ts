@@ -81,6 +81,35 @@ describe('approval route preview', () => {
         wrapper.unmount();
     });
 
+    it('opens the selected output explanation from a registered node view using the trial inputs', async () => {
+        const { wrapper } = await createWrapper();
+        const explainOutput = jest.fn(() => ({
+            summary: 'First eligible supplier',
+            comparisons: [{ condition: 'Minimum order ≥ 20', actual: '25' }],
+        }));
+        const branch = { id: 'chosen', source: 'gate', sourcePort: 'express', target: 'review', targetPort: 'in' };
+        await wrapper.setProps({
+            graph: { ...graph, connections: [branch] },
+            views: { gate: { title: 'Supplier', outputLabels: { express: 'Express' }, explainOutput } },
+        });
+        await wrapper.findAll('input')[1].setValue('25');
+        const step = { nodeId: 'gate', connectionIds: ['chosen'], configurationPath: '/suppliers/1' };
+        await wrapper.setProps({ preview: { steps: [step], names: {} } });
+        const button = wrapper.get('li button');
+        expect(button.get('strong').text()).toBe('Express');
+        expect(button.get('small').text()).toBe('First eligible supplier');
+        expect(button.attributes('aria-expanded')).toBe('false');
+        expect(explainOutput).toHaveBeenCalledWith('express', '/suppliers/1', { currency: 'CNY', amount: 2500 });
+        await button.trigger('click');
+        expect(wrapper.emitted('focus-node')?.at(-1)).toEqual(['gate']);
+        await wrapper.setProps({ selectedNodeId: 'gate' });
+        expect(wrapper.get('dt').text()).toBe('Minimum order ≥ 20');
+        expect(button.attributes('aria-expanded')).toBe('true');
+        await button.trigger('click');
+        expect(wrapper.emitted('focus-node')?.at(-1)).toEqual([null]);
+        wrapper.unmount();
+    });
+
     it('focuses the first blocked node and forwards graph validation errors to the designer', async () => {
         const { wrapper, previewRoute } = await createWrapper();
         await wrapper.get('.requester').trigger('click');

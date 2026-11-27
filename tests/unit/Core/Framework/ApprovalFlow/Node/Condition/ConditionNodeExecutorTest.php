@@ -19,19 +19,20 @@ use Shopwell\Core\Framework\Log\Package;
 class ConditionNodeExecutorTest extends TestCase
 {
     #[DataProvider('purchases')]
-    public function testPurchaseRouting(string $form, string $output): void
+    public function testPurchaseRouting(string $form, string $output, string $configurationPath): void
     {
         $effect = (new ConditionNodeExecutor())->enter($this->configuration(), new NodeExecutionContext($form));
         static::assertSame([$output], $effect->outputPorts);
+        static::assertSame($configurationPath, $effect->configurationPath);
     }
 
     public static function purchases(): iterable
     {
-        yield 'first matching branch takes precedence' => ['{"category":"equipment","quantity":10}', 'capital'];
-        yield 'category alone is insufficient for the first group' => ['{"category":"equipment","quantity":9}', 'equipment'];
-        yield 'integer written with a decimal point has the same quantity' => ['{"category":"equipment","quantity":10.0}', 'capital'];
-        yield 'alternative group matches independently' => ['{"category":"property","quantity":1}', 'capital'];
-        yield 'no matching group uses the default' => ['{"category":"supplies","quantity":10}', 'fallback'];
+        yield 'first matching branch takes precedence' => ['{"category":"equipment","quantity":10}', 'capital', '/branches/0/groups/0'];
+        yield 'category alone is insufficient for the first group' => ['{"category":"equipment","quantity":9}', 'equipment', '/branches/1/groups/0'];
+        yield 'integer written with a decimal point has the same quantity' => ['{"category":"equipment","quantity":10.0}', 'capital', '/branches/0/groups/0'];
+        yield 'alternative group matches independently' => ['{"category":"property","quantity":1}', 'capital', '/branches/0/groups/1'];
+        yield 'no matching group uses the default' => ['{"category":"supplies","quantity":10}', 'fallback', '/branches'];
     }
 
     public function testMissingQuantityCannotFallThroughToAnotherReviewer(): void

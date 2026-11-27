@@ -20,18 +20,48 @@
             {{ $t('sw-approval-flow.preview.run') }}
         </mt-button>
         <mt-banner v-if="error" variant="critical" role="alert">{{ error }}</mt-banner>
-        <template v-if="preview">
-            <h4>{{ $t('sw-approval-flow.preview.path') }}</h4>
-            <ol class="sw-approval-flow-designer__preview-steps">
-                <li v-for="step in preview.steps" :key="step.nodeId">
-                    <mt-button variant="tertiary" size="small" @click="$emit('focus-node', step.nodeId)">
-                        {{ views[step.nodeId]?.title ?? step.nodeId }}
+        <section v-if="preview" class="sw-approval-flow-route-preview">
+            <header>
+                <h4>{{ $t('sw-approval-flow.preview.path') }}</h4>
+                <span>{{ $t('sw-approval-flow.preview.assumption') }}</span>
+            </header>
+            <ol :aria-label="$t('sw-approval-flow.preview.path')">
+                <li
+                    v-for="row in rows"
+                    :key="row.step.nodeId"
+                    :class="{ 'is--selected': selectedNodeId === row.step.nodeId, 'is--blocked': row.step.problem }"
+                >
+                    <mt-button
+                        class="sw-approval-flow-route-preview__step"
+                        variant="tertiary"
+                        size="small"
+                        :aria-expanded="row.comparisons.length ? selectedNodeId === row.step.nodeId : undefined"
+                        @click="$emit('focus-node', row.comparisons.length && selectedNodeId === row.step.nodeId ? null : row.step.nodeId)"
+                    >
+                        <span class="sw-approval-flow-route-preview__marker">
+                            <mt-icon :name="row.icon" size="16px" decorative />
+                        </span>
+                        <span class="sw-approval-flow-route-preview__label">
+                            <strong>{{ row.title }}</strong>
+                            <small v-if="row.caption && !row.step.problem">{{ row.caption }}</small>
+                        </span>
+                        <mt-icon
+                            v-if="row.comparisons.length"
+                            :name="selectedNodeId === row.step.nodeId ? 'regular-chevron-up-s' : 'regular-chevron-down-s'"
+                            size="12px"
+                            decorative
+                        />
                     </mt-button>
-                    <mt-banner v-if="step.problem" variant="attention">{{ describe(step) }}</mt-banner>
-                    <div v-else>{{ describe(step) }}</div>
+                    <mt-banner v-if="row.step.problem" variant="attention">{{ row.caption }}</mt-banner>
+                    <dl v-else-if="row.comparisons.length && selectedNodeId === row.step.nodeId">
+                        <template v-for="(comparison, index) in row.comparisons" :key="index">
+                            <dt>{{ comparison.condition }}</dt>
+                            <dd>{{ $t('sw-approval-flow.preview.sampleValue', { value: comparison.actual }) }}</dd>
+                        </template>
+                    </dl>
                 </li>
             </ol>
-        </template>
+        </section>
     </div>
 </aside>
 {% endblock %}

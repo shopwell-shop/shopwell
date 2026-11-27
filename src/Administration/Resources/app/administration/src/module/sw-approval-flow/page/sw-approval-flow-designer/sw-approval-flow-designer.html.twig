@@ -263,9 +263,10 @@
                     :views="nodeViews"
                     :key="businessType"
                     :form-component="previewForm"
+                    :selected-node-id="selectedNodeId"
                     :preview="preview"
                     @trace="preview = $event"
-                    @focus-node="focusTarget({ kind: 'node', id: $event })"
+                    @focus-node="$event ? focusTarget({ kind: 'node', id: $event }) : selectNode(null)"
                     @focus-diagnostic="focusTarget(diagnosticTarget($event))"
                     @close="togglePreview"
                 />

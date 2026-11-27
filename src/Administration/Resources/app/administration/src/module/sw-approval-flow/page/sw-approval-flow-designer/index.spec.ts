@@ -148,6 +148,7 @@ async function createWrapper(
                         'selectedConnection',
                     ],
                     template: `<section class="canvas">
+                        <button class="select-output" @click="$emit('select-output', 'start', 'out')">Branch</button>
                         <button class="select-start" @click="$emit('select-node', 'start')">Start</button>
                         <button class="move-node" @click="$emit('move-node', 'approval', { x: 50, y: 0 })">Move</button>
                         <button v-if="canInsert" class="insert-on-line" @click="$emit('insert-node', 'line', $event.currentTarget)">Insert</button>
@@ -172,6 +173,7 @@ async function createWrapper(
                     data: () => ({ result: preview }),
                     template: `<div>
                         <button class="trace" @click="$emit('trace', result)">Run</button>
+                        <button class="follow" @click="$emit('trace', { steps: [{ nodeId: 'start', connectionIds: ['line'] }], names: {} })">Trial branch</button>
                         <button class="focus" @click="$emit('focus-node', 'approval')">Focus</button>
                         <button class="close" @click="$emit('close')">Close</button>
                     </div>`,
@@ -238,6 +240,11 @@ describe('approval flow designer', () => {
         expect(canvas.props('preview')).toEqual(preview);
         expect(focusCanvas).toHaveBeenCalledWith('node', 'approval');
 
+        await panel.get('.follow').trigger('click');
+        await flushPromises();
+        await canvas.get('.select-output').trigger('click');
+        await flushPromises();
+        expect(wrapper.findComponent({ name: 'sw-approval-flow-route-preview' }).exists()).toBe(true);
         await panel.get('.close').trigger('click');
         await flushPromises();
         expect(canvas.props('preview')).toBeNull();

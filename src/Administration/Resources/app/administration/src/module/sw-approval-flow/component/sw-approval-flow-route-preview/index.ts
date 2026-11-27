@@ -1,6 +1,7 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
 import type { HttpError } from 'src/core/factory/http-client.types';
+import { previewOutputs } from '../../designer/approval-preview-path';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import type {
     ApprovalDesignGraph,
@@ -9,6 +10,7 @@ import type {
     ApprovalRoutePreview,
 } from '../../service/approval-flow-design.api.service';
 import template from './sw-approval-flow-route-preview.html.twig';
+import './sw-approval-flow-route-preview.scss';
 
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
@@ -18,6 +20,7 @@ export default Shopwell.Component.wrapComponentConfig({
         graph: { type: Object as PropType<ApprovalDesignGraph>, required: true },
         views: { type: Object as PropType<Record<string, ApprovalNodeView>>, required: true },
         formComponent: { type: String, required: true },
+        selectedNodeId: { type: String, default: null },
         preview: { type: Object as PropType<ApprovalRoutePreview | null>, default: null },
     },
     emits: [
@@ -36,6 +39,30 @@ export default Shopwell.Component.wrapComponentConfig({
         };
     },
     computed: {
+        rows() {
+            const outputs = previewOutputs(this.graph, this.preview);
+            const locale = Shopwell.Store.get('session').currentLocale ?? 'en-US';
+            const namesFormat = new Intl.ListFormat(locale, { type: 'unit' });
+            return (this.preview?.steps ?? []).map((step) => {
+                const view = this.views[step.nodeId];
+                const icon = view?.icon ?? 'regular-square';
+                const explanation = this.explain(step, view, outputs.get(step.nodeId));
+                if (explanation) {
+                    return { step, icon, ...explanation };
+                }
+
+                const names = namesFormat.format(step.assigneeIds?.map((id) => this.preview?.names[id] ?? id) ?? []);
+                const nodeTitle = view?.title ?? step.nodeId;
+                const description = this.describe(step);
+                return {
+                    step,
+                    icon,
+                    title: names || nodeTitle,
+                    caption: names ? [nodeTitle, description].filter(Boolean).join(' · ') : description,
+                    comparisons: [],
+                };
+            });
+        },
         requesterCriteria() {
             const { Criteria } = Shopwell.Data;
 
@@ -43,8 +70,14 @@ export default Shopwell.Component.wrapComponentConfig({
         },
     },
     watch: {
+        selectedNodeId: {
+            flush: 'post',
+            handler() {
+                (this.$el as HTMLElement).querySelector('[aria-expanded="true"]')?.scrollIntoView?.({ block: 'nearest' });
+            },
+        },
         graph: 'reset',
-        form: 'reset',
+        form: { deep: true, handler: 'reset' },
         initiatorId: 'reset',
     },
     beforeUnmount() {
@@ -96,6 +129,19 @@ export default Shopwell.Component.wrapComponentConfig({
                 this.$emit('focus-diagnostic', path);
             }
         },
+        explain(step: ApprovalPreviewStep, view: ApprovalNodeView | undefined, output?: string) {
+            if (!output || !step.configurationPath || !this.form || step.problem || !view?.explainOutput) {
+                return;
+            }
+            const reason = view.explainOutput(output, step.configurationPath, this.form);
+            if (reason) {
+                return {
+                    title: view.outputLabels?.[output] ?? view.title,
+                    caption: reason.summary,
+                    comparisons: reason.comparisons,
+                };
+            }
+        },
         describe(step: ApprovalPreviewStep): string {
             if (step.problem) {
                 const key = `sw-approval-flow.preview.problem.${step.problem}`;
@@ -103,10 +149,7 @@ export default Shopwell.Component.wrapComponentConfig({
             }
             if (step.policy) {
                 const key = `sw-approval-flow.designer.policy.${step.policy.replace(/^core:/, '')}`;
-                const policy = this.$te(key) ? this.$t(key) : step.policy;
-                const names = step.assigneeIds?.map((id) => this.preview?.names[id] ?? id) ?? [];
-
-                return [policy, ...names].join(' · ');
+                return this.$te(key) ? this.$t(key) : step.policy;
             }
             if (step.outcome) {
                 return this.$t(`sw-approval-flow.designer.${step.outcome}`);

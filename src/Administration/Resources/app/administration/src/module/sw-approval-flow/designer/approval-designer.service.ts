@@ -23,6 +23,12 @@ export interface ApprovalNodeView {
     /** Diagnostics relative to the node configuration, evaluated against the current editor document. */
     configurationIssues?: { path: string; message: string }[];
     outputDescriptions?: Record<string, string>;
+    /** Explain the selected output using the executor's configuration pointer and the submitted sample. */
+    explainOutput?: (
+        output: string,
+        configurationPath: string,
+        form: Record<string, ApprovalJsonValue>,
+    ) => { summary: string; comparisons: { condition: string; actual: string }[] } | undefined;
     shape?: 'step' | 'terminal';
     tone?: 'brand' | 'attention' | 'neutral';
 }

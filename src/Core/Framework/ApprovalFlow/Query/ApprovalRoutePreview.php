@@ -9,6 +9,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionState;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalNodeEntry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalTransitionPlanner;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Branch\ApprovalExecutionBranchStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\AdvanceEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\CallSubflowEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\RequestApprovalEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionStatus;
@@ -31,7 +32,7 @@ use Shopwell\Core\Framework\Log\Package;
  *
  * @phpstan-import-type GraphPayload from GraphDiagnostics
  *
- * @phpstan-type Step array{nodeId: string, connectionIds?: list<string>, assigneeIds?: list<string>, policy?: string, outcome?: string, problem?: string, message?: string}
+ * @phpstan-type Step array{nodeId: string, connectionIds?: list<string>, configurationPath?: string, assigneeIds?: list<string>, policy?: string, outcome?: string, problem?: string, message?: string}
  *
  * @internal
  */
@@ -76,6 +77,9 @@ class ApprovalRoutePreview
             $step = ['nodeId' => $id];
             try {
                 $effect = $this->nodes->preview($document->nodes[$position], $position, $context);
+                if ($effect instanceof AdvanceEffect && $effect->configurationPath !== null) {
+                    $step['configurationPath'] = $effect->configurationPath;
+                }
                 if ($effect instanceof RequestApprovalEffect) {
                     $step += $this->previewApproval($effect->configuration, $context);
                     if (isset($step['problem'])) {

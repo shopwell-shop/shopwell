@@ -52,6 +52,14 @@ describe('conditional branch presentation', () => {
         const view = designer.getNode(descriptor.key)?.view?.(node, (key) => key, business);
         expect(view?.outputLabels?.[branchId]).toBe('Capital expenditure');
         expect(view?.outputDescriptions?.[branchId]).toBe('Budget ≥ 1,000.05 CNY');
+        expect(view?.explainOutput?.(branchId, '/branches/0/groups/0', { budget: 250000, unit: 'CNY' })).toEqual({
+            summary: 'sw-approval-flow.preview.matchedPriority',
+            comparisons: [{ condition: 'Budget ≥ 1,000.05 CNY', actual: '2,500 CNY' }],
+        });
+        expect(view?.explainOutput?.('fallback', '/branches', { budget: 35, unit: 'EUR' })).toEqual({
+            summary: 'sw-approval-flow.preview.noMatch',
+            comparisons: [],
+        });
         expect(view?.configurationIssues).toEqual([]);
         const changed = designer.getNode(descriptor.key)?.view?.(node, (key) => key, {
             ...business,

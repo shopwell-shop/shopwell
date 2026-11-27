@@ -210,10 +210,14 @@
             "end": "End"
         },
         "preview": {
+            "matchedPriority": "Priority {count} · first match",
+            "noMatch": "No match in {count} branch | No match in {count} branches",
+            "sampleValue": "Sample input: {value}",
             "title": "Test flow",
             "requester": "Requester",
             "run": "Run preview",
-            "path": "Expected path if approved",
+            "path": "Expected path",
+            "assumption": "If all approve",
             "failed": "Could not preview this flow. Check the draft and sample inputs.",
             "problem": {
                 "APPROVAL_FLOW__EMPTY_APPROVAL_ASSIGNEES": "This step has no eligible approvers.",

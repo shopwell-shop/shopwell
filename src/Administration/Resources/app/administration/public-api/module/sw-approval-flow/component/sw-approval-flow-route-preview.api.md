@@ -18,6 +18,7 @@ props
   formComponent: string  [private]
   graph: ApprovalDesignGraph  [private]
   preview?: ApprovalRoutePreview | null  default=null  [private]
+  selectedNodeId?: string  default=null  [private]
   views: Record<string, ApprovalNodeView>  [private]
 
 emits
@@ -35,9 +36,11 @@ data
 
 computed
   requesterCriteria: any  [private]
+  rows: any  [private]
 
 methods
   describe(step: ApprovalPreviewStep): string  [private]
+  explain(step: ApprovalPreviewStep, view: ApprovalNodeView | undefined, output?: string): any  [private]
   reset(): void  [private]
   run(): Promise<void>  [private]
   showError(error: unknown): void  [private]

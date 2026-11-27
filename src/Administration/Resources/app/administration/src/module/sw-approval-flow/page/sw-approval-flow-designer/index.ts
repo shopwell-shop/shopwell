@@ -1,9 +1,9 @@
 /** @sw-package framework */
 import type { RouteLocationNormalized } from 'vue-router';
 import type { HttpError } from 'src/core/factory/http-client.types';
-import type { ApprovalConnectionEndpoints } from '../../designer/approval-editor-session';
+import { previewOutputs } from '../../designer/approval-preview-path';
 import { useApprovalAssigneeNames } from '../../designer/use-approval-assignee-names';
-import { useApprovalEditorSession } from '../../designer/approval-editor-session';
+import { useApprovalEditorSession, type ApprovalConnectionEndpoints } from '../../designer/approval-editor-session';
 import { createApprovalDesignGraph } from '../../designer/approval-design-graph';
 import { configurationDiagnostics, graphDiagnosticTarget } from '../../designer/approval-graph-diagnostic';
 import { APPROVAL_NODE_STEP } from '../../designer/approval-editing.extension';
@@ -383,8 +383,10 @@ export default Shopwell.Component.wrapComponentConfig({
 
         selectOutput(owner: string, output: string): void {
             this.selectNode(owner);
-            this.showPreview = false;
             this.settingsFocus = { output };
+            if (this.showPreview && previewOutputs(this.graph, this.preview).get(owner) !== output) {
+                this.togglePreview();
+            }
         },
 
         selectConnection(id: string): void {

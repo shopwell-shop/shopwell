@@ -210,10 +210,14 @@
             "end": "结束"
         },
         "preview": {
+            "matchedPriority": "优先级 {count} · 首个命中",
+            "noMatch": "已检查 {count} 条分支，均未命中",
+            "sampleValue": "本次输入：{value}",
             "title": "流程试跑",
             "requester": "发起人",
             "run": "开始试跑",
-            "path": "预计路径（假设审批通过）",
+            "path": "预计路径",
+            "assumption": "全部同意时",
             "failed": "试跑失败，请检查流程和样例数据。",
             "problem": {
                 "APPROVAL_FLOW__EMPTY_APPROVAL_ASSIGNEES": "该节点没有可用审批人",
