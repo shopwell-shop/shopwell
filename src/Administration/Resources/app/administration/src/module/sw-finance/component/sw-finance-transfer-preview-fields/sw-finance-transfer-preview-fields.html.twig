@@ -1,0 +1,16 @@
+{% block sw_finance_transfer_preview_fields %}
+<div class="sw-approval-flow-designer__fields">
+    <mt-text-field
+        v-model="currency"
+        :label="$t('sw-finance.transfer.create.fieldCurrency')"
+        :max-length="3"
+        required
+    />
+    <mt-text-field
+        v-model="amount"
+        :label="$t('sw-finance.transfer.create.fieldAmount')"
+        :error="amount && !sample ? $t('sw-finance.transfer.approvalAmount.invalidThreshold') : null"
+        required
+    />
+</div>
+{% endblock %}

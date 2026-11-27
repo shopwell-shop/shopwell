@@ -156,6 +156,20 @@
         }
     }
 
+    &__preview-content {
+        display: grid;
+        gap: var(--scale-size-12);
+    }
+
+    &__preview-steps {
+        display: grid;
+        gap: var(--scale-size-12);
+        margin: 0;
+        padding-inline-start: var(--scale-size-20);
+        color: var(--color-text-secondary-default);
+        overflow-wrap: anywhere;
+    }
+
     &__settings-content {
         padding: var(--scale-size-20);
     }

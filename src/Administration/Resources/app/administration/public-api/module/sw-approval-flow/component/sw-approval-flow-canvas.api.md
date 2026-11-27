@@ -15,6 +15,7 @@ props
   canInsert?: boolean  default=false  [private]
   document: ApprovalDesignGraph  [private]
   nodeActionIds?: string[]  default=factory  [private]
+  preview?: ApprovalRoutePreview | null  default=null  [private]
   readOnly?: boolean  default=false  [private]
   selectedConnection?: string  default=null  [private]
   selectedId?: string  default=null  [private]

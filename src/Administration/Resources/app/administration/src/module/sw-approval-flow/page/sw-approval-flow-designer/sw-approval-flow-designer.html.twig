@@ -12,6 +12,15 @@
     </template>
     <template #smart-bar-actions>
         <mt-button
+            v-if="previewForm && canEdit"
+            variant="secondary"
+            :disabled="isSaving || isLoading"
+            :aria-pressed="showPreview"
+            @click="togglePreview"
+        >
+            {{ $t('sw-approval-flow.preview.title') }}
+        </mt-button>
+        <mt-button
             v-if="canEdit"
             variant="primary"
             :is-loading="isSaving"
@@ -56,6 +65,7 @@
                         ref="canvas"
                         :document="graph"
                         :views="nodeViews"
+                        :preview="preview"
                         :can-insert="!readOnly && insertionOptions.length > 0"
                         :node-action-ids="nodeActionIds"
                         :selected-id="selectedNodeId"
@@ -245,8 +255,20 @@
                     </div>
                 </div>
                 {% block sw_approval_flow_designer_settings %}
+                <sw-approval-flow-route-preview
+                    v-if="showPreview && previewForm"
+                    :graph="graph"
+                    :views="nodeViews"
+                    :key="businessType"
+                    :form-component="previewForm"
+                    :preview="preview"
+                    @trace="preview = $event"
+                    @focus-node="focusTarget({ kind: 'node', id: $event })"
+                    @focus-diagnostic="focusTarget(diagnosticTarget($event))"
+                    @close="togglePreview"
+                />
                 <aside
-                    v-if="showSettings"
+                    v-else-if="showSettings"
                     class="sw-approval-flow-designer__settings"
                 >
                     <header class="sw-approval-flow-designer__settings-header">
@@ -320,7 +342,7 @@
                         v-if="diagnosticTarget(diagnostic.path)"
                         variant="tertiary"
                         size="small"
-                        @click="focusDiagnostic(diagnostic.path)"
+                        @click="focusTarget(diagnosticTarget(diagnostic.path))"
                     >
                         {{ $t('sw-approval-flow.designer.locateDiagnostic') }}
                     </mt-button>

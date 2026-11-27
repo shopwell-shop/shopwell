@@ -10,6 +10,7 @@ import type { ApprovalNodePickerOption } from '../../component/sw-approval-flow-
 import type { ApprovalNodeInsertion, ApprovalNodeView } from '../../designer/approval-designer.service';
 import type {
     ApprovalDesignCatalog,
+    ApprovalRoutePreview,
     ApprovalDesignDraft,
     ApprovalDesignGraph,
     ApprovalGraphDiagnostic,
@@ -68,6 +69,8 @@ export default Shopwell.Component.wrapComponentConfig({
             loadSequence: 0,
             showDiagnostics: false,
             showDraftSettings: true,
+            showPreview: false,
+            preview: null as ApprovalRoutePreview | null,
         };
     },
 
@@ -112,6 +115,9 @@ export default Shopwell.Component.wrapComponentConfig({
             const type = this.graph?.nodes.find((node) => node.type === 'core:start')?.config.businessType;
 
             return typeof type === 'string' ? type : undefined;
+        },
+        previewForm(): string | undefined {
+            return this.businessType ? this.approvalDesignerService.getPreviewForm(this.businessType) : undefined;
         },
         selectedSettings(): string | undefined {
             const node = this.selectedNode;
@@ -227,10 +233,12 @@ export default Shopwell.Component.wrapComponentConfig({
         definitionId: {
             immediate: true,
             handler() {
+                this.showPreview = false;
                 void this.loadDesigner();
             },
         },
         graph() {
+            this.preview = null;
             this.closeCanvasMenu();
             this.diagnostics = [];
             this.showDiagnostics = false;
@@ -307,7 +315,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 this.setDiagnostics(diagnostics);
                 const diagnostic = diagnostics.find(({ path }) => path === this.$route.query.diagnostic);
                 if (diagnostic) {
-                    this.focusDiagnostic(diagnostic.path);
+                    this.focusTarget(this.diagnosticTarget(diagnostic.path));
                 }
             });
         },
@@ -322,8 +330,12 @@ export default Shopwell.Component.wrapComponentConfig({
             return this.$te(key) ? this.$t(key) : diagnostic.message;
         },
 
-        focusDiagnostic(path: string): void {
-            const target = this.diagnosticTarget(path);
+        togglePreview(): void {
+            this.showPreview = !this.showPreview;
+            this.preview = null;
+        },
+
+        focusTarget(target: ReturnType<typeof graphDiagnosticTarget>): void {
             if (!target) {
                 return;
             }

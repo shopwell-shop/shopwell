@@ -86,6 +86,14 @@ Register `DirectSupervisorAssigneeSource` in the deployment artifact manifest to
 At node entry, this source follows the reporting line on the requester's current primary membership, including supervisors in another department of the same organization.
 A missing supervisor, a disabled supervisor account, or an inactive department or organization contributes no reviewer.
 
+### Preview approval routes before publication
+
+Designers can trace an unsaved transfer flow using a sample requester, amount and currency.
+The route preview resolves current reviewers and evaluates the configured policy assuming every reviewer votes to approve.
+It stops at incidents, subflow calls and external waits.
+It creates no requests, tasks or transfers.
+Business integrations can register their sample fields with `approvalDesignerService.registerPreviewForm(businessType, component)` and emit `update:form` with the sample form or `null` for incomplete input.
+
 ### Call a published approval subflow
 
 Approval graph definitions can use `core:subflow@1.0.0` with a published `releaseId`.

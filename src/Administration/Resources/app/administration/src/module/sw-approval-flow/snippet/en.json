@@ -166,6 +166,23 @@
             "parallelJoin": "Parallel join",
             "end": "End"
         },
+        "preview": {
+            "title": "Test flow",
+            "requester": "Requester",
+            "run": "Run preview",
+            "path": "Expected path if approved",
+            "failed": "Could not preview this flow. Check the draft and sample inputs.",
+            "problem": {
+                "APPROVAL_FLOW__EMPTY_APPROVAL_ASSIGNEES": "This step has no eligible approvers.",
+                "APPROVAL_FLOW__SINGLE_APPROVAL_ASSIGNEE_REQUIRED": "Single approval resolved more than one approver.",
+                "APPROVAL_FLOW__ASSIGNEE_UNAVAILABLE": "An approver account is unavailable.",
+                "APPROVAL_FLOW__APPROVAL_POLICY_NOT_FOUND": "This approval policy version is not installed.",
+                "policyRejected": "The policy rejected this step after all approvers voted to approve.",
+                "policyPending": "The policy is still waiting after all approvers voted to approve.",
+                "subflow": "Preview stops at this subflow.",
+                "waiting": "Preview is waiting for an external condition."
+            }
+        },
         "designer": {
             "timeoutMinutes": "Approval time limit (minutes)",
             "timeoutHelp": "Use 0 for no limit.",

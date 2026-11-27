@@ -75,6 +75,23 @@ describe('approval canvas connections', () => {
         expect(right.target).toMatchObject({ cell: 'node:end', port: 'in', anchor: { name: 'center', args: { dx: 18 } } });
     });
 
+    it('dims untaken paths and marks the node that stopped the trial', () => {
+        const preview = {
+            steps: [
+                { nodeId: 'left', connectionIds: ['left-end'] },
+                { nodeId: 'end', problem: 'waiting' },
+            ],
+            names: {},
+        };
+        const { nodes, edges } = projectGraph(graph, {}, { preview });
+
+        expect(nodes[1].attrs?.root.opacity).toBeLessThan(1);
+        expect(nodes[2].attrs?.body.fill).toBe('var(--color-background-critical-default)');
+        expect(edges[0]).toMatchObject({ attrs: { root: { opacity: 0.25 } } });
+        expect(edges[1]).toMatchObject({ attrs: { root: { opacity: 1 } } });
+        expect(projectGraph(graph, {}).nodes[1].attrs?.root.opacity).toBeUndefined();
+    });
+
     it('bends crossing lanes between the cards for either direction', () => {
         const end = { x: 120, y: 240 };
 

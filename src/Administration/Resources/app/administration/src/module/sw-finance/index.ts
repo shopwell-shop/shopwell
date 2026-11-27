@@ -18,6 +18,10 @@ import PaymentTransferApiService from './service/payment-transfer.api.service';
 const { Module } = Shopwell;
 
 /** @private */
+Shopwell.Component.register(
+    'sw-finance-transfer-preview-fields',
+    () => import('./component/sw-finance-transfer-preview-fields'),
+);
 /** @private */
 Shopwell.Component.register(
     'sw-finance-transfer-amount-settings',
@@ -59,6 +63,7 @@ Shopwell.Service().register('paymentTransferApiService', () => {
 
 Shopwell.Service().registerDecorator('approvalDesignerService', (designer: ServiceContainer['approvalDesignerService']) => {
     registerPaymentTransferAmountApproval(designer);
+    designer.registerPreviewForm('payment:transfer', 'sw-finance-transfer-preview-fields');
 
     return designer;
 });

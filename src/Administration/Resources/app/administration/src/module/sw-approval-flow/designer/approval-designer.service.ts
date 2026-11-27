@@ -68,6 +68,17 @@ export default class ApprovalDesignerService {
 
     private readonly assigneeToggles = new Map<string, ApprovalAssigneeToggle>();
 
+    private readonly previewForms = new Map<string, string>();
+
+    /** Register the sample input fields for a business type. */
+    registerPreviewForm(businessType: string, component: string): void {
+        this.previewForms.set(businessType, component);
+    }
+
+    getPreviewForm(businessType: string): string | undefined {
+        return this.previewForms.get(businessType);
+    }
+
     registerAssigneeToggle(toggle: ApprovalAssigneeToggle): void {
         const key = `${toggle.kind}@${toggle.version}`;
         if (this.assigneeToggles.has(key)) {

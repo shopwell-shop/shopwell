@@ -207,6 +207,111 @@
                     }
                 }
             }
+        },
+        "/_action/approval-flow/design/route-preview": {
+            "post": {
+                "operationId": "approvalDesignPreviewRoute",
+                "summary": "Trace a draft with sample form values assuming approvals are granted",
+                "description": "Requires approval_flow_definition:read, approval_flow_draft:update and user:read. Stops at the first incident, external wait or subflow call. Creates no approval records.",
+                "tags": [
+                    "Approval Flow"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "graphJson": {
+                                        "type": "string"
+                                    },
+                                    "initiatorId": {
+                                        "type": "string"
+                                    },
+                                    "form": {
+                                        "type": "object",
+                                        "additionalProperties": true
+                                    }
+                                },
+                                "required": [
+                                    "graphJson",
+                                    "initiatorId",
+                                    "form"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Reached nodes, reviewer identities and any stopping point",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "steps": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "nodeId": {
+                                                        "type": "string"
+                                                    },
+                                                    "problem": {
+                                                        "type": "string"
+                                                    },
+                                                    "message": {
+                                                        "type": "string"
+                                                    },
+                                                    "policy": {
+                                                        "type": "string"
+                                                    },
+                                                    "outcome": {
+                                                        "type": "string"
+                                                    },
+                                                    "assigneeIds": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "connectionIds": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "nodeId"
+                                                ]
+                                            }
+                                        },
+                                        "names": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "steps",
+                                        "names"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Draft or sample cannot be evaluated"
+                    },
+                    "403": {
+                        "description": "Missing design or user read privileges"
+                    }
+                }
+            }
         }
     },
     "components": {

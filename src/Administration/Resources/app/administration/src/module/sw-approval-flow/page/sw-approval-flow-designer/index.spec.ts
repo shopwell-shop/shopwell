@@ -10,6 +10,7 @@ import type {
     ApprovalGraphDiagnostic,
 } from '../../service/approval-flow-design.api.service';
 
+const preview = { names: {}, steps: [{ nodeId: 'approval', problem: 'waiting' }] };
 const definitionId = '11111111111111111111111111111111';
 const graph: ApprovalDesignGraph = {
     id: 'transfer',
@@ -88,6 +89,7 @@ async function createWrapper(
 ) {
     const saveDraft = jest.fn<Promise<ApprovalDesignDraft>, [string, number, string]>();
     const designer = new ApprovalDesignerService();
+    designer.registerPreviewForm('payment:transfer', 'sw-finance-transfer-preview-fields');
     const focusCanvas = jest.fn();
     if (extension) {
         designer.registerExtension(extension);
@@ -130,6 +132,7 @@ async function createWrapper(
                     props: [
                         'document',
                         'readOnly',
+                        'preview',
                         'canInsert',
                         'nodeActionIds',
                         'selectedId',
@@ -147,6 +150,21 @@ async function createWrapper(
                         <output>{{ document.nodes[0].position.x }}</output>
                         <output class="node-count">{{ document.nodes.length }}</output>
                     </section>`,
+                },
+                'sw-approval-flow-route-preview': {
+                    name: 'sw-approval-flow-route-preview',
+                    props: [
+                        'graph',
+                        'preview',
+                        'formComponent',
+                        'views',
+                    ],
+                    data: () => ({ result: preview }),
+                    template: `<div>
+                        <button class="trace" @click="$emit('trace', result)">Run</button>
+                        <button class="focus" @click="$emit('focus-node', 'approval')">Focus</button>
+                        <button class="close" @click="$emit('close')">Close</button>
+                    </div>`,
                 },
                 'sw-approval-flow-node-settings': true,
                 'sw-approval-flow-node-picker': {
@@ -186,6 +204,30 @@ function buttonWithLabel(wrapper: Awaited<ReturnType<typeof createWrapper>>['wra
 }
 
 describe('approval flow designer', () => {
+    it('projects a trial onto the canvas and restores the draft view on close', async () => {
+        const document = connectedGraph();
+        document.nodes[0].config.businessType = 'payment:transfer';
+        const { wrapper, focusCanvas, saveDraft } = await createWrapper(true, document);
+
+        await wrapper.get('[aria-pressed="false"][variant="secondary"]').trigger('click');
+        const panel = wrapper.getComponent({ name: 'sw-approval-flow-route-preview' });
+        expect(panel.props('formComponent')).toBe('sw-finance-transfer-preview-fields');
+        expect(panel.props('graph')).toEqual(document);
+
+        await panel.get('.trace').trigger('click');
+        await panel.get('.focus').trigger('click');
+        await flushPromises();
+        const canvas = wrapper.getComponent({ name: 'sw-approval-flow-canvas' });
+        expect(canvas.props('preview')).toEqual(preview);
+        expect(focusCanvas).toHaveBeenCalledWith('node', 'approval');
+
+        await panel.get('.close').trigger('click');
+        await flushPromises();
+        expect(canvas.props('preview')).toBeNull();
+        expect(saveDraft).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
     it('keeps the edited document after a revision conflict', async () => {
         const { wrapper, saveDraft } = await createWrapper();
         saveDraft.mockRejectedValue({ response: { status: 409 } });

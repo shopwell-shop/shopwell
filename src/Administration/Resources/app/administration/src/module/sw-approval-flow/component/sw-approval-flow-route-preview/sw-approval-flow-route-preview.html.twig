@@ -1,0 +1,37 @@
+{% block sw_approval_flow_route_preview %}
+<aside class="sw-approval-flow-designer__settings">
+    <header class="sw-approval-flow-designer__settings-header">
+        <h3>{{ $t('sw-approval-flow.preview.title') }}</h3>
+        <mt-button square size="small" variant="tertiary" :aria-label="$t('global.default.close')" @click="$emit('close')">
+            <mt-icon name="regular-times" size="16px" />
+        </mt-button>
+    </header>
+    <div class="sw-approval-flow-designer__settings-content sw-approval-flow-designer__preview-content">
+        <sw-entity-single-select
+            v-model:value="initiatorId"
+            entity="user"
+            label-property="name"
+            :criteria="requesterCriteria"
+            :label="$t('sw-approval-flow.preview.requester')"
+            required
+        />
+        <component :is="formComponent" @update:form="form = $event" />
+        <mt-button variant="primary" :disabled="!initiatorId || !form || loading" :is-loading="loading" @click="run">
+            {{ $t('sw-approval-flow.preview.run') }}
+        </mt-button>
+        <mt-banner v-if="error" variant="critical" role="alert">{{ error }}</mt-banner>
+        <template v-if="preview">
+            <h4>{{ $t('sw-approval-flow.preview.path') }}</h4>
+            <ol class="sw-approval-flow-designer__preview-steps">
+                <li v-for="step in preview.steps" :key="step.nodeId">
+                    <mt-button variant="tertiary" size="small" @click="$emit('focus-node', step.nodeId)">
+                        {{ views[step.nodeId]?.title ?? step.nodeId }}
+                    </mt-button>
+                    <mt-banner v-if="step.problem" variant="attention">{{ describe(step) }}</mt-banner>
+                    <div v-else>{{ describe(step) }}</div>
+                </li>
+            </ol>
+        </template>
+    </div>
+</aside>
+{% endblock %}

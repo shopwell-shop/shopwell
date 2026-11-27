@@ -2,7 +2,7 @@
 import type { EdgeMetadata, Graph, NodeMetadata, PointLike } from '@antv/x6';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
-import type { ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalRoutePreview } from '../../service/approval-flow-design.api.service';
 
 const NODE_HEIGHT = 72;
 const NODE_ACTION_SIZE = 28;
@@ -331,19 +331,37 @@ function sharedInputOffsets(document: ApprovalDesignGraph): Map<string, number> 
 export function projectGraph(
     document: ApprovalDesignGraph,
     views: Record<string, ApprovalNodeView>,
-    addButton?: (id: string) => ReturnType<typeof insertionButton>,
-    nodeActions?: { ids: string[]; label: string },
+    {
+        addButton,
+        nodeActions,
+        preview,
+    }: {
+        addButton?: (id: string) => ReturnType<typeof insertionButton>;
+        nodeActions?: { ids: string[]; label: string };
+        preview?: ApprovalRoutePreview | null;
+    } = {},
 ): { nodes: NodeMetadata[]; edges: EdgeMetadata[] } {
     const vertical = document.meta.editingMode === 'oa';
     const actionIds = new Set(nodeActions?.ids);
-    const nodes = document.nodes.map((node) =>
-        projectNode(
+    const reached = new Map(preview?.steps.map((step) => [step.nodeId, step]));
+    const connections = new Set(preview?.steps.flatMap((step) => step.connectionIds ?? []));
+    const nodes = document.nodes.map((node) => {
+        const cell = projectNode(
             node,
             views[node.id] ?? { title: node.type },
             vertical,
             actionIds.has(node.id) ? nodeActions?.label : undefined,
-        ),
-    );
+        );
+        if (preview && cell.attrs) {
+            const step = reached.get(node.id);
+            cell.attrs.root.opacity = step ? 1 : 0.4;
+            if (step?.problem) {
+                cell.attrs.body.fill = 'var(--color-background-critical-default)';
+            }
+        }
+
+        return cell;
+    });
     const offsets = vertical ? sharedInputOffsets(document) : new Map<string, number>();
     const outgoing = new Map<string, number>();
     for (const edge of document.connections) {
@@ -358,6 +376,7 @@ export function projectGraph(
         return {
             id: connectionCell(edge.id),
             shape: 'edge',
+            attrs: preview ? { root: { opacity: connections.has(edge.id) ? 1 : 0.25 } } : undefined,
             source: { cell: nodeCell(edge.source), port: edge.sourcePort },
             target: {
                 cell: nodeCell(edge.target),
