@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import { shallowMount } from '@vue/test-utils';
+import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
 import type { ConditionBranch } from '../../designer/approval-condition.extension';
 
 const branches: ConditionBranch[] = [
@@ -19,8 +19,9 @@ const formSchema = JSON.stringify({
     },
 });
 
-async function mountSettings(readOnly = false) {
+async function mountSettings(readOnly = false): Promise<VueWrapper> {
     return shallowMount(await wrapTestComponent('sw-approval-flow-condition-settings', { sync: true }), {
+        attachTo: document.body,
         props: {
             node,
             readOnly,
@@ -38,12 +39,13 @@ async function mountSettings(readOnly = false) {
                 'mt-select': {
                     props: [
                         'modelValue',
+                        'error',
                         'options',
                         'label',
                         'disabled',
                     ],
                     template:
-                        '<select :aria-label="label" :disabled="disabled" :value="modelValue" @change="$emit(\'update:model-value\', $event.target.value)"><option v-for="option in options" :value="option.value">{{ option.label }}</option></select>',
+                        '<select :data-error="error?.detail" :aria-label="label" :disabled="disabled" :value="modelValue" @change="$emit(\'update:model-value\', $event.target.value)"><option v-for="option in options" :value="option.value">{{ option.label }}</option></select>',
                 },
                 'mt-button': { template: '<button><slot /></button>' },
                 'mt-number-field': true,
@@ -77,6 +79,33 @@ describe('approval condition settings', () => {
                 ],
             },
         ]);
+        wrapper.unmount();
+    });
+
+    it('locates an incompatible field in its branch and clears the error when the rule is repaired', async () => {
+        const wrapper = await mountSettings();
+        await wrapper.setProps({
+            businessTypes: [
+                {
+                    type: 'purchasing:order',
+                    formSchemaId: 'order',
+                    formSchema: JSON.stringify({
+                        properties: { quantity: { type: 'integer', 'x-shopwell-condition': { operators: ['='] } } },
+                    }),
+                },
+            ],
+            settingsFocus: { path: '/branches/1/groups/0/0' },
+        });
+        await flushPromises();
+        const row = wrapper.get('[data-condition-row="0-0"]');
+        expect(document.activeElement).toBe(row.element);
+        expect(wrapper.get<HTMLSelectElement>('select').element.value).toBe('large');
+        const field = row.get('[aria-label="sw-approval-flow.condition.field"]');
+        expect(field.attributes('data-error')).toContain('cost');
+        await field.setValue('quantity');
+        const config = wrapper.emitted('update:configuration')?.at(-1)?.[0];
+        await wrapper.setProps({ node: { ...node, config } });
+        expect(row.get('select').attributes('data-error')).toBeUndefined();
         wrapper.unmount();
     });
 

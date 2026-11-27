@@ -1,5 +1,5 @@
 {% block sw_approval_flow_condition_settings %}
-<div class="sw-approval-flow-condition-settings">
+<div ref="panel" class="sw-approval-flow-condition-settings">
     <mt-select
         v-if="active"
         :model-value="active.id"
@@ -22,9 +22,16 @@
         />
         <section v-for="(rules, group) in active.groups" :key="active.id + ':' + group" class="sw-approval-flow-condition-settings__group">
             <strong>{{ $t(group === 0 ? 'sw-approval-flow.condition.matchAll' : 'sw-approval-flow.condition.orMatchAll') }}</strong>
-            <div v-for="(rule, row) in rules" :key="row" class="sw-approval-flow-condition-settings__rule">
+            <div
+                v-for="(rule, row) in rules"
+                :key="row"
+                class="sw-approval-flow-condition-settings__rule"
+                :data-condition-row="group + '-' + row"
+                tabindex="-1"
+            >
                 <mt-select
-                    :model-value="rule.field"
+                    :model-value="ruleError(rule) ? null : rule.field"
+                    :error="ruleError(rule)"
                     :label="$t('sw-approval-flow.condition.field')"
                     :options="fieldOptions"
                     :hide-clearable-button="true"

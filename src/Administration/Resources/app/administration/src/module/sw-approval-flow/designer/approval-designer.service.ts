@@ -17,6 +17,8 @@ export interface ApprovalNodeView {
     icon?: string;
     summary?: string;
     outputLabels?: Record<string, string>;
+    /** Diagnostics relative to the node configuration, evaluated against the current editor document. */
+    configurationIssues?: { path: string; message: string }[];
     outputDescriptions?: Record<string, string>;
     shape?: 'step' | 'terminal';
     tone?: 'brand' | 'attention' | 'neutral';

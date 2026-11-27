@@ -2,8 +2,10 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import type { CanvasExtension } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalNodeInsertion, ApprovalNodePresentation } from '../../designer/approval-designer.service';
+import { registerConditionNode } from '../../designer/approval-condition.extension';
 import ApprovalDesignerService from '../../designer/approval-designer.service';
 import type {
+    ApprovalBusinessDescriptor,
     ApprovalDesignDraft,
     ApprovalDesignGraph,
     ApprovalNodeDescriptor,
@@ -84,8 +86,15 @@ async function createWrapper(
     document = graph,
     nodeTypes: (ApprovalNodeDescriptor & { presentation?: Partial<ApprovalNodePresentation> })[] = [],
     extension?: CanvasExtension<ApprovalDesignGraph>,
-    diagnostics: ApprovalGraphDiagnostic[] = [],
-    diagnosticPath?: string,
+    {
+        diagnostics = [],
+        diagnosticPath,
+        businessTypes = [],
+    }: {
+        diagnostics?: ApprovalGraphDiagnostic[];
+        diagnosticPath?: string;
+        businessTypes?: ApprovalBusinessDescriptor[];
+    } = {},
 ) {
     const saveDraft = jest.fn<Promise<ApprovalDesignDraft>, [string, number, string]>();
     const designer = new ApprovalDesignerService();
@@ -115,7 +124,7 @@ async function createWrapper(
                 },
                 approvalDesignerService: designer,
                 approvalFlowDesignApiService: {
-                    catalog: jest.fn().mockResolvedValue({ nodeTypes, businessTypes: [] }),
+                    catalog: jest.fn().mockResolvedValue({ nodeTypes, businessTypes }),
                     saveDraft,
                     diagnose: jest.fn().mockResolvedValue(diagnostics),
                 },
@@ -139,6 +148,7 @@ async function createWrapper(
                         'selectedConnection',
                     ],
                     template: `<section class="canvas">
+                        <button class="select-start" @click="$emit('select-node', 'start')">Start</button>
                         <button class="move-node" @click="$emit('move-node', 'approval', { x: 50, y: 0 })">Move</button>
                         <button v-if="canInsert" class="insert-on-line" @click="$emit('insert-node', 'line', $event.currentTarget)">Insert</button>
                         <button
@@ -166,7 +176,14 @@ async function createWrapper(
                         <button class="close" @click="$emit('close')">Close</button>
                     </div>`,
                 },
-                'sw-approval-flow-node-settings': true,
+                'sw-approval-flow-node-settings': {
+                    name: 'sw-approval-flow-node-settings',
+                    props: ['settingsFocus'],
+                    template: `<div>
+                        <button class="change-business" @click="$emit('select-business', 'purchase:order')">Purchase</button>
+                        <output class="focused-rule">{{ settingsFocus?.path }}</output>
+                    </div>`,
+                },
                 'sw-approval-flow-node-picker': {
                     props: ['options'],
                     template: `<div class="node-picker"><button
@@ -411,15 +428,57 @@ describe('locating approval graph diagnostics', () => {
         { category: 'draft', code: 'parallel_split_output', path: '/nodes/1/ports/0', message: 'Connect the outlet.' },
     ];
 
+    it('locates an incompatible branch immediately after a business change and clears it on undo', async () => {
+        const doc = connectedGraph();
+        doc.nodes[0].config.businessType = 'payment:transfer';
+        doc.nodes[1].type = 'core:condition';
+        doc.nodes[1].config = {
+            branches: [{ id: 'finance', label: 'Finance', groups: [[{ field: 'amount', operator: '>=', value: 100 }]] }],
+        };
+        const designer = new ApprovalDesignerService();
+        registerConditionNode(designer);
+        const start = { ...subflow, type: 'core:start', key: 'core:start@1.0.0' };
+        const condition = {
+            ...subflow,
+            type: 'core:condition',
+            key: 'core:condition@1.0.0',
+            presentation: {
+                view: designer.getNode('core:condition@1.0.0')?.view,
+            },
+        };
+        const businessTypes = ['payment:transfer', 'purchase:order'].map((type) => ({
+            key: type + '@1.0.0',
+            type,
+            version: '1.0.0',
+            labelSnippet: type,
+            formSchemaId: type,
+            formSchemaHash: '',
+            formSchema: JSON.stringify({
+                properties:
+                    type === 'payment:transfer'
+                        ? { amount: { type: 'integer', 'x-shopwell-condition': { operators: ['>='] } } }
+                        : {},
+            }),
+        }));
+        const { wrapper, saveDraft } = await createWrapper(true, doc, [start, condition], undefined, { businessTypes });
+        expect(wrapper.find('.sw-approval-flow-designer__diagnostics li').exists()).toBe(false);
+        await wrapper.get('.select-start').trigger('click');
+        await wrapper.get('.change-business').trigger('click');
+        const issue = wrapper.get('.sw-approval-flow-designer__diagnostics li');
+        expect(issue.text()).toContain('Finance · amount');
+        await issue.get('button').trigger('click');
+        expect(wrapper.get('.focused-rule').text()).toBe('/branches/0/groups/0/0');
+        await buttonWithLabel(wrapper, 'undo').trigger('click');
+        expect(wrapper.find('.sw-approval-flow-designer__diagnostics li').exists()).toBe(false);
+        expect(saveDraft).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
     it('locates an incoming diagnostic from the definition and selects a node from the diagnostics list', async () => {
-        const { wrapper, focusCanvas } = await createWrapper(
-            true,
-            connectedGraph(),
-            [],
-            undefined,
+        const { wrapper, focusCanvas } = await createWrapper(true, connectedGraph(), [], undefined, {
             diagnostics,
-            diagnostics[0].path,
-        );
+            diagnosticPath: diagnostics[0].path,
+        });
 
         expect(wrapper.getComponent({ name: 'sw-approval-flow-canvas' }).props('selectedConnection')).toBe('line');
         expect(focusCanvas).toHaveBeenCalledWith('connection', 'line');

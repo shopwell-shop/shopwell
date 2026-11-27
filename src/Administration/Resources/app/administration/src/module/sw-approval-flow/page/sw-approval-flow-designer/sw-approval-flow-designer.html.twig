@@ -304,6 +304,7 @@
                             :business-types="catalog?.businessTypes ?? []"
                             :business-type="businessType"
                             :form-schema-ref="graph?.meta.formSchemaRef"
+                            v-bind="settingsFocus ? { settingsFocus } : {}"
                             :read-only="readOnly"
                             @update:configuration="updateConfiguration"
                             @select-business="selectBusiness"
@@ -337,7 +338,7 @@
                     v-for="diagnostic in diagnostics"
                     :key="`${diagnostic.path}:${diagnostic.code}`"
                 >
-                    {{ diagnosticMessage(diagnostic) }}
+                    {{ diagnostic.message }}
                     <mt-button
                         v-if="diagnosticTarget(diagnostic.path)"
                         variant="tertiary"

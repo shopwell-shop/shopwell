@@ -159,6 +159,10 @@
             "noCompatibleBusiness": "No compatible business type is registered for this version."
         },
         "condition": {
+            "fieldUnavailable": "This field is unavailable for the selected business. Choose a field.",
+            "currencyChanged": "The currency field has changed. Select the amount field again.",
+            "operatorUnavailable": "Choose a comparison supported by this field.",
+            "valueTypeChanged": "The field type has changed. Enter a new comparison value.",
             "all": "and",
             "any": "or",
             "priority": "Priority (first match wins)",

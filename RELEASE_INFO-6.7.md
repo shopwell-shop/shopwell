@@ -107,6 +107,8 @@ Business types expose comparable form properties using `x-shopwell-condition` wi
 The `core:condition@1.0.0` node selects the first matching branch in definition order, or the default output when none match.
 Each branch matches any of its groups, and each group must match all its comparisons.
 Include `ConditionNodeCompiler` and `ConditionNodeExecutor` in the deployment artifact manifest for definitions using the node.
+Administration node presentations can return `configurationIssues` from `view()` with a configuration-relative JSON pointer and a translated message.
+The designer includes these issues in its live diagnostics and passes `settingsFocus.path` to the settings component when the operator locates an issue.
 The development baseline adds condition metadata to the transfer form schema.
 Activate a new binding revision before submitting transfers against an existing development database.
 

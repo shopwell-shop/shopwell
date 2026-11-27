@@ -3,6 +3,7 @@ import { fromMinorUnits } from 'src/core/service/utils/currency.utils';
 import type { ApprovalBusinessDescriptor } from '../service/approval-flow-design.api.service';
 import type ApprovalDesignerService from './approval-designer.service';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
+import { conditionDiagnostics } from './approval-condition-diagnostics';
 import { insertApprovalNode } from './approval-editing.extension';
 import { findApprovalBranchPlacement, insertApprovalBranch } from './approval-branch-insertion';
 
@@ -73,6 +74,7 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
                 return `${name} ${rule.operator} ${value}`;
             }
             return {
+                configurationIssues: business ? conditionDiagnostics(branches, fields, translate) : [],
                 outputDescriptions: Object.fromEntries(
                     branches.map((branch) => [
                         branch.id,

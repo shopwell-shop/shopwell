@@ -38,11 +38,31 @@ describe('conditional branch presentation', () => {
             labelSnippet: 'purchase',
             formSchemaId: 'purchase',
             formSchemaHash: '',
-            formSchema: JSON.stringify({ properties: { budget: { title: 'Budget' } } }),
+            formSchema: JSON.stringify({
+                properties: {
+                    budget: {
+                        title: 'Budget',
+                        type: 'integer',
+                        'x-shopwell-condition': { operators: ['>='], currencyField: 'unit' },
+                    },
+                    unit: { type: 'string' },
+                },
+            }),
         };
         const view = designer.getNode(descriptor.key)?.view?.(node, (key) => key, business);
         expect(view?.outputLabels?.[branchId]).toBe('Capital expenditure');
         expect(view?.outputDescriptions?.[branchId]).toBe('Budget >= 1000.05 CNY');
+        expect(view?.configurationIssues).toEqual([]);
+        const changed = designer.getNode(descriptor.key)?.view?.(node, (key) => key, {
+            ...business,
+            formSchema: '{"properties":{}}',
+        });
+        expect(changed?.configurationIssues).toEqual([
+            {
+                path: '/branches/0/groups/0/0',
+                message: 'Capital expenditure · budget · sw-approval-flow.condition.fieldUnavailable',
+            },
+        ]);
         expect(view?.outputLabels?.fallback).toBe('sw-approval-flow.condition.fallback');
     });
 });

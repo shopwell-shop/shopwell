@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
+import { conditionProblem } from '../../designer/approval-condition-diagnostics';
 import { fromMinorUnits, parseMinorUnits } from 'src/core/service/utils/currency.utils';
 import type { ApprovalBusinessDescriptor } from '../../service/approval-flow-design.api.service';
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
@@ -23,6 +24,7 @@ export default Shopwell.Component.wrapComponentConfig({
         businessType: { type: String, default: undefined },
         formSchemaRef: { type: String, default: undefined },
         businessTypes: { type: Array as PropType<ApprovalBusinessDescriptor[]>, required: true },
+        settingsFocus: { type: Object as PropType<{ path: string }>, default: null },
         readOnly: { type: Boolean, default: false },
     },
     emits: ['update:configuration'],
@@ -44,11 +46,13 @@ export default Shopwell.Component.wrapComponentConfig({
                 label: `${index + 1}. ${label || this.$t('sw-approval-flow.node.condition')}`,
             }));
         },
-        fields(): Record<string, ConditionField> {
-            const business = this.businessTypes.find(
+        business(): ApprovalBusinessDescriptor | undefined {
+            return this.businessTypes.find(
                 (item) => item.type === this.businessType && item.formSchemaId === this.formSchemaRef,
             );
-            return conditionFields(business);
+        },
+        fields(): Record<string, ConditionField> {
+            return conditionFields(this.business);
         },
         fieldOptions() {
             return Object.entries(this.fields)
@@ -60,7 +64,34 @@ export default Shopwell.Component.wrapComponentConfig({
         },
     },
 
+    watch: {
+        settingsFocus: {
+            immediate: true,
+            handler(focus: { path: string } | null) {
+                const match = focus?.path.match(/^\/branches\/(\d+)\/groups\/(\d+)\/(\d+)(?:\/|$)/);
+                if (!match) {
+                    return;
+                }
+                const branch = this.branches[Number(match[1])];
+                if (!branch?.groups[Number(match[2])]?.[Number(match[3])]) {
+                    return;
+                }
+                this.selectedId = branch.id;
+                void this.$nextTick(() => {
+                    const row = (this.$refs.panel as HTMLElement | undefined)?.querySelector<HTMLElement>(
+                        `[data-condition-row="${match[2]}-${match[3]}"]`,
+                    );
+                    row?.focus();
+                });
+            },
+        },
+    },
+
     methods: {
+        ruleError(rule: ConditionRule): { detail: string } | undefined {
+            const problem = this.business ? conditionProblem(rule, this.fields) : undefined;
+            return problem ? { detail: `${rule.field} · ${this.$t(`sw-approval-flow.condition.${problem}`)}` } : undefined;
+        },
         save(branches: ConditionBranch[]): void {
             this.$emit('update:configuration', { branches });
         },

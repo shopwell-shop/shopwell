@@ -4,7 +4,7 @@ import type { HttpError } from 'src/core/factory/http-client.types';
 import type { ApprovalConnectionEndpoints } from '../../designer/approval-editor-session';
 import { useApprovalEditorSession } from '../../designer/approval-editor-session';
 import { createApprovalDesignGraph } from '../../designer/approval-design-graph';
-import { graphDiagnosticTarget } from '../../designer/approval-graph-diagnostic';
+import { configurationDiagnostics, graphDiagnosticTarget } from '../../designer/approval-graph-diagnostic';
 import { APPROVAL_NODE_STEP } from '../../designer/approval-editing.extension';
 import type { ApprovalNodePickerOption } from '../../component/sw-approval-flow-node-picker';
 import type { ApprovalNodeInsertion, ApprovalNodeView } from '../../designer/approval-designer.service';
@@ -59,7 +59,8 @@ export default Shopwell.Component.wrapComponentConfig({
     data() {
         return {
             catalog: null as ApprovalDesignCatalog | null,
-            diagnostics: [] as ApprovalGraphDiagnostic[],
+            savedDiagnostics: [] as ApprovalGraphDiagnostic[],
+            settingsFocus: null as { path: string } | null,
             revision: null as number | null,
             canvasMenu: null as CanvasMenu | null,
             isLoading: false,
@@ -75,6 +76,10 @@ export default Shopwell.Component.wrapComponentConfig({
     },
 
     computed: {
+        diagnostics(): ApprovalGraphDiagnostic[] {
+            const saved = this.savedDiagnostics.map((item) => ({ ...item, message: this.diagnosticMessage(item) }));
+            return saved.concat(configurationDiagnostics(this.graph, this.nodeViews));
+        },
         canEdit(): boolean {
             return this.acl.can(this.definitionId ? 'approval_flow_definition.editor' : 'approval_flow_definition.creator');
         },
@@ -221,8 +226,13 @@ export default Shopwell.Component.wrapComponentConfig({
         graph() {
             this.preview = null;
             this.closeCanvasMenu();
-            this.diagnostics = [];
-            this.showDiagnostics = false;
+            this.savedDiagnostics = [];
+            this.settingsFocus = null;
+        },
+        'diagnostics.length'(count: number, previous: number) {
+            if (count === 0 || previous === 0) {
+                this.showDiagnostics = count > 0;
+            }
         },
         readOnly(value: boolean) {
             if (value) {
@@ -294,7 +304,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 }
 
                 this.setDiagnostics(diagnostics);
-                const diagnostic = diagnostics.find(({ path }) => path === this.$route.query.diagnostic);
+                const diagnostic = this.diagnostics.find(({ path }) => path === this.$route.query.diagnostic);
                 if (diagnostic) {
                     this.focusTarget(this.diagnosticTarget(diagnostic.path));
                 }
@@ -323,6 +333,10 @@ export default Shopwell.Component.wrapComponentConfig({
 
             if (target.kind === 'node') {
                 this.selectNode(target.id);
+                if (target.configPath) {
+                    this.showPreview = false;
+                    this.settingsFocus = { path: target.configPath };
+                }
             } else {
                 this.selectConnection(target.id);
             }
@@ -356,6 +370,7 @@ export default Shopwell.Component.wrapComponentConfig({
         },
 
         selectNode(id: string | null): void {
+            this.settingsFocus = null;
             this.editorSession?.selectNode(id);
         },
 
@@ -530,8 +545,8 @@ export default Shopwell.Component.wrapComponentConfig({
         },
 
         setDiagnostics(diagnostics: ApprovalGraphDiagnostic[]): void {
-            this.diagnostics = diagnostics;
-            this.showDiagnostics = diagnostics.length > 0;
+            this.savedDiagnostics = diagnostics;
+            this.showDiagnostics = this.diagnostics.length > 0;
         },
 
         undo(): void {

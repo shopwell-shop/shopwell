@@ -17,6 +17,7 @@ props
   formSchemaRef?: string  default=undefined  [private]
   node: ApprovalDesignNode  [private]
   readOnly?: boolean  default=false  [private]
+  settingsFocus?: { path: string }  default=null  [private]
 
 emits
   update:configuration(...args: any[])  [private]
@@ -29,6 +30,7 @@ computed
   active: ConditionBranch | undefined  [private]
   branchOptions: any  [private]
   branches: ConditionBranch[]  [private]
+  business: ApprovalBusinessDescriptor | undefined  [private]
   fieldOptions: any  [private]
   fields: Record<string, ConditionField>  [private]
 
@@ -39,6 +41,7 @@ methods
   moveUp(): void  [private]
   operators(field?: string): any  [private]
   removeBranch(): void  [private]
+  ruleError(rule: ConditionRule): { detail: string } | undefined  [private]
   save(branches: ConditionBranch[]): void  [private]
   setAmount(group: number, row: number, rule: ConditionRule, text: string): void  [private]
   setCurrency(group: number, row: number, rule: ConditionRule, input: string): void  [private]
@@ -48,4 +51,7 @@ methods
 
 blocks
   sw_approval_flow_condition_settings  [private]
+
+refs
+  panel  -> div  block=sw_approval_flow_condition_settings  [private]
 ```
