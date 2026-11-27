@@ -7,7 +7,16 @@ Shopwell.Application.addServiceProvider('privileges', () => new PrivilegesServic
 
 describe('sw-organization registration', () => {
     beforeAll(async () => {
+        await import('src/module/sw-approval-flow');
         await import('./index');
+    });
+
+    it('registers the direct supervisor as a selectable approval source', () => {
+        expect(Shopwell.Service('approvalDesignerService').getAssigneeToggles()).toContainEqual({
+            kind: 'organization:direct-supervisor',
+            version: '1.0.0',
+            labelSnippet: 'sw-organization.approval.directSupervisor',
+        });
     });
 
     it('registers the protected list route', () => {

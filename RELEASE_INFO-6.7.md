@@ -78,6 +78,12 @@ At node entry this source selects all active leaders of the requester's current 
 The node's existing approval policy governs how many decisions are needed.
 Administration extensions can register an option-free assignee source with `approvalDesignerService.registerAssigneeToggle({ kind, version, labelSnippet })`.
 
+### Assign approvals to the requester's direct supervisor
+
+Register `DirectSupervisorAssigneeSource` in the deployment artifact manifest to publish nodes using `organization:direct-supervisor@1.0.0`.
+At node entry, this source follows the reporting line on the requester's current primary membership, including supervisors in another department of the same organization.
+A missing supervisor, a disabled supervisor account, or an inactive department or organization contributes no reviewer.
+
 ### Call a published approval subflow
 
 Approval graph definitions can use `core:subflow@1.0.0` with a published `releaseId`.

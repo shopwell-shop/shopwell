@@ -35,6 +35,7 @@ use Shopwell\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\System\Organization\Approval\DepartmentLeaderAssigneeSource;
+use Shopwell\Core\System\Organization\Approval\DirectSupervisorAssigneeSource;
 use Shopwell\Core\System\Organization\OrganizationDefaults;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferAmountNodeCompiler;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferAmountNodeExecutor;
@@ -67,6 +68,7 @@ class PaymentTransferParallelApprovalTest extends TestCase
             InitiatorAssigneeSource::class,
             RoleAssigneeSource::class,
             DepartmentLeaderAssigneeSource::class,
+            DirectSupervisorAssigneeSource::class,
             ParallelNodeCompiler::class,
             ParallelSplitExecutor::class,
             ParallelJoinExecutor::class,
@@ -257,6 +259,64 @@ class PaymentTransferParallelApprovalTest extends TestCase
         $requests->submit($transfer->id, $context);
     }
 
+    /**
+     * @param 'removed'|'inactive user'|'inactive department' $unavailable
+     */
+    #[DataProvider('unavailableDirectSupervisors')]
+    public function testTransferFollowsTheReportingLineOfThePrimaryMembership(string $unavailable): void
+    {
+        $container = static::getContainer();
+        $system = Context::createDefaultContext();
+        $finance = Uuid::randomHex();
+        $container->get('organization_unit.repository')->create([[
+            'id' => $finance, 'organizationId' => OrganizationDefaults::ORGANIZATION, 'name' => 'Finance', 'active' => true,
+        ]], $system);
+
+        $primaryMembership = Uuid::randomHex();
+        $supervisorMembership = Uuid::randomHex();
+        $otherSupervisorMembership = Uuid::randomHex();
+        $requester = $this->departmentMember(OrganizationDefaults::UNIT, membershipId: $primaryMembership);
+        $supervisor = $this->departmentMember($finance, membershipId: $supervisorMembership);
+        $otherSupervisor = $this->departmentMember(OrganizationDefaults::UNIT, leader: true, membershipId: $otherSupervisorMembership);
+        $memberships = $container->get('user_organization_unit.repository');
+        $memberships->update([['id' => $primaryMembership, 'supervisorMembershipId' => $supervisorMembership]], $system);
+        $memberships->create([[
+            'userId' => $requester, 'organizationUnitId' => $finance, 'supervisorMembershipId' => $otherSupervisorMembership,
+        ]], $system);
+
+        $graph = $this->graph($supervisor, $otherSupervisor);
+        $graph['nodes'][2]['config']['assignees'] = [
+            ['kind' => 'organization:direct-supervisor', 'version' => '1.0.0', 'options' => new \stdClass()],
+        ];
+        $release = $this->publish($graph);
+        $container->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $release, 0, 0, $system);
+        $source = new AdminApiSource($requester);
+        $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create']);
+        $context = Context::createDefaultContext($source);
+        $requests = $container->get(PaymentTransferApprovalRequestService::class);
+        $transfer = PaymentTransferApprovalFixture::create($container, amount: self::THRESHOLD - 1);
+        $request = $requests->submit($transfer->id, $context);
+        $tasks = $this->tasks($request->getInstanceId(), $system);
+        static::assertCount(1, $tasks);
+        static::assertSame($supervisor, $tasks[0]->getAssigneeId());
+
+        match ($unavailable) {
+            'removed' => $memberships->update([['id' => $primaryMembership, 'supervisorMembershipId' => null]], $system),
+            'inactive user' => $container->get('user.repository')->update([['id' => $supervisor, 'active' => false]], $system),
+            'inactive department' => $container->get('organization_unit.repository')->update([['id' => $finance, 'active' => false]], $system),
+        };
+        $nextTransfer = PaymentTransferApprovalFixture::create($container, amount: self::THRESHOLD - 1);
+        $this->expectExceptionObject(ApprovalFlowException::emptyApprovalAssignees());
+        $requests->submit($nextTransfer->id, $context);
+    }
+
+    public static function unavailableDirectSupervisors(): iterable
+    {
+        yield 'reporting line removed' => ['removed'];
+        yield 'supervisor account disabled' => ['inactive user'];
+        yield 'supervisor department disabled' => ['inactive department'];
+    }
+
     public static function decisions(): iterable
     {
         yield 'both reviewers approve' => [ApprovalOutcome::Approved];
@@ -298,14 +358,19 @@ class PaymentTransferParallelApprovalTest extends TestCase
         yield 'an incoming path skips the split' => ['bypass', 'parallel_branch_entry', '/connections/3/target'];
     }
 
-    private function departmentMember(string $department, bool $leader = false, bool $active = true): string
+    private function departmentMember(string $department, bool $leader = false, bool $active = true, ?string $membershipId = null): string
     {
         $container = static::getContainer();
         $userId = TestUser::createNewTestUser($container->get(Connection::class))->getUserId();
         $container->get('user.repository')->update([[
             'id' => $userId,
             'active' => $active,
-            'organizationUnitMappings' => [['organizationUnitId' => $department, 'isPrimary' => true, 'isLeader' => $leader]],
+            'organizationUnitMappings' => [[
+                'id' => $membershipId ?? Uuid::randomHex(),
+                'organizationUnitId' => $department,
+                'isPrimary' => true,
+                'isLeader' => $leader,
+            ]],
             'positionMappings' => [['positionId' => OrganizationDefaults::POSITION, 'organizationUnitId' => $department, 'isPrimary' => true]],
         ]], Context::createDefaultContext());
 

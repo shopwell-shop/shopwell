@@ -18,6 +18,11 @@ Shopwell.Service().registerDecorator('approvalDesignerService', (designer: Servi
         version: '1.0.0',
         labelSnippet: 'sw-organization.approval.primaryDepartmentLeaders',
     });
+    designer.registerAssigneeToggle({
+        kind: 'organization:direct-supervisor',
+        version: '1.0.0',
+        labelSnippet: 'sw-organization.approval.directSupervisor',
+    });
 
     return designer;
 });

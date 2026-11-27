@@ -1,7 +1,8 @@
 {
   "sw-organization": {
     "approval": {
-      "primaryDepartmentLeaders": "Include the leaders of the requester’s primary department"
+      "primaryDepartmentLeaders": "Include the leaders of the requester’s primary department",
+      "directSupervisor": "Include the requester’s direct supervisor"
     },
     "general": {
       "mainMenuItemGeneral": "Organizations",
