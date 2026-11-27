@@ -116,7 +116,8 @@ The branch editor follows declared advance and approval effects to recommend a c
 A node presentation can declare `sharedBranchInputs` to allow its named inputs to accept additional mutually exclusive branches.
 Scoped node extensions can return a join ID and lane membership sets from `branchScope(graph, nodeId)` to constrain branch destinations in the picker and the edit command.
 Node settings components can emit `run-action` with a registered action name to invoke it for the selected node.
-Designer dialogs receive the current `nodeTypes` catalog and `nodeViews` alongside their editor context.
+Settings components can emit `open-dialog` with a registered dialog name and its props.
+Designer dialogs receive the current `graph`, `nodeTypes` catalog and `nodeViews` alongside their editor context.
 The development baseline adds condition metadata to the transfer form schema.
 Activate a new binding revision before submitting transfers against an existing development database.
 

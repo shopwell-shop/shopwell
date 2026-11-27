@@ -1,0 +1,37 @@
+{% block sw_approval_flow_condition_remove_modal %}
+<mt-modal-root :is-open="true" @change="!$event && close()">
+    <mt-modal width="s" :title="$t('sw-approval-flow.condition.removeNamedBranch', { branch: branchLabel })">
+        <div class="sw-approval-flow-condition-remove-modal">
+            <p v-if="!groups[0].ids.length">{{ $t('sw-approval-flow.condition.removeRuleOnly') }}</p>
+            <template v-for="group in groups" :key="group.title">
+                <section v-if="group.ids.length">
+                    <h3>
+                        <mt-badge :variant="group.variant" :icon="group.icon" size="m">
+                            {{ $t(group.title) }} · {{ group.ids.length }}
+                        </mt-badge>
+                    </h3>
+                    <ul>
+                        <li v-for="id in group.ids" :key="id">
+                            <span class="sw-approval-flow-condition-remove-modal__icon">
+                                <mt-icon :name="nodeViews[id]?.icon ?? 'regular-square'" size="18px" decorative />
+                            </span>
+                            <strong>{{ nodeViews[id]?.summary || nodeViews[id]?.title || id }}</strong>
+                            <span v-if="nodeViews[id]?.summary" class="sw-approval-flow-condition-remove-modal__type">
+                                {{ nodeViews[id].title }}
+                            </span>
+                        </li>
+                    </ul>
+                </section>
+            </template>
+        </div>
+        <template #footer>
+            <div class="sw-approval-flow-condition-remove-modal__footer">
+                <mt-button variant="secondary" @click="close">{{ $t('global.default.cancel') }}</mt-button>
+                <mt-button variant="critical" :disabled="!branchLabel" @click="confirm">
+                    {{ $t('sw-approval-flow.condition.removeBranch') }}
+                </mt-button>
+            </div>
+        </template>
+    </mt-modal>
+</mt-modal-root>
+{% endblock %}

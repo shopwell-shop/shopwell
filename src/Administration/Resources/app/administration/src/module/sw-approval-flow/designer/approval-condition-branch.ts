@@ -25,7 +25,8 @@ type BranchEdit = {
 
 const COLUMN_STEP = 352;
 
-function conditionNode(graph: ApprovalDesignGraph, id: string) {
+/** @private */
+export function conditionNode(graph: ApprovalDesignGraph, id: string) {
     return graph.nodes.find((node) => node.id === id && node.type === 'core:condition' && node.typeVersion === '1.0.0');
 }
 

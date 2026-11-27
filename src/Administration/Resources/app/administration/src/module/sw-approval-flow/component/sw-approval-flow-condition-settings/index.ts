@@ -1,6 +1,7 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
 import { ADD_CONDITION_BRANCH } from '../../designer/approval-condition-branch';
+import { REMOVE_CONDITION_BRANCH } from '../../designer/approval-condition-branch-removal';
 import { conditionProblem } from '../../designer/approval-condition-diagnostics';
 import { fromMinorUnits, parseMinorUnits } from 'src/core/service/utils/currency.utils';
 import type { ApprovalBusinessDescriptor } from '../../service/approval-flow-design.api.service';
@@ -28,7 +29,12 @@ export default Shopwell.Component.wrapComponentConfig({
         settingsFocus: { type: Object as PropType<{ path?: string; output?: string }>, default: null },
         readOnly: { type: Boolean, default: false },
     },
-    emits: ['update:configuration', 'run-action', 'select-output'],
+    emits: [
+        'update:configuration',
+        'run-action',
+        'select-output',
+        'open-dialog',
+    ],
 
     data() {
         return { selectedId: '', editingAmount: null as { key: string; text: string } | null };
@@ -133,7 +139,9 @@ export default Shopwell.Component.wrapComponentConfig({
             this.$emit('run-action', ADD_CONDITION_BRANCH);
         },
         removeBranch(): void {
-            this.save(this.branches.filter((branch) => branch !== this.active));
+            if (this.active) {
+                this.$emit('open-dialog', REMOVE_CONDITION_BRANCH, { conditionId: this.node.id, branchId: this.active.id });
+            }
         },
         moveUp(): void {
             const index = this.branches.findIndex((branch) => branch === this.active);

@@ -129,6 +129,14 @@ describe('approval condition settings', () => {
         const wrapper = await mountSettings();
         await wrapper.setProps({ settingsFocus: { output: 'large' } });
         expect(wrapper.get<HTMLInputElement>('[aria-label="sw-approval-flow.condition.name"]').element.value).toBe('Large');
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'sw-approval-flow.condition.removeBranch')!
+            .trigger('click');
+        expect(wrapper.emitted('open-dialog')).toEqual([
+            ['approval:remove-condition-branch', { conditionId: node.id, branchId: 'large' }],
+        ]);
+        expect(wrapper.emitted('update:configuration')).toBeUndefined();
         await wrapper.setProps({ settingsFocus: { output: 'fallback' } });
         expect(wrapper.find('input').exists()).toBe(false);
         expect(wrapper.text()).toContain('sw-approval-flow.condition.fallbackDescription');

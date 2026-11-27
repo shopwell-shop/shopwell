@@ -139,6 +139,12 @@ Shopwell.Component.register(
 
 /** @private */
 Shopwell.Component.register(
+    'sw-approval-flow-condition-remove-modal',
+    () => import('./component/sw-approval-flow-condition-remove-modal'),
+);
+
+/** @private */
+Shopwell.Component.register(
     'sw-approval-flow-parallel-remove-modal',
     () => import('./component/sw-approval-flow-parallel-remove-modal'),
 );

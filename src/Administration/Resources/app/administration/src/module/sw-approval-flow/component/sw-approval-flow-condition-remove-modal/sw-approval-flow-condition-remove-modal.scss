@@ -1,0 +1,62 @@
+.sw-approval-flow-condition-remove-modal {
+    display: grid;
+    gap: var(--scale-size-16);
+    overflow-wrap: anywhere;
+
+    h3 {
+        display: flex;
+        margin: 0 0 var(--scale-size-8);
+    }
+
+    p,
+    ul {
+        margin: 0;
+    }
+
+    ul {
+        padding: 0 var(--scale-size-12);
+        border: 1px solid var(--color-border-secondary-default);
+        border-radius: var(--border-radius-m);
+        list-style: none;
+    }
+
+    li {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--scale-size-8);
+        padding-block: var(--scale-size-8);
+
+        + li {
+            border-top: 1px solid var(--color-border-secondary-default);
+        }
+    }
+
+    strong {
+        font-size: var(--font-size-xs);
+        font-weight: var(--font-weight-semibold);
+    }
+
+    &__icon {
+        display: grid;
+        place-items: center;
+        width: var(--scale-size-32);
+        height: var(--scale-size-32);
+        border-radius: var(--border-radius-s);
+        background: var(--color-background-brand-default);
+        color: var(--color-icon-brand-default);
+    }
+
+    &__type {
+        max-width: 14ch;
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-2xs);
+        text-align: end;
+    }
+
+    &__footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--scale-size-8);
+    }
+}

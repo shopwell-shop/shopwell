@@ -20,6 +20,7 @@ props
   settingsFocus?: { path?: string; output?: string }  default=null  [private]
 
 emits
+  open-dialog(...args: any[])  [private]
   run-action(...args: any[])  [private]
   select-output(...args: any[])  [private]
   update:configuration(...args: any[])  [private]

@@ -311,6 +311,7 @@
                             @update:configuration="updateConfiguration"
                             @select-output="selectOutput(selectedNode.id, $event)"
                             @select-business="selectBusiness"
+                            @open-dialog="(name, props) => editorSession?.context.ui.openDialog(name, props)"
                             @run-action="editorSession?.runAction($event, { nodeId: selectedNode.id })"
                         />
                         <component
@@ -359,6 +360,7 @@
                 :key="activeDialog.component.name"
                 v-bind="activeDialog.props"
                 :node-types="catalog?.nodeTypes ?? []"
+                :graph="graph"
                 :node-views="nodeViews"
                 :context="editorSession.contextForComponent(activeDialog.component.name)"
             />
