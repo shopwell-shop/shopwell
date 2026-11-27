@@ -204,6 +204,37 @@ describe('approval canvas connections', () => {
         expect(branch('inner', 'fallback')).toBeLessThan(branch('outer', 'domestic'));
     });
 
+    it('separates a shared reviewer from an adjacent reviewer aligned under a branch', () => {
+        const decision = { ...graph.nodes[0], id: 'decision', position: { x: 0, y: 0 } };
+        const shared = { ...graph.nodes[0], id: 'shared', position: { x: 94, y: 152 } };
+        const reviewer = { ...shared, id: 'review', position: { x: 352, y: 152 } };
+        const nodes = [decision, shared, reviewer];
+        const outputs = ['small', 'foreign', 'fallback'];
+        const connections = outputs.map((port) => ({
+            ...graph.connections[0],
+            id: port,
+            source: decision.id,
+            sourcePort: port,
+            target: port === 'foreign' ? reviewer.id : shared.id,
+        }));
+        const draft = { ...graph, nodes, connections };
+        const views = { decision: { title: 'Decision', outputOrder: outputs } };
+        const preview = { names: {}, steps: [{ nodeId: decision.id, connectionIds: ['small'] }, { nodeId: shared.id }] };
+        const project = (trial?: typeof preview) => projectGraph(draft, views, { preview: trial }).nodes.slice(1, 3);
+        const cards = project().sort((left, right) => left.x! - right.x!);
+        expect(cards[1].x! - (cards[0].x! + cards[0].width!)).toBeGreaterThan(0);
+        expect(project(preview).map(({ x, y }) => [x, y])).toEqual(project().map(({ x, y }) => [x, y]));
+        const adjacent = { decision: { ...views.decision, outputOrder: ['small', 'fallback', 'foreign'] } };
+        const reordered = projectGraph(draft, adjacent).nodes;
+        const center = (id: string) => {
+            const card = reordered.find((node) => node.id === id)!;
+            return card.x! + card.width! / 2;
+        };
+        const branches = ['small', 'fallback'].map((id) => center('branch:' + JSON.stringify([decision.id, id])));
+        expect(center('node:shared')).toBe((branches[0] + branches[1]) / 2);
+        expect(shared.position).toEqual({ x: 94, y: 152 });
+    });
+
     it('places the label beside the insertion button on a vertical branch', () => {
         const aligned = { ...graph, nodes: graph.nodes.map((node) => ({ ...node, position: { ...node.position, x: 0 } })) };
         const { edges } = projectGraph(aligned, { right: { title: 'Condition', outputLabels: { out: 'Routine' } } });

@@ -10,6 +10,7 @@ const BRANCH_WIDTH = 204;
 const BRANCH_HEIGHT = 52;
 const ROW_SPACE = 100;
 const LANE_WIDTH = 352;
+const NODE_GAP = 32;
 
 type Cells = { nodes: NodeMetadata[]; edges: EdgeMetadata[] };
 
@@ -170,10 +171,12 @@ interface OutputLane {
 
 function branchLanes(document: ApprovalDesignGraph, views: Record<string, ApprovalNodeView>) {
     const nodes = new Map(document.nodes.map((node) => [node.id, node]));
-    const incoming = new Map<string, number>();
+    const incoming = new Map<string, Connection[]>();
     const outgoing = new Map<string, Connection[]>();
     for (const edge of document.connections) {
-        incoming.set(edge.target, (incoming.get(edge.target) ?? 0) + 1);
+        const entries = incoming.get(edge.target) ?? [];
+        entries.push(edge);
+        incoming.set(edge.target, entries);
         const exits = outgoing.get(edge.source) ?? [];
         exits.push(edge);
         outgoing.set(edge.source, exits);
@@ -193,11 +196,16 @@ function branchLanes(document: ApprovalDesignGraph, views: Record<string, Approv
         const outputs = ports.map((port) => {
             const paths = exits.filter((edge) => edge.sourcePort === port);
             const target = paths.length === 1 ? nodes.get(paths[0].target) : undefined;
+            const entries = target ? incoming.get(target.id) : undefined;
             const child =
-                target && widths.has(target.id) && incoming.get(target.id) === 1 && target.position.y > node.position.y
+                target &&
+                widths.has(target.id) &&
+                target.position.y > node.position.y &&
+                entries?.every((edge) => edge.source === node.id)
                     ? target
                     : undefined;
-            return { port, paths, child, width: child ? (widths.get(child.id) ?? LANE_WIDTH) : LANE_WIDTH };
+            const width = child && entries?.length === 1 ? widths.get(child.id) : undefined;
+            return { port, paths, child, width: width ?? LANE_WIDTH };
         });
         lanes.set(node.id, outputs);
         widths.set(
@@ -226,6 +234,28 @@ function layoutRows(document: ApprovalDesignGraph, cells: Cells) {
     return [...rows.entries()].sort(([a], [b]) => a - b);
 }
 
+function positionRow(row: RowEntry[], centers: Map<string, number[]>, y: number): RowEntry[] {
+    const positions = row.map(({ node, cell }) => {
+        const anchors = centers.get(node.id);
+        const width = cell.width ?? 0;
+        const center = anchors ? anchors.reduce((sum, x) => sum + x, 0) / anchors.length : node.position.x + width / 2;
+        return { node, cell, center, width };
+    });
+    positions.sort((a, b) => a.center - b.center);
+
+    // Lane centers are preferred positions. Adjacent cards must also fit at their actual widths.
+    let nextLeft = -Infinity;
+    for (const { node, cell, center, width } of positions) {
+        cell.x = Math.max(nextLeft, center - width / 2);
+        cell.y = y;
+        if (centers.has(node.id)) {
+            cell.data = { autoPositioned: true };
+        }
+        nextLeft = cell.x + width + NODE_GAP;
+    }
+    return positions;
+}
+
 /** Project ordered outputs and their owned paths without changing the saved graph. @private */
 export function layoutBranchRows(
     cells: Cells,
@@ -238,12 +268,14 @@ export function layoutBranchRows(
     }
     const { widths, lanes } = branchLanes(document, views);
     const edges = new Map(document.connections.map((edge, index) => [edge.id, cells.edges[index]]));
-    const centers = new Map<string, number>();
+    const centers = new Map<string, number[]>();
 
     function renderOutput(node: DesignNode, lane: OutputLane, center: number, y: number): BranchTap {
         const { port, child, paths } = lane;
         if (child) {
-            centers.set(child.id, center);
+            const anchors = centers.get(child.id) ?? [];
+            anchors.push(center);
+            centers.set(child.id, anchors);
         }
         const view = views[node.id];
         const branch = {
@@ -265,38 +297,27 @@ export function layoutBranchRows(
         return { x: center, port, reached };
     }
 
-    function centerOf({ node, cell }: RowEntry): number {
-        return centers.get(node.id) ?? node.position.x + (cell.width ?? 0) / 2;
-    }
-
     function placeRow(row: RowEntry[], y: number): boolean {
         let rowEnd = -Infinity;
-        for (const entry of row.sort((a, b) => centerOf(a) - centerOf(b))) {
-            const { node, cell } = entry;
-            const center = centerOf(entry);
-            const placed = centers.has(node.id);
-            cell.y = y;
-            if (placed) {
-                cell.x = center - (cell.width ?? 0) / 2;
-                cell.data = { autoPositioned: true };
-            }
+        for (const { node, cell } of positionRow(row, centers, y)) {
+            const center = (cell.x ?? 0) + (cell.width ?? 0) / 2;
             const outputs = lanes.get(node.id) ?? [];
             if (!views[node.id]?.outputOrder?.length) {
                 const child = outputs[0]?.child;
-                if (placed && child) {
-                    centers.set(child.id, center);
+                if (child && (centers.has(node.id) || cell.x !== node.position.x)) {
+                    centers.set(child.id, [center]);
                 }
                 continue;
             }
             const width = widths.get(node.id) ?? LANE_WIDTH;
             let left = Math.max(rowEnd, center - width / 2);
-            const cardY = cell.y + 116;
+            const cardY = y + 116;
             const taps: BranchTap[] = [];
             for (const lane of outputs) {
                 taps.push(renderOutput(node, lane, left + lane.width / 2, cardY));
                 left += lane.width;
             }
-            const origin = { x: center, y: cell.y + (cell.height ?? 0) };
+            const origin = { x: center, y: y + (cell.height ?? 0) };
             cells.edges.push(...branchRail(node.id, origin, cardY, taps));
             rowEnd = left;
         }
