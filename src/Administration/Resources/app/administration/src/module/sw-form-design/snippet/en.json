@@ -1,0 +1,78 @@
+{
+    "global": {
+        "entities": {
+            "form_draft": "Form | Forms"
+        }
+    },
+    "sw-form-design": {
+        "title": "Form design",
+        "search": "Search forms…",
+        "create": "Create form",
+        "name": "Form name",
+        "revision": "Draft revision",
+        "loadError": "Could not load forms.",
+        "emptyList": "No forms found",
+        "publish": "Publish",
+        "choose": "Choose a template",
+        "blank": "Blank form",
+        "untitled": "Untitled form",
+        "fields": "Fields",
+        "properties": "Field settings",
+        "label": "Field label",
+        "required": "Required",
+        "emptyCanvas": "Add a field to start",
+        "saved": "Form saved.",
+        "published": "Revision {revision} published.",
+        "conflict": "Another editor saved this draft. Reopen it to load their changes.",
+        "saveError": "Could not save the form. Check the field names and layout.",
+        "release": "Published version",
+        "controls": {
+            "string": "Text",
+            "integer": "Integer",
+            "boolean": "Checkbox",
+            "email": "Email",
+            "date": "Date",
+            "number": "Decimal"
+        },
+        "actions": {
+            "earlier": "Move earlier",
+            "later": "Move later",
+            "join": "Join previous row",
+            "split": "Place on its own row",
+            "remove": "Remove field"
+        },
+        "discard": "Discard unsaved changes?",
+        "outline": "Fields in this form",
+        "settings": "Settings",
+        "formSettings": "Form settings",
+        "layout": "Field layout",
+        "shared": "Two columns",
+        "full": "Full row",
+        "placeholder": "Enter a value",
+        "hint": "Placeholder",
+        "devices": {
+            "mobile": "Mobile",
+            "desktop": "Desktop"
+        },
+        "undo": "Undo",
+        "redo": "Redo",
+        "drag": "Drag to reorder",
+        "palette": "Controls",
+        "canvas": "Canvas",
+        "fieldCount": "{count} field | {count} fields",
+        "unsaved": "Unsaved changes"
+    },
+    "sw-privileges": {
+        "permissions": {
+            "form_design": {
+                "label": "Form design"
+            }
+        },
+        "additional_permissions": {
+            "form_design": {
+                "label": "Form design",
+                "publisher": "Publish"
+            }
+        }
+    }
+}

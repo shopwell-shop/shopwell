@@ -1,0 +1,9 @@
+.sw-form-design-list {
+    height: 100%;
+    padding: var(--scale-size-24);
+    background: var(--color-background-secondary-default);
+
+    @media (max-width: 760px) {
+        padding: var(--scale-size-12);
+    }
+}

@@ -1,0 +1,58 @@
+{% block sw_form_design_settings %}
+<div class="sw-form-design-editor__settings">
+    <div class="sw-form-design-editor__properties">
+        <mt-text-field
+            :model-value="label"
+            :label="$t(field ? 'sw-form-design.label' : 'sw-form-design.name')"
+            :disabled="!editable"
+            @update:model-value="$emit('label', $event)"
+        />
+        <mt-text-field
+            v-if="field"
+            :model-value="field.placeholder ?? ''"
+            :label="$t('sw-form-design.hint')"
+            :disabled="!editable"
+            @update:model-value="$emit('placeholder', $event)"
+        />
+        <mt-switch
+            v-if="field"
+            :model-value="field.required"
+            :label="$t('sw-form-design.required')"
+            :disabled="!editable"
+            @update:model-value="$emit('required', $event)"
+        />
+    </div>
+    <component
+        :is="settingsComponent"
+        v-if="field && settingsComponent"
+        :field="field"
+        :model-value="field.settings ?? {}"
+        :disabled="!editable"
+        @update:model-value="$emit('update:settings', $event)"
+    />
+    <div
+        v-if="field && editable"
+        class="sw-form-design-editor__layout"
+    >
+        <h3>{{ $t('sw-form-design.layout') }}</h3>
+        <mt-button
+            v-for="mode in ['split', 'join']"
+            :key="mode"
+            size="small"
+            variant="secondary"
+            :aria-pressed="mode === (shared ? 'join' : 'split')"
+            :disabled="mode !== rowAction && mode !== (shared ? 'join' : 'split')"
+            :aria-label="$t('sw-form-design.actions.' + mode)"
+            @click="mode === rowAction && $emit('arrange', rowAction)"
+        >
+            <span class="sw-form-design-editor__layout-choice">
+                <span
+                    class="sw-form-design-editor__layout-example"
+                    aria-hidden="true"
+                ><i></i><i v-if="mode === 'join'"></i></span>
+                {{ $t(mode === 'split' ? 'sw-form-design.full' : 'sw-form-design.shared') }}
+            </span>
+        </mt-button>
+    </div>
+</div>
+{% endblock %}

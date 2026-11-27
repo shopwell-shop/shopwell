@@ -1,0 +1,377 @@
+{% block sw_form_design_editor %}
+<sw-page
+    class="sw-form-design-editor"
+    :show-search-bar="false"
+    :show-smart-bar="false"
+>
+    <template #content>
+        <div
+            ref="workspace"
+            class="sw-form-design-editor__content"
+        >
+            <header class="sw-form-design-editor__topbar">
+                <router-link
+                    class="sw-form-design-editor__back"
+                    :to="{ name: 'sw.form.design.index' }"
+                    :aria-label="$t('sw-form-design.title')"
+                    :title="$t('sw-form-design.title')"
+                >
+                    <mt-icon
+                        name="regular-chevron-left-s"
+                        size="16px"
+                        decorative
+                    />
+                </router-link>
+                <h2>{{ $t('sw-form-design.title') }}</h2>
+                <span
+                    v-if="design"
+                    class="sw-form-design-editor__status"
+                >
+                    {{ dirty ? $t('sw-form-design.unsaved') : $t('sw-form-design.saved') }}
+                </span>
+                <div class="sw-form-design-editor__document-actions">
+                    <mt-button
+                        v-if="design && acl.can('form_design.editor')"
+                        :disabled="busy || !dirty || !design.name.trim()"
+                        variant="primary"
+                        @click="save"
+                    >
+                        {{ $t('global.default.save') }}
+                    </mt-button>
+                    <mt-button
+                        v-if="design && revision && acl.can('form_design.publisher')"
+                        :disabled="busy || dirty || releaseId.endsWith(':' + revision)"
+                        variant="secondary"
+                        @click="publish"
+                    >
+                        {{ $t('sw-form-design.publish') }}
+                    </mt-button>
+                </div>
+            </header>
+            <sw-loader v-if="busy && !catalog" />
+            <mt-banner
+                v-else-if="failed"
+                variant="critical"
+            >
+                {{ $t('sw-form-design.loadError') }}
+            </mt-banner>
+            <section
+                v-else-if="!design && catalog && !id"
+                class="sw-form-design-editor__templates"
+            >
+                <h3>{{ $t('sw-form-design.choose') }}</h3>
+                <mt-button
+                    variant="secondary"
+                    @click="create()"
+                >
+                    <mt-icon
+                        name="regular-plus-s"
+                        size="16px"
+                        decorative
+                    />
+                    {{ $t('sw-form-design.blank') }}
+                </mt-button>
+                <mt-button
+                    v-for="item in catalog.templates"
+                    :key="item.id"
+                    variant="secondary"
+                    @click="create(item)"
+                >
+                    <mt-icon
+                        name="regular-file-text"
+                        size="16px"
+                        decorative
+                    />
+                    {{ item.snippet ? $t(item.snippet) : item.name }}
+                </mt-button>
+            </section>
+            <div
+                v-else-if="design"
+                class="sw-form-design-editor__workspace"
+                :class="{ 'is-compact': compact }"
+            >
+                <nav class="sw-form-design-editor__mobile-tools">
+                    <mt-button
+                        v-if="acl.can('form_design.editor')"
+                        size="small"
+                        variant="tertiary"
+                        :aria-expanded="mobilePanel === 'fields'"
+                        @click="mobilePanel = mobilePanel === 'fields' ? null : 'fields'"
+                    >
+                        <mt-icon
+                            name="regular-plus-s"
+                            size="16px"
+                            decorative
+                        />
+                        {{ $t('sw-form-design.fields') }}
+                    </mt-button>
+                    <mt-button
+                        size="small"
+                        variant="tertiary"
+                        :aria-expanded="mobilePanel === 'settings'"
+                        @click="mobilePanel = mobilePanel === 'settings' ? null : 'settings'"
+                    >
+                        <mt-icon
+                            name="regular-sliders-v"
+                            size="16px"
+                            decorative
+                        />
+                        {{ $t('sw-form-design.settings') }}
+                    </mt-button>
+                </nav>
+                <aside
+                    class="sw-form-design-editor__library"
+                    :class="{ 'is-open': mobilePanel === 'fields' }"
+                >
+                    <mt-tabs
+                        v-if="acl.can('form_design.editor')"
+                        class="sw-form-design-editor__library-tabs"
+                        :items="libraryTabs"
+                        :default-item="libraryTab"
+                        @new-item-active="libraryTab = $event"
+                    />
+                    <h3
+                        v-else
+                        class="sw-form-design-editor__panel-heading"
+                    >{{ $t('sw-form-design.outline') }}</h3>
+                    <section
+                        v-if="libraryTab === 'palette' && acl.can('form_design.editor')"
+                        class="sw-form-design-editor__library-content"
+                    >
+                        <h4>{{ $t('sw-form-design.fields') }}</h4>
+                        <div class="sw-form-design-editor__palette">
+                            <mt-button
+                                v-for="(control, kind) in catalog?.palette"
+                                :key="kind"
+                                variant="tertiary"
+                                :disabled="busy"
+                                @click="add(kind)"
+                            >
+                                <span class="sw-form-design-editor__tile">
+                                    <mt-icon
+                                        :name="control.icon"
+                                        size="16px"
+                                        decorative
+                                    />
+                                    {{ $t(control.snippet) }}
+                                </span>
+                            </mt-button>
+                        </div>
+                    </section>
+                    <section
+                        v-else
+                        class="sw-form-design-editor__library-content"
+                    >
+                        <h4>{{ design.name }}</h4>
+                        <div class="sw-form-design-editor__outline">
+                            <mt-button
+                                v-for="item in design.rows.flat()"
+                                :key="item.key"
+                                variant="tertiary"
+                                size="small"
+                                :aria-current="item.key === selected ? 'true' : undefined"
+                                @click="selectField(item.key, true)"
+                            >
+                                <mt-icon
+                                    :name="fieldIcon(item.kind)"
+                                    size="14px"
+                                    decorative
+                                />
+                                <span>{{ item.label }}</span>
+                            </mt-button>
+                        </div>
+                    </section>
+                </aside>
+
+                <main
+                    class="sw-form-design-editor__canvas"
+                    :class="{ 'is-desktop': desktopCanvas }"
+                >
+                    <div
+                        v-if="!compact"
+                        class="sw-form-design-editor__toolbar"
+                        role="toolbar"
+                        :aria-label="$t('sw-form-design.canvas')"
+                    >
+                        <div class="sw-form-design-editor__history">
+                            <mt-button
+                                square
+                                size="small"
+                                variant="tertiary"
+                                :disabled="!editable || !canUndo"
+                                :title="$t('sw-form-design.undo')"
+                                :aria-label="$t('sw-form-design.undo')"
+                                @click="undo"
+                            >
+                                <mt-icon
+                                    name="regular-undo-s"
+                                    size="16px"
+                                    decorative
+                                />
+                            </mt-button>
+                            <mt-button
+                                square
+                                size="small"
+                                variant="tertiary"
+                                :disabled="!editable || !canRedo"
+                                :title="$t('sw-form-design.redo')"
+                                :aria-label="$t('sw-form-design.redo')"
+                                @click="redo"
+                            >
+                                <mt-icon
+                                    name="regular-redo-s"
+                                    size="16px"
+                                    decorative
+                                />
+                            </mt-button>
+                        </div>
+                        <mt-segmented-control :actions="devices" />
+                        <mt-button
+                            v-if="!inspectorOpen"
+                            square
+                            size="small"
+                            variant="tertiary"
+                            :aria-label="$t('sw-form-design.settings')"
+                            :title="$t('sw-form-design.settings')"
+                            @click="inspectorOpen = true"
+                        >
+                            <mt-icon
+                                name="regular-sliders-v"
+                                size="16px"
+                                decorative
+                            />
+                        </mt-button>
+                    </div>
+                    <article class="sw-form-design-editor__sheet">
+                        <header class="sw-form-design-editor__heading">
+                            <div class="sw-form-design-editor__document-title">
+                                <h3>{{ design.name }}</h3>
+                                <span>{{ $t('sw-form-design.fieldCount', design.rows.flat().length) }}</span>
+                            </div>
+                            <mt-button
+                                v-if="editable"
+                                square
+                                size="small"
+                                variant="tertiary"
+                                :aria-label="$t('sw-form-design.name')"
+                                @click="editTitle"
+                            >
+                                <mt-icon
+                                    name="regular-pencil-s"
+                                    size="14px"
+                                    decorative
+                                />
+                            </mt-button>
+                        </header>
+                        <div class="sw-form-design-editor__body">
+                            <div
+                                v-for="row in design.rows"
+                                :key="row[0].key"
+                                class="sw-form-design-editor__row"
+                            >
+                                <sw-form-design-field
+                                    v-for="item in row"
+                                    :key="item.key"
+                                    v-droppable="{ dragGroup: draftId, data: item.key, onDrop: move }"
+                                    :field="item"
+                                    :preview-component="catalog?.controls[item.kind]?.previewComponent"
+                                    :drag-group="draftId"
+                                    :desktop="desktopCanvas"
+                                    :type="fieldType(item.kind)"
+                                    :selected="selected === item.key"
+                                    :actions="editable && selected === item.key ? fieldActions : []"
+                                    @select="selectField(item.key)"
+                                    @arrange="arrange"
+                                />
+                            </div>
+                            <mt-empty-state
+                                v-if="!design.rows.length"
+                                centered
+                                icon="regular-file-text"
+                                :headline="$t('sw-form-design.emptyCanvas')"
+                            />
+                        </div>
+                    </article>
+                    <mt-banner
+                        v-if="releaseId"
+                        variant="positive"
+                    >
+                        {{ $t('sw-form-design.release') }} · {{ releaseId }}
+                    </mt-banner>
+                </main>
+
+                <aside
+                    v-if="!compact && inspectorOpen"
+                    class="sw-form-design-editor__inspector"
+                >
+                    <header class="sw-form-design-editor__panel-heading">
+                        <h3>{{ $t(field ? 'sw-form-design.properties' : 'sw-form-design.formSettings') }}</h3>
+                        <span
+                            v-if="field"
+                            class="sw-form-design-editor__field-type"
+                        >
+                            <mt-icon
+                                :name="fieldIcon(field.kind)"
+                                size="14px"
+                                decorative
+                            />
+                            {{ controlLabel(field.kind) }}
+                        </span>
+                        <mt-button
+                            square
+                            variant="tertiary"
+                            size="small"
+                            :aria-label="$t('global.default.close')"
+                            :title="$t('global.default.close')"
+                            @click="inspectorOpen = false"
+                        >
+                            <mt-icon
+                                name="regular-times-s"
+                                size="16px"
+                                decorative
+                            />
+                        </mt-button>
+                    </header>
+                    <sw-form-design-settings
+                        :key="selected"
+                        v-bind="settings"
+                        @update:settings="setFieldSettings"
+                        @label="setLabel"
+                        @placeholder="setPlaceholder"
+                        @required="setRequired"
+                        @arrange="arrange"
+                    />
+                </aside>
+                <mt-modal-root
+                    v-if="compact"
+                    :is-open="mobilePanel === 'settings'"
+                    @change="!$event && (mobilePanel = null)"
+                >
+                    <mt-modal
+                        width="s"
+                        :title="$t(field ? 'sw-form-design.properties' : 'sw-form-design.formSettings')"
+                    >
+                        <sw-form-design-settings
+                            :key="selected"
+                            v-bind="settings"
+                            @update:settings="setFieldSettings"
+                            @label="setLabel"
+                            @placeholder="setPlaceholder"
+                            @required="setRequired"
+                            @arrange="arrange"
+                        />
+                        <template #footer>
+                            <mt-button
+                                variant="primary"
+                                @click="mobilePanel = null"
+                            >
+                                {{ $t('global.default.apply') }}
+                            </mt-button>
+                        </template>
+                    </mt-modal>
+                </mt-modal-root>
+            </div>
+        </div>
+    </template>
+</sw-page>
+{% endblock %}

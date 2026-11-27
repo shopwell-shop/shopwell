@@ -164,6 +164,15 @@ An assigned approver can use the task's `return-targets` and `return` Admin API 
 The approval detail includes return reasons and preserves the decisions from earlier reviews.
 Extensions can narrow the eligible targets using `ApprovalReturnTargetsEvent`.
 
+### Design and publish forms in Administration
+
+Open **Approvals → Form design** to copy a template, edit fields and publish the saved revision.
+The editor reads drafts through the `form_draft` repository and uses separate `form_design:edit` and `form_design:publish` privileges.
+Consumers can pass the published ID to `PublishedFormRegistry::get()` or pin it in an approval form entry.
+Register a `FormControl` with `shopwell.form.control` to add a field blueprint to the palette.
+A control can supply Administration preview and settings component names and implement `getConstraints()` to validate its settings and contribute JSON Schema keywords at save and publication.
+A `PublishedForm` tagged with `shopwell.form.template` contributes a template with a row layout and self-contained field schemas.
+
 ### Published forms and employee approval entries
 
 Register exact JSON Schema releases as `shopwell.form.release` services of type `PublishedForm`.

@@ -1,0 +1,67 @@
+/** @sw-package framework */
+import type { SubContainer } from 'src/global.types';
+import FormDesignApiService from './service/form-design.api.service';
+
+declare global {
+    interface ServiceContainer extends SubContainer<'service'> {
+        formDesignApiService: FormDesignApiService;
+    }
+}
+
+/** @private */
+Shopwell.Service().register(
+    'formDesignApiService',
+    () => new FormDesignApiService(Shopwell.Application.getContainer('init').httpClient, Shopwell.Service('loginService')),
+);
+
+Shopwell.Service('privileges').addPrivilegeMappingEntry({
+    category: 'permissions',
+    parent: null,
+    key: 'form_design',
+    roles: {
+        viewer: { privileges: ['form_draft:read'], dependencies: [] },
+        editor: { privileges: ['form_design:edit'], dependencies: ['form_design.viewer'] },
+    },
+});
+
+Shopwell.Service('privileges').addPrivilegeMappingEntry({
+    category: 'additional_permissions',
+    parent: null,
+    key: 'form_design',
+    roles: {
+        publisher: { privileges: ['form_design:publish'], dependencies: ['form_design.viewer'] },
+    },
+});
+
+/** @private */
+Shopwell.Component.register('sw-form-design-settings', () => import('./component/sw-form-design-settings'));
+/** @private */
+Shopwell.Component.register('sw-form-design-field', () => import('./component/sw-form-design-field'));
+/** @private */
+Shopwell.Component.register('sw-form-design-list', () => import('./page/sw-form-design-list'));
+/** @private */
+Shopwell.Component.register('sw-form-design-editor', () => import('./page/sw-form-design-editor'));
+
+/** @private */
+Shopwell.Module.register('sw-form-design', {
+    type: 'core',
+    name: 'form-design',
+    title: 'sw-form-design.title',
+    color: 'var(--sw-color-module-blue-default)',
+    icon: 'regular-file-text',
+    routes: {
+        index: { component: 'sw-form-design-list', path: 'index', meta: { privilege: 'form_design.viewer' } },
+        create: {
+            component: 'sw-form-design-editor',
+            path: 'create',
+            meta: { privilege: 'form_design.editor', parentPath: 'sw.form.design.index' },
+        },
+        edit: {
+            component: 'sw-form-design-editor',
+            path: 'edit/:id',
+            props: { default: true },
+            meta: { privilege: 'form_design.viewer', parentPath: 'sw.form.design.index' },
+        },
+    },
+    navigation: [{ id: 'sw-form-design', path: 'sw.form.design.index', privilege: 'form_design.viewer' }],
+});

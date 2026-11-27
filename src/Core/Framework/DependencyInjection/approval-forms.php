@@ -25,7 +25,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $file = __DIR__ . '/../ApprovalFlow/Resources/forms/transfer-v1.json';
     $builder->addResource(new FileResource($file));
     $services->set('approval_flow.transfer_form.v1', PublishedForm::class)
-        ->args([(new Filesystem())->readFile($file)])->tag('shopwell.form.release');
+        ->args([(new Filesystem())->readFile($file)])->tag('shopwell.form.release')->tag('shopwell.form.template', ['label' => 'sw-approval-flow.transferForm.title']);
     $services->set('approval_flow.transfer_form_entry', ApprovalFormEntryLoader::class)
         ->args([service(PublishedFormRegistry::class), 'urn:shopwell:form:transfer:1.0.0', 'approval:transfer', '1.0.0', 'sw-approval-flow.transferForm.title'])
         ->tag('approval_flow.business_type_loader')->tag('approval_flow.form_loader');

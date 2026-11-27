@@ -80,6 +80,7 @@ class Framework extends Bundle
         $phpLoader = new PhpFileLoader($container, new FileLocator(__DIR__ . '/DependencyInjection/'));
 
         $phpLoader->load('content-system.php');
+        $phpLoader->load('forms.php');
         $phpLoader->load('approval-flow.php');
         $phpLoader->load('approval-forms.php');
         $phpLoader->load('http_discovery.php');

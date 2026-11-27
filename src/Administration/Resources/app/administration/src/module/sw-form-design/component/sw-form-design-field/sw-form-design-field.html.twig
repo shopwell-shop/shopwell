@@ -1,0 +1,94 @@
+{% block sw_form_design_field %}
+<div
+    class="sw-form-design-editor__field"
+    :class="{ 'is-selected': selected }"
+>
+    <div
+        v-if="desktop || previewComponent"
+        class="sw-form-design-editor__desktop-control"
+        inert
+        aria-hidden="true"
+    >
+        <component
+            :is="previewComponent"
+            v-if="previewComponent"
+            :field="field"
+            :desktop="desktop"
+        />
+        <mt-checkbox
+            v-else-if="type === 'boolean'"
+            :model-value="false"
+            :label="field.label"
+        />
+        <mt-text-field
+            v-else
+            :label="field.label"
+            :required="field.required"
+            :placeholder="field.placeholder || $t('sw-form-design.placeholder')"
+        />
+    </div>
+    <button
+        type="button"
+        class="sw-form-design-editor__select"
+        :class="{ 'is-overlay': desktop || previewComponent }"
+        :aria-label="field.label"
+        :aria-pressed="selected"
+        @click="$emit('select')"
+    >
+        <span
+            v-if="!desktop && !previewComponent"
+            class="sw-form-design-editor__caption"
+        >
+            {{ field.label }}<span
+                v-if="field.required"
+                class="sw-form-design-editor__required"
+                aria-hidden="true"
+            >*</span>
+        </span>
+        <span
+            v-if="!desktop && !previewComponent"
+            class="sw-form-design-editor__hint"
+        >
+            <mt-icon
+                v-if="type === 'boolean'"
+                name="regular-square"
+                size="17px"
+                decorative
+            />
+            <template v-else>{{ field.placeholder || (type === 'integer' || type === 'number' ? '0' : $t('sw-form-design.placeholder')) }}</template>
+        </span>
+    </button>
+    <div
+        v-if="selected && actions.length"
+        class="sw-form-design-editor__field-tools"
+    >
+        <span
+            v-draggable="{ dragGroup, data: field.key }"
+            class="sw-form-design-editor__grip"
+            :title="$t('sw-form-design.drag')"
+        >
+            <mt-icon
+                name="regular-grip-vertical-s"
+                size="14px"
+                decorative
+            />
+        </span>
+        <mt-button
+            v-for="action in actions"
+            :key="action"
+            square
+            size="small"
+            variant="tertiary"
+            :aria-label="$t('sw-form-design.actions.' + action)"
+            :title="$t('sw-form-design.actions.' + action)"
+            @click="$emit('arrange', action)"
+        >
+            <mt-icon
+                :name="actionIcons[action]"
+                size="14px"
+                decorative
+            />
+        </mt-button>
+    </div>
+</div>
+{% endblock %}

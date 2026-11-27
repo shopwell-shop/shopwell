@@ -1,0 +1,78 @@
+{
+    "global": {
+        "entities": {
+            "form_draft": "表单"
+        }
+    },
+    "sw-form-design": {
+        "title": "表单设计",
+        "search": "搜索表单…",
+        "create": "新建表单",
+        "name": "表单名称",
+        "revision": "草稿修订",
+        "loadError": "表单加载失败",
+        "emptyList": "暂无表单",
+        "publish": "发布",
+        "choose": "选择模板",
+        "blank": "空白表单",
+        "untitled": "未命名表单",
+        "fields": "添加字段",
+        "properties": "字段设置",
+        "label": "字段名称",
+        "required": "必填",
+        "emptyCanvas": "添加第一个字段",
+        "saved": "草稿已保存",
+        "published": "已发布第 {revision} 版",
+        "conflict": "草稿已被其他人修改，请重新打开后再编辑。",
+        "saveError": "保存失败，请检查字段名称和布局。",
+        "release": "已发布版本",
+        "controls": {
+            "string": "文本",
+            "integer": "整数",
+            "boolean": "勾选项",
+            "email": "邮箱",
+            "date": "日期",
+            "number": "小数"
+        },
+        "actions": {
+            "earlier": "前移",
+            "later": "后移",
+            "join": "与上一行并排",
+            "split": "独占一行",
+            "remove": "删除字段"
+        },
+        "discard": "放弃未保存的修改？",
+        "outline": "表单结构",
+        "settings": "设置",
+        "formSettings": "表单设置",
+        "layout": "字段布局",
+        "shared": "两栏并排",
+        "full": "独占整行",
+        "placeholder": "请输入",
+        "hint": "提示文字",
+        "devices": {
+            "mobile": "手机",
+            "desktop": "电脑"
+        },
+        "undo": "撤销",
+        "redo": "重做",
+        "drag": "拖动调整顺序",
+        "palette": "控件库",
+        "canvas": "设计画布",
+        "fieldCount": "{count} 个字段",
+        "unsaved": "未保存"
+    },
+    "sw-privileges": {
+        "permissions": {
+            "form_design": {
+                "label": "表单设计"
+            }
+        },
+        "additional_permissions": {
+            "form_design": {
+                "label": "表单设计",
+                "publisher": "发布"
+            }
+        }
+    }
+}

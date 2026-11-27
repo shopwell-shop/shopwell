@@ -65,6 +65,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopwell\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldEnumProviderInterface;
 use Shopwell\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexer;
 use Shopwell\Core\Framework\Demodata\DemodataGeneratorInterface;
+use Shopwell\Core\Framework\Form\Design\FormControl;
 use Shopwell\Core\Framework\Form\PublishedForm;
 use Shopwell\Core\Framework\Increment\AbstractIncrementer;
 use Shopwell\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
@@ -97,6 +98,8 @@ return [
         'shopwellTaggedServiceContractTagContracts' => [
             'approval_flow.node_type_loader' => NodeTypeLoader::class,
             'shopwell.form.release' => PublishedForm::class,
+            'shopwell.form.template' => PublishedForm::class,
+            'shopwell.form.control' => FormControl::class,
             'approval_flow.form_loader' => ApprovalBusinessTypeLoader::class,
             'approval_flow.business_type_loader' => ApprovalBusinessTypeLoader::class,
             'approval_flow.node_compiler' => NodeCompiler::class,

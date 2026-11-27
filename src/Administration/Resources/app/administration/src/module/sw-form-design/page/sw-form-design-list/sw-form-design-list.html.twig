@@ -1,0 +1,76 @@
+{% block sw_form_design_list %}
+<sw-page>
+    <template #search-bar>
+        <sw-search-bar
+            initial-search-type="form_draft"
+            :placeholder="$t('sw-form-design.search')"
+            :type-search-always-in-container="false"
+            @search="onSearch"
+        />
+    </template>
+    <template #smart-bar-header>
+        <h2>{{ $t('sw-form-design.title') }} <span
+            v-if="!loading && !failed"
+            class="sw-page__smart-bar-amount"
+        >({{ total }})</span></h2>
+    </template>
+    <template #smart-bar-actions>
+        <mt-button
+            is="router-link"
+            v-if="acl.can('form_design.editor')"
+            :to="{ name: 'sw.form.design.create' }"
+            variant="primary"
+        >
+            {{ $t('sw-form-design.create') }}
+        </mt-button>
+    </template>
+    <template #content>
+        <div class="sw-form-design-list">
+            <mt-data-table
+                layout="full"
+                :caption="$t('sw-form-design.title')"
+                :data-source="drafts"
+                :columns="columns"
+                :is-loading="loading"
+                :enable-reload="true"
+                :allow-row-selection="false"
+                :disable-search="true"
+                :disable-edit="true"
+                :disable-delete="true"
+                :disable-settings-table="true"
+                :show-outlines="false"
+                :enable-outline-framing="false"
+                :additional-context-buttons="[{ key: 'open', label: $t('global.default.view') }]"
+                :current-page="page"
+                :pagination-limit="limit"
+                :pagination-total-items="total"
+                :pagination-options="[10, 25, 50, 100]"
+                @reload="load"
+                @context-select="$router.push({ name: 'sw.form.design.edit', params: { id: $event.data.id } })"
+                @pagination-current-page-change="paginate($event)"
+                @pagination-limit-change="paginate(1, $event)"
+            >
+                <template #column-name="{ data }">
+                    <router-link :to="{ name: 'sw.form.design.edit', params: { id: data.id } }">
+                        {{ data.name }}
+                    </router-link>
+                </template>
+                <template #empty-state>
+                    <mt-banner
+                        v-if="failed"
+                        variant="critical"
+                    >
+                        {{ $t('sw-form-design.loadError') }}
+                    </mt-banner>
+                    <mt-empty-state
+                        v-else
+                        centered
+                        icon="regular-file-text"
+                        :headline="$t('sw-form-design.emptyList')"
+                    />
+                </template>
+            </mt-data-table>
+        </div>
+    </template>
+</sw-page>
+{% endblock %}

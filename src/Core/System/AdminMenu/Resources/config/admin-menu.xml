@@ -112,6 +112,10 @@
             <title lang="en-GB">My approvals</title>
             <title lang="zh-CN">我的审批</title>
         </menu>
+        <menu id="sw-form-design" position="30" privilege="form_design.viewer">
+            <title lang="en-GB">Form design</title>
+            <title lang="zh-CN">表单设计</title>
+        </menu>
         <menu id="sw-approval-flow-definitions" position="40" privilege="approval_flow_definition.viewer">
             <title lang="en-GB">Flow definitions</title>
             <title lang="zh-CN">流程定义</title>

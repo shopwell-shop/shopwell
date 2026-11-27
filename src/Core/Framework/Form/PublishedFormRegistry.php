@@ -20,7 +20,7 @@ class PublishedFormRegistry
      *
      * @param iterable<PublishedForm> $releases
      */
-    public function __construct(iterable $releases)
+    public function __construct(iterable $releases, private readonly ?FormReleaseStore $store = null)
     {
         $forms = [];
         foreach ($releases as $form) {
@@ -34,6 +34,6 @@ class PublishedFormRegistry
 
     public function get(string $id): PublishedForm
     {
-        return $this->forms[$id] ?? throw FormException::releaseNotFound($id);
+        return $this->forms[$id] ?? $this->store?->findRelease($id) ?? throw FormException::releaseNotFound($id);
     }
 }

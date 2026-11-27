@@ -13,6 +13,19 @@ class FormException extends HttpException
     public const DUPLICATE_RELEASE = 'FORM__DUPLICATE_RELEASE';
     public const RELEASE_NOT_FOUND = 'FORM__RELEASE_NOT_FOUND';
 
+    public const INVALID_DESIGN = 'FORM__INVALID_DESIGN';
+    public const REVISION_CONFLICT = 'FORM__REVISION_CONFLICT';
+
+    public static function invalidDesign(string $reason): self
+    {
+        return new self(Response::HTTP_UNPROCESSABLE_ENTITY, self::INVALID_DESIGN, '{{ reason }}', ['reason' => $reason]);
+    }
+
+    public static function revisionConflict(): self
+    {
+        return new self(Response::HTTP_CONFLICT, self::REVISION_CONFLICT, 'The form draft changed. Reopen it before continuing.');
+    }
+
     public static function invalidRelease(?\Throwable $previous = null): self
     {
         return new self(Response::HTTP_UNPROCESSABLE_ENTITY, self::INVALID_RELEASE, 'A form release must declare an object schema with a nonempty $id.', [], $previous);

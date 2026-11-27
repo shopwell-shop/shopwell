@@ -5157,6 +5157,38 @@
                 "sw_flow_trigger_tree_search"
             ]
         },
+        "sw-form-design-editor": {
+            "file": "module/sw-form-design/page/sw-form-design-editor",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_editor"
+            ]
+        },
+        "sw-form-design-field": {
+            "file": "module/sw-form-design/component/sw-form-design-field",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_field"
+            ]
+        },
+        "sw-form-design-list": {
+            "file": "module/sw-form-design/page/sw-form-design-list",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_list"
+            ]
+        },
+        "sw-form-design-settings": {
+            "file": "module/sw-form-design/component/sw-form-design-settings",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_settings"
+            ]
+        },
         "sw-form-field-renderer": {
             "file": "app/component/form/sw-form-field-renderer",
             "visibility": "private",
