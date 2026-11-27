@@ -136,7 +136,10 @@ function stepAttributes(view: ApprovalNodeView, width: number): NodeMetadata['at
             text: view.summary ?? '',
             fill: view.tone === 'attention' ? ATTENTION : MUTED_TEXT,
             fontSize: 12,
-            textWrap: { width: width - 98, height: 19, ellipsis: true },
+            // X6 measures wrapped SVG text on a canvas, outside the inherited font context.
+            fontFamily: 'system-ui, sans-serif',
+            lineHeight: '18px',
+            textWrap: { width: width - 98, height: 18, ellipsis: true },
         },
         chevron: {
             d: `M ${width - 24} 31 l 5 5 l -5 5`,
@@ -175,6 +178,7 @@ function projectNode(
         attrs: {
             ...attrs,
             ...actions,
+            root: { title: view.summary ?? view.title },
             symbol: {
                 x: terminal ? (width - TERMINAL_WIDTH) / 2 + 12 : 24,
                 y: (NODE_HEIGHT - iconSize) / 2,
@@ -183,7 +187,14 @@ function projectNode(
                 'pointer-events': 'none',
             },
             icon: { 'data-approval-node-icon': view.icon ?? 'regular-square' },
-            body: { ...attrs?.body, role: 'button', tabindex: 0, 'aria-label': view.title, 'data-approval-select': node.id },
+            body: {
+                ...attrs?.body,
+                role: 'button',
+                tabindex: 0,
+                'aria-label': view.title,
+                'aria-description': view.summary,
+                'data-approval-select': node.id,
+            },
         },
         ports: {
             groups: {

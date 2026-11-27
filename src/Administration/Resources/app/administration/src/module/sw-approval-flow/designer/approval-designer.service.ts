@@ -56,6 +56,8 @@ export interface ApprovalAssigneeToggle {
     kind: string;
     version: string;
     labelSnippet: string;
+    /** Short label shown on the canvas. Defaults to the settings label. */
+    summarySnippet?: string;
 }
 
 /** @private */

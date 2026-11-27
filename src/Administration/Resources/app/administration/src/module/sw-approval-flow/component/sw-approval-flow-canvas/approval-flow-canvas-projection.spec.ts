@@ -1,6 +1,12 @@
 /** @sw-package framework */
-import type { ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
+import { createI18n } from 'vue-i18n';
+import organizationZh from 'src/module/sw-organization/snippet/zh.json';
+import approvalZh from '../../snippet/zh.json';
+import type { ApprovalDesignGraph, ApprovalJsonValue } from '../../service/approval-flow-design.api.service';
 import { APPROVAL_BRANCH_ROUTER, branchBendPoints, projectGraph } from './approval-flow-canvas-projection';
+
+jest.mock('../../acl', () => ({}));
+jest.mock('src/module/sw-organization/acl', () => ({}));
 
 const graph: ApprovalDesignGraph = {
     schemaVersion: '1.0.0',
@@ -106,5 +112,68 @@ describe('approval canvas node icons', () => {
             'regular-flag',
         ]);
         expect(nodes[2].attrs?.symbol).toMatchObject({ width: 16, height: 16, 'pointer-events': 'none' });
+    });
+});
+
+describe('approval canvas reviewer summaries', () => {
+    const { t } = createI18n({
+        legacy: false,
+        locale: 'zh',
+        messages: { zh: { ...approvalZh, ...organizationZh, example: { auditor: '审计员' } } },
+    }).global;
+
+    beforeAll(async () => {
+        await import('../../index');
+        await import('src/module/sw-organization');
+        Shopwell.Service('approvalDesignerService').registerAssigneeToggle({
+            kind: 'example:auditor',
+            version: '1.0.0',
+            labelSnippet: 'example.auditor',
+        });
+    });
+
+    function approvalCard(assignees: ApprovalJsonValue[]) {
+        const node = { ...graph.nodes[0], config: { assignees } };
+        const presentation = Shopwell.Service('approvalDesignerService').getNode('core:approval@1.0.0');
+        const view = presentation?.view?.(node, (key, count) => t(key, count ?? 1));
+
+        return projectGraph({ ...graph, nodes: [node], connections: [] }, { [node.id]: { title: '审批', ...view } })
+            .nodes[0];
+    }
+
+    it('shows each selected rule and counts unique configured users and roles', () => {
+        const card = approvalCard([
+            { kind: 'core:users', userIds: ['one', 'two'] },
+            { kind: 'core:users', userIds: ['one'] },
+            { kind: 'acl:roles', version: '1.0.0', options: { roleIds: ['finance'] } },
+            { kind: 'acl:roles', version: '1.0.0', options: { roleIds: ['finance'] } },
+            { kind: 'organization:direct-supervisor', version: '1.0.0', options: {} },
+            { kind: 'organization:department-leaders', version: '1.0.0', options: {} },
+        ]);
+        const summary = '已选 2 人 · 1 个角色 · 直属上级 · 主部门负责人';
+
+        expect(card.attrs?.summary?.text).toBe(summary);
+        expect(card.attrs?.root?.title).toBe(summary);
+        expect(card.attrs?.body?.['aria-description']).toBe(summary);
+    });
+
+    it('uses the registered label for plugins and keeps unrecognised versions visible', () => {
+        const card = approvalCard([
+            { kind: 'core:users' },
+            { kind: 'core:initiator', version: '1.0.0', options: {} },
+            { kind: 'example:auditor', version: '1.0.0', options: {} },
+            { kind: 'organization:direct-supervisor', version: '2.0.0', options: {} },
+        ]);
+
+        expect(card.attrs?.summary?.text).toBe('流程发起人 · 审计员 · 按规则确定审批人');
+    });
+
+    it('keeps the empty-state prompt for an unconfigured draft', () => {
+        const card = approvalCard([
+            { kind: 'core:users' },
+            { kind: 'acl:roles', version: '1.0.0', options: {} },
+        ]);
+
+        expect(card.attrs?.summary?.text).toBe('未设置审批人');
     });
 });

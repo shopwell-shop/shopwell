@@ -17,11 +17,13 @@ Shopwell.Service().registerDecorator('approvalDesignerService', (designer: Servi
         kind: 'organization:department-leaders',
         version: '1.0.0',
         labelSnippet: 'sw-organization.approval.primaryDepartmentLeaders',
+        summarySnippet: 'sw-organization.approval.primaryDepartmentLeadersSummary',
     });
     designer.registerAssigneeToggle({
         kind: 'organization:direct-supervisor',
         version: '1.0.0',
         labelSnippet: 'sw-organization.approval.directSupervisor',
+        summarySnippet: 'sw-organization.approval.directSupervisorSummary',
     });
 
     return designer;

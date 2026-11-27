@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import './acl';
 import './sw-approval-flow-listing.scss';
-import { assigneeSources, isInitiatorSource } from './designer/approval-assignee-sources';
+import { assigneeSummary } from './designer/approval-assignee-sources';
 import ApprovalDesignerService from './designer/approval-designer.service';
 import { registerApprovalParallelNodes } from './designer/approval-parallel.extension';
 import ApprovalFlowApiService from './service/approval-flow.api.service';
@@ -45,6 +45,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
         kind: 'core:initiator',
         version: '1.0.0',
         labelSnippet: 'sw-approval-flow.designer.includeInitiator',
+        summarySnippet: 'sw-approval-flow.designer.initiator',
     });
 
     designer.registerNode('core:start@1.0.0', {
@@ -67,25 +68,11 @@ Shopwell.Service().register('approvalDesignerService', () => {
             emptyAssignees: 'incident',
         }),
         view: (node, translate) => {
-            const sources = assigneeSources(node);
-            const dynamicSources = sources.filter((source) => source.kind !== 'core:users');
-            if (dynamicSources.length) {
-                const onlyInitiator = sources.every(isInitiatorSource);
-
-                return {
-                    tone: 'brand',
-                    summary: translate(
-                        onlyInitiator ? 'sw-approval-flow.designer.initiator' : 'sw-approval-flow.designer.dynamicReviewers',
-                    ),
-                };
-            }
-            const count = new Set(sources.flatMap((source) => source.userIds ?? [])).size;
+            const summary = assigneeSummary(node, designer.getAssigneeToggles(), translate);
 
             return {
-                tone: count ? 'brand' : 'attention',
-                summary: count
-                    ? translate('sw-approval-flow.designer.reviewerCount', count)
-                    : translate('sw-approval-flow.designer.noReviewers'),
+                tone: summary ? 'brand' : 'attention',
+                summary: summary || translate('sw-approval-flow.designer.noReviewers'),
             };
         },
     });

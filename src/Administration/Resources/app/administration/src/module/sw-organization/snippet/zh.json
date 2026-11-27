@@ -2,6 +2,8 @@
   "sw-organization": {
     "approval": {
       "primaryDepartmentLeaders": "发起人主部门负责人参与审批",
+      "primaryDepartmentLeadersSummary": "主部门负责人",
+      "directSupervisorSummary": "直属上级",
       "directSupervisor": "发起人直属上级参与审批"
     },
     "general": {

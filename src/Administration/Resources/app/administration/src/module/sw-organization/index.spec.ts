@@ -16,6 +16,7 @@ describe('sw-organization registration', () => {
             kind: 'organization:direct-supervisor',
             version: '1.0.0',
             labelSnippet: 'sw-organization.approval.directSupervisor',
+            summarySnippet: 'sw-organization.approval.directSupervisorSummary',
         });
     });
 

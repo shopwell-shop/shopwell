@@ -6,6 +6,7 @@ import type { ApprovalBusinessDescriptor, ApprovalJsonValue } from '../../servic
 import {
     assigneeSources,
     reviewerRoleIds,
+    reviewerUserIds,
     withAssigneeSource,
     withReviewerRoles,
 } from '../../designer/approval-assignee-sources';
@@ -54,9 +55,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 .addSorting(Criteria.sort('username', 'ASC'));
         },
         reviewerIds(): string[] {
-            const sources = assigneeSources(this.node).filter((source) => source.kind === 'core:users');
-
-            return [...new Set(sources.flatMap((source) => source.userIds ?? []))];
+            return reviewerUserIds(this.node);
         },
         assigneeToggles(): ApprovalAssigneeToggle[] {
             return this.approvalDesignerService.getAssigneeToggles();

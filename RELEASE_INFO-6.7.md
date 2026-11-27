@@ -77,6 +77,8 @@ Register `DepartmentLeaderAssigneeSource` in the deployment artifact manifest to
 At node entry this source selects all active leaders of the requester's current primary department in an active organization and department.
 The node's existing approval policy governs how many decisions are needed.
 Administration extensions can register an option-free assignee source with `approvalDesignerService.registerAssigneeToggle({ kind, version, labelSnippet })`.
+Set the optional `summarySnippet` to give that source a short canvas label.
+The canvas uses `labelSnippet` when the extension omits it.
 
 ### Assign approvals to the requester's direct supervisor
 

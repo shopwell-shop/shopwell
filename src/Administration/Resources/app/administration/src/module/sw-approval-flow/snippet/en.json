@@ -220,6 +220,7 @@
             "reviewers": "Reviewers",
             "settings": "Node settings",
             "noReviewers": "No approvers selected",
+            "roleCount": "{count} role | {count} roles",
             "reviewerCount": "{count} approver | {count} approvers",
             "approvalPolicy": "Approval policy",
             "outcome": "End result",

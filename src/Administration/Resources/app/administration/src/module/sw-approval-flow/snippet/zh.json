@@ -220,6 +220,7 @@
             "reviewers": "审批人",
             "settings": "节点配置",
             "noReviewers": "未设置审批人",
+            "roleCount": "{count} 个角色",
             "reviewerCount": "已选 {count} 人",
             "approvalPolicy": "审批方式",
             "outcome": "结束结果",
