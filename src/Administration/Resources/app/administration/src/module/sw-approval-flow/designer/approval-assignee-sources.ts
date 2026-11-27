@@ -60,14 +60,14 @@ export function assigneeSummary(
     translate: (key: string, count?: number) => string,
     names?: ApprovalAssigneeNames,
 ): string {
-    const labels = [
-        ...sourceLabels(reviewerUserIds(node), names?.users, (count) =>
-            translate('sw-approval-flow.designer.reviewerCount', count),
-        ),
-        ...sourceLabels(reviewerRoleIds(node), names?.roles, (count) =>
-            translate('sw-approval-flow.designer.roleCount', count),
-        ),
-    ];
+    const labels = sourceLabels(reviewerUserIds(node), names?.users, (count) =>
+        translate('sw-approval-flow.designer.reviewerCount', count),
+    );
+    const roleIds = reviewerRoleIds(node);
+    if (roleIds.some((id) => names?.roles[id])) {
+        labels.push(translate('sw-approval-flow.designer.reviewerRoles'));
+    }
+    labels.push(...sourceLabels(roleIds, names?.roles, (count) => translate('sw-approval-flow.designer.roleCount', count)));
 
     for (const source of assigneeSources(node)) {
         if (source.kind === 'core:users' || isRoleSource(source)) {

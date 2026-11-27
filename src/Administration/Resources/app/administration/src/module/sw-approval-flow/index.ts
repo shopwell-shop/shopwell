@@ -72,6 +72,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
             const summary = assigneeSummary(node, designer.getAssigneeToggles(), translate, names);
 
             return {
+                title: translate('sw-approval-flow.designer.reviewers'),
                 tone: summary ? 'brand' : 'attention',
                 summary: summary || translate('sw-approval-flow.designer.noReviewers'),
             };

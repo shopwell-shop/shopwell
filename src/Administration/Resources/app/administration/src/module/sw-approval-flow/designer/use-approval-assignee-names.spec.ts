@@ -22,6 +22,25 @@ const node: ApprovalDesignGraph['nodes'][number] = {
 };
 
 describe('approval card reviewers', () => {
+    it('distinguishes a fixed member from a named role and a dynamic supervisor rule', () => {
+        const summary = assigneeSummary(
+            {
+                ...node,
+                config: {
+                    assignees: [
+                        { kind: 'core:users', userIds: ['one'] },
+                        { kind: 'acl:roles', version: '1.0.0', options: { roleIds: ['finance'] } },
+                        { kind: 'organization:direct-supervisor', version: '1.0.0' },
+                    ],
+                },
+            },
+            [{ kind: 'organization:direct-supervisor', version: '1.0.0', labelSnippet: 'Supervisor' }],
+            (key) => (key === 'sw-approval-flow.designer.reviewerRoles' ? 'Approver roles' : key),
+            { users: { one: 'Chen' }, roles: { finance: 'Finance' } },
+        );
+        expect(summary).toBe('Chen · Approver roles · Finance · Supervisor');
+    });
+
     it('loads configured reviewers once, keeps dynamic sources and counts unreadable reviewers', async () => {
         const graph = shallowRef<ApprovalDesignGraph>({
             id: 'sample',
