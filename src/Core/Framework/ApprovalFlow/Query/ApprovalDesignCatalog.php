@@ -10,7 +10,7 @@ use Shopwell\Core\Framework\Log\Package;
 /**
  * Projects registered declarations for design tools, without asserting executor or publication availability.
  *
- * @phpstan-type NodeDescriptor array{key: string, type: string, version: string, labelSnippet: string, configurationSchema: string, configurationSchemaId: string, configurationSchemaHash: string, draftConfigurationSchema: string, ports: \stdClass, allowedEffects: list<string>}
+ * @phpstan-type NodeDescriptor array{key: string, type: string, version: string, labelSnippet: string, configurationSchema: string, configurationSchemaId: string, configurationSchemaHash: string, draftConfigurationSchema: string, outputPortsFrom?: string, ports: \stdClass, allowedEffects: list<string>}
  * @phpstan-type BusinessDescriptor array{key: string, type: string, version: string, labelSnippet: string, formSchema: string, formSchemaId: string, formSchemaHash: string}
  *
  * @internal
@@ -46,6 +46,7 @@ class ApprovalDesignCatalog
                 'configurationSchemaHash' => $type->configurationSchemaHash,
                 'draftConfigurationSchema' => $type->draftConfigurationSchema,
                 'ports' => (object) $type->ports,
+                ...($type->outputPortsFrom === null ? [] : ['outputPortsFrom' => $type->outputPortsFrom]),
                 'allowedEffects' => array_map(static fn (NodeEffectType $effect): string => $effect->value, $type->allowedEffects),
             ];
         }

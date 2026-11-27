@@ -19,7 +19,10 @@ use Shopwell\Core\Framework\Log\Package;
 #[Package('framework')]
 class NodeEffectValidator
 {
-    public function validate(NodeTypeSpecification $type, NodeConfiguration $configuration, NodeEffect $effect): void
+    /**
+     * @param array<string, 'input'|'output'>|null $ports Port directions from the verified graph.
+     */
+    public function validate(NodeTypeSpecification $type, NodeConfiguration $configuration, NodeEffect $effect, ?array $ports = null): void
     {
         $kind = $effect->getType();
         $supported = match ($kind) {
@@ -40,8 +43,9 @@ class NodeEffectValidator
             if ($effect->outputPorts === [] || !array_is_list($effect->outputPorts) || \count(array_unique($effect->outputPorts)) !== \count($effect->outputPorts)) {
                 throw ApprovalFlowException::invalidNodeEffect($type->type, $type->version, $kind->value, 'Routing requires a nonempty list of distinct output ports.');
             }
+            $declaredPorts = $ports ?? $type->ports;
             foreach ($effect->outputPorts as $port) {
-                if (($type->ports[$port] ?? null) !== 'output') {
+                if (($declaredPorts[$port] ?? null) !== 'output') {
                     throw ApprovalFlowException::invalidNodeEffect($type->type, $type->version, $kind->value, 'Routing selected an undeclared output port.');
                 }
             }

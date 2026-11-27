@@ -365,6 +365,10 @@
                             ]
                         }
                     },
+                    "outputPortsFrom": {
+                        "type": "string",
+                        "description": "Configuration list whose entries contribute output ports by their stable id."
+                    },
                     "allowedEffects": {
                         "type": "array",
                         "items": {

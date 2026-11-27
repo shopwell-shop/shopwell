@@ -14,6 +14,7 @@ export interface ApprovalNodeDescriptor {
     configurationSchemaHash: string;
     draftConfigurationSchema: string;
     ports: Record<string, 'input' | 'output'>;
+    outputPortsFrom?: string;
     allowedEffects: ('advance' | 'requestApproval' | 'complete' | 'openScope' | 'callSubflow' | 'wait')[];
 }
 

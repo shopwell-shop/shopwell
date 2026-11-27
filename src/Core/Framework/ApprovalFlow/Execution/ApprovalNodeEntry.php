@@ -48,7 +48,7 @@ class ApprovalNodeEntry
             throw ApprovalFlowException::releaseVerificationFailed($release->graph->releaseId, 'nodePlanJson/nodes/' . $node['index'] . '/configuration');
         }
 
-        return $this->evaluate($type, $configuration, $context);
+        return $this->evaluate($type, $configuration, $context, $node['ports']);
     }
 
     /**
@@ -60,13 +60,16 @@ class ApprovalNodeEntry
         $json = json_encode($node->config, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION);
         $configuration = $this->configurations->compile($type->type, $type->version, $json, '/nodes/' . $index . '/config');
 
-        return $this->evaluate($type, $configuration, $context);
+        return $this->evaluate($type, $configuration, $context, array_column($node->ports, 'direction', 'id'));
     }
 
-    private function evaluate(NodeTypeSpecification $type, NodeConfiguration $configuration, NodeExecutionContext $context): NodeEffect
+    /**
+     * @param array<string, 'input'|'output'> $ports
+     */
+    private function evaluate(NodeTypeSpecification $type, NodeConfiguration $configuration, NodeExecutionContext $context, array $ports): NodeEffect
     {
         $effect = $this->executors->get($type->type, $type->version)->enter($configuration, $context);
-        $this->effects->validate($type, $configuration, $effect);
+        $this->effects->validate($type, $configuration, $effect, $ports);
 
         return $effect;
     }

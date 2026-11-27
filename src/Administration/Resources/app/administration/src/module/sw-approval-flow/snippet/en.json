@@ -209,6 +209,9 @@
             },
             "locateDiagnostic": "Show on canvas",
             "diagnostics": {
+                "invalid_port_list": "Configure branches as a list.",
+                "invalid_output_id": "Each branch needs its own output ID.",
+                "branch_output_connection": "Connect this branch to one next step.",
                 "parallel_split_pair": "The parallel split needs a matching join.",
                 "parallel_split_output": "Connect one branch to this parallel output.",
                 "parallel_join_output": "Connect the parallel join to one following step.",

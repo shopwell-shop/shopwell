@@ -209,6 +209,9 @@
             },
             "locateDiagnostic": "在画布中定位",
             "diagnostics": {
+                "invalid_port_list": "分支配置需要使用列表。",
+                "invalid_output_id": "每条分支需要独立的出口标识。",
+                "branch_output_connection": "请为这个分支连接一个后续节点。",
                 "parallel_split_pair": "并行分支缺少对应的汇聚节点。",
                 "parallel_split_output": "请为该出口连接一条分支。",
                 "parallel_join_output": "请为汇聚节点连接一个后续步骤。",

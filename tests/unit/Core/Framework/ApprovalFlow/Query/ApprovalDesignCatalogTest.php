@@ -48,6 +48,7 @@ class ApprovalDesignCatalogTest extends TestCase
             static::assertSame(hash('sha256', ExpenseDesignNodeLoader::SCHEMA), $type['configurationSchemaHash']);
             static::assertSame(['advance'], $type['allowedEffects']);
             static::assertSame('{}', json_encode($type['ports'], \JSON_THROW_ON_ERROR));
+            static::assertSame('routes', $type['outputPortsFrom'] ?? null);
             static::assertArrayNotHasKey('source', $type);
         }
         static::assertSame('expense:claim@1.0.0', $response['businessTypes'][0]['key']);
@@ -76,7 +77,7 @@ JSON;
 
     public function load(): array
     {
-        return [new NodeTypeSpecification('expense:review', $this->version, 'expense.review', '/private/plugin/expense.yaml', self::SCHEMA, [], [NodeEffectType::Advance], '{"$id":"urn:expense:review","type":"object","properties":{}}')];
+        return [new NodeTypeSpecification('expense:review', $this->version, 'expense.review', '/private/plugin/expense.yaml', self::SCHEMA, [], [NodeEffectType::Advance], '{"$id":"urn:expense:review","type":"object","properties":{}}', outputPortsFrom: 'routes')];
     }
 }
 

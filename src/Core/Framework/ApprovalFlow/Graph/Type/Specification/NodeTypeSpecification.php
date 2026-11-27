@@ -42,6 +42,7 @@ final readonly class NodeTypeSpecification
         array $ports,
         array $allowedEffects,
         ?string $draftConfigurationSchema = null,
+        public ?string $outputPortsFrom = null,
     ) {
         if (!preg_match('/^[a-z][a-z0-9_-]*:[a-z][a-zA-Z0-9_-]*$/D', $type)) {
             throw ApprovalFlowException::invalidNodeType($source, 'type must be a namespaced identifier');
@@ -57,6 +58,9 @@ final readonly class NodeTypeSpecification
             $validatedPorts[$id] = $direction;
         }
         $this->ports = $validatedPorts;
+        if ($outputPortsFrom === '') {
+            throw ApprovalFlowException::invalidNodeType($source, 'outputPortsFrom must name a configuration property');
+        }
 
         if ($allowedEffects === [] || !array_is_list($allowedEffects)) {
             throw ApprovalFlowException::invalidNodeType($source, 'allowedEffects must be a nonempty list of unique effect types');

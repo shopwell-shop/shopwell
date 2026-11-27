@@ -103,6 +103,7 @@ class GraphDiagnostics
         if (!$report->isWritable()) {
             return $report;
         }
+        array_push($violations, ...$this->branchConnectionViolations($payload->nodes, $connectionAnalysis['portConnections']));
         foreach ($this->topologyValidators as $validator) {
             foreach ($validator->validate($payload) as $violation) {
                 $violations[] = $violation;
@@ -145,6 +146,14 @@ class GraphDiagnostics
                     throw ApprovalFlowException::invalidNodeType($specification->source, 'configuration schema cannot be evaluated', $exception);
                 }
             }
+            $declaredPorts = $specification->ports ?? [];
+            if ($specification?->outputPortsFrom !== null) {
+                $property = $specification->outputPortsFrom;
+                $entries = property_exists($node->config, $property) ? $node->config->{$property} : [];
+                $configPath = $path . '/config/' . str_replace(['~', '/'], ['~0', '~1'], $property);
+                $declaredPorts += $this->configuredOutputs($entries, $declaredPorts, $configPath, $violations);
+            }
+
             $nodePorts = [];
             foreach ($node->ports as $portIndex => $port) {
                 $portPath = $path . '/ports/' . $portIndex;
@@ -152,11 +161,11 @@ class GraphDiagnostics
                     $violations[] = new GraphViolation(ViolationCategory::Structure, 'duplicate_port', $portPath . '/id', 'Duplicate port id ' . $port->id . '.');
                 }
                 $nodePorts[$port->id] = $port;
-                if ($specification !== null && ($specification->ports[$port->id] ?? null) !== $port->direction) {
+                if ($specification !== null && ($declaredPorts[$port->id] ?? null) !== $port->direction) {
                     $violations[] = new GraphViolation(ViolationCategory::Structure, 'invalid_port', $portPath, 'Port does not match the exact node declaration.');
                 }
             }
-            if ($specification !== null && array_diff(array_keys($specification->ports), array_keys($nodePorts)) !== []) {
+            if ($specification !== null && array_diff(array_keys($declaredPorts), array_keys($nodePorts)) !== []) {
                 $violations[] = new GraphViolation(ViolationCategory::Structure, 'missing_port', $path . '/ports', 'Declared ports are missing.');
             }
             $ports[$node->id] = $nodePorts;
@@ -167,11 +176,38 @@ class GraphDiagnostics
     }
 
     /**
+     * @param array<string, 'input'|'output'> $fixedPorts
+     * @param list<GraphViolation> $violations
+     *
+     * @return array<string, 'output'>
+     */
+    private function configuredOutputs(mixed $entries, array $fixedPorts, string $path, array &$violations): array
+    {
+        if (!\is_array($entries) || !array_is_list($entries)) {
+            $violations[] = new GraphViolation(ViolationCategory::Structure, 'invalid_port_list', $path, 'Configured outputs must be a list.');
+
+            return [];
+        }
+
+        $outputs = [];
+        foreach ($entries as $index => $entry) {
+            $id = $entry instanceof \stdClass ? ($entry->id ?? null) : null;
+            if (!\is_string($id) || $id === '' || isset($fixedPorts[$id]) || isset($outputs[$id])) {
+                $violations[] = new GraphViolation(ViolationCategory::Structure, 'invalid_output_id', $path . '/' . $index . '/id', 'Each configured output needs a distinct, nonempty port ID.');
+                continue;
+            }
+            $outputs[$id] = 'output';
+        }
+
+        return $outputs;
+    }
+
+    /**
      * @param list<Connection> $connections
      * @param array<string, Node> $nodes
      * @param array<string, array<string, Port>> $ports
      *
-     * @return array{adjacency: array<string, list<string>>, reverse: array<string, list<string>>, violations: list<GraphViolation>}
+     * @return array{adjacency: array<string, list<string>>, reverse: array<string, list<string>>, portConnections: array<string, array<string, int>>, violations: list<GraphViolation>}
      */
     private function analyzeConnections(array $connections, array $nodes, array $ports): array
     {
@@ -212,7 +248,28 @@ class GraphDiagnostics
             array_push($violations, ...$this->extensionViolations($connection->extensions, $path . '/extensions'));
         }
 
-        return ['adjacency' => $adjacency, 'reverse' => $reverse, 'violations' => $violations];
+        return ['adjacency' => $adjacency, 'reverse' => $reverse, 'portConnections' => $portConnections, 'violations' => $violations];
+    }
+
+    /**
+     * @param list<Node> $nodes
+     * @param array<string, array<string, int>> $portConnections
+     *
+     * @return \Generator<int, GraphViolation>
+     */
+    private function branchConnectionViolations(array $nodes, array $portConnections): \Generator
+    {
+        $types = $this->nodeTypes->all();
+        foreach ($nodes as $index => $node) {
+            if ($types[$node->type . '@' . $node->typeVersion]->outputPortsFrom === null) {
+                continue;
+            }
+            foreach ($node->ports as $portIndex => $port) {
+                if ($port->direction === 'output' && ($portConnections[$node->id][$port->id] ?? 0) !== 1) {
+                    yield new GraphViolation(ViolationCategory::Draft, 'branch_output_connection', '/nodes/' . $index . '/ports/' . $portIndex, 'Connect this branch to exactly one destination.');
+                }
+            }
+        }
     }
 
     /**

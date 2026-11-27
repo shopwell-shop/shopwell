@@ -29,13 +29,14 @@ class YamlNodeTypeLoaderTest extends TestCase
         $directory = sys_get_temp_dir() . '/approval-node-label-' . bin2hex(random_bytes(8));
         $filesystem->mkdir($directory);
         $filesystem->dumpFile($directory . '/node.json', '{"$id":"urn:test:node","type":"object"}');
-        $filesystem->dumpFile($directory . '/node.yaml', "type: test:node\nversion: 1.0.0\nlabelSnippet: ''\nconfigurationSchema: node.json\nports: {in: input}\nallowedEffects: [advance]");
+        $filesystem->dumpFile($directory . '/node.yaml', "type: test:node\nversion: 1.0.0\nlabelSnippet: ''\nconfigurationSchema: node.json\nports: {in: input}\noutputPortsFrom: branches\nallowedEffects: [advance]");
         $loader = new YamlNodeTypeLoader($filesystem, [new NodeTypeSourceDirectory('test', $directory)]);
 
         try {
             $types = $loader->load();
             static::assertCount(1, $types);
             static::assertSame('', $types[0]->labelSnippet);
+            static::assertSame('branches', $types[0]->outputPortsFrom);
         } finally {
             $filesystem->remove($directory);
         }

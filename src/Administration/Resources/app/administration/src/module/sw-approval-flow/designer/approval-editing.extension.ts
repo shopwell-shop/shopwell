@@ -1,7 +1,8 @@
 /** @sw-package framework */
 import type { CanvasExtension } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
-import type { ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import { configuredNodePorts } from './approval-node-ports';
+import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
 import { canConnect } from './approval-editor-session';
 import type { ApprovalDesignConnection, ApprovalDesignNode } from './approval-editor-session';
 
@@ -73,6 +74,26 @@ function insertNode(
     connection.targetPort = input.id;
 }
 
+function setConfiguration(
+    document: ApprovalDesignGraph,
+    { id, config }: ApprovalEditPayloads['approval:set-configuration'],
+    descriptors: ReadonlyMap<string, ApprovalNodeDescriptor>,
+): void {
+    const node = document.nodes.find((item) => item.id === id);
+    if (!node) {
+        return;
+    }
+
+    const descriptor = descriptors.get(`${node.type}@${node.typeVersion}`);
+    if (descriptor?.outputPortsFrom) {
+        const fixed = node.ports.filter((port) => Object.hasOwn(descriptor.ports, port.id));
+        node.ports = configuredNodePorts(descriptor, config, fixed);
+        const ports = new Set(node.ports.map((port) => port.id));
+        document.connections = document.connections.filter((edge) => edge.source !== id || ports.has(edge.sourcePort));
+    }
+    node.config = config;
+}
+
 function removeNode(document: ApprovalDesignGraph, id: string): void {
     const incoming = document.connections.filter((edge) => edge.target === id);
     const outgoing = document.connections.filter((edge) => edge.source === id);
@@ -102,6 +123,7 @@ export const APPROVAL_EDITING = 'approval:editing';
 /** @private */
 export function createApprovalEditing(
     canRemoveNode: (node: ApprovalDesignNode) => boolean,
+    descriptors: ReadonlyMap<string, ApprovalNodeDescriptor>,
 ): CanvasExtension<ApprovalDesignGraph> {
     return {
         name: APPROVAL_EDITING,
@@ -168,12 +190,7 @@ export function createApprovalEditing(
                 document.connections = document.connections.filter((item) => item.id !== id);
             });
 
-            register('approval:set-configuration', (document, { id, config }) => {
-                const node = document.nodes.find((item) => item.id === id);
-                if (node) {
-                    node.config = config;
-                }
-            });
+            register('approval:set-configuration', (document, payload) => setConfiguration(document, payload, descriptors));
 
             register('approval:set-business', (document, { type, formSchemaId }) => {
                 const start = document.nodes.find((node) => node.type === 'core:start');

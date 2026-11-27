@@ -85,6 +85,7 @@ class ApprovalReleaseLoader
                 'authoredJson' => json_encode($node->config, $flags),
                 'compiledJson' => json_encode($plan->nodes[$index]->configuration, $flags),
                 'index' => $index,
+                'ports' => array_column($node->ports, 'direction', 'id'),
             ];
         }
 

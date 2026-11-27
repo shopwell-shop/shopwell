@@ -78,6 +78,14 @@ Approval and Process definitions are available under the Approval menu.
 - `approval_flow.node_type_loader` requires services implementing `NodeTypeLoader`; the same contract is registered in static analysis.
 - `ApprovalFlowException` supplies stable error codes and source-aware declaration failures.
 
+A declaration can set `outputPortsFrom: branches` to add an output port for each entry in `config.branches`.
+Choose a stable string `id` per entry, distinct from the fixed ports and the other entries on that node.
+For example, a purchasing plugin can use `[{"id":"equipment","label":"Capital expenditure"}]` and return `new AdvanceEffect(['equipment'])`.
+An editor can change the label or the entry's position while keeping the outgoing connection's `sourcePort`.
+A fixed output such as `fallback` is declared in the existing `ports` map.
+The node executor determines which output to select.
+Every output of a node using `outputPortsFrom` needs exactly one connection at publication.
+
 A consumer cannot infer executability or authorization from the presence of a declaration.
 Loaders must be deterministic for the lifetime of the compiled container; there is no request-time registration or hot replacement API.
 The Registry caches only a complete successful load and never exposes a partially loaded catalogue.

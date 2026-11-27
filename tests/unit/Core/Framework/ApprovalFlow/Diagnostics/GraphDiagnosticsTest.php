@@ -70,6 +70,41 @@ class GraphDiagnosticsTest extends TestCase
         yield 'invalid filled configuration' => ['"emptyAssignees": "incident"', '"emptyAssignees": null', 'schema_enum', '/nodes/1/config/emptyAssignees'];
     }
 
+    #[DataProvider('configuredOutputs')]
+    public function testConfiguredOutputsMustHaveDistinctIdsAndDestinations(string $rules, ?string $code, bool $writable): void
+    {
+        $loader = new class implements NodeTypeLoader {
+            public function load(): array
+            {
+                return [new NodeTypeSpecification('purchase:budget', '1.0.0', 'purchase.budget', 'purchase:budget.yaml', '{"$id":"urn:purchase:budget","type":"object"}', ['in' => 'input'], [NodeEffectType::Advance], outputPortsFrom: 'rules')];
+            }
+        };
+        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(GraphFixture::json()));
+        $node = $graph->nodes[1];
+        $node->type = 'purchase:budget';
+        $node->config = (object) ['rules' => json_decode($rules, flags: \JSON_THROW_ON_ERROR)];
+        if ($code === 'branch_output_connection') {
+            $extra = clone $node->ports[1];
+            $extra->id = 'other';
+            $node->ports[] = $extra;
+        }
+
+        $report = GraphFixture::diagnostics([$loader])->analyzePayload($graph);
+
+        static::assertSame($writable, $report->isWritable());
+        static::assertSame($code, $report->violations[0]->code ?? null);
+    }
+
+    public static function configuredOutputs(): iterable
+    {
+        yield 'configured output reaches the end' => ['[{"id":"out"}]', null, true];
+        yield 'present null is not a list' => ['null', 'invalid_port_list', false];
+        yield 'IDs cannot overwrite a fixed input' => ['[{"id":"in"}]', 'invalid_output_id', false];
+        yield 'two conditions claim the same output' => ['[{"id":"out"},{"id":"out"}]', 'invalid_output_id', false];
+        yield 'an output was removed from the configuration only' => ['[]', 'invalid_port', false];
+        yield 'unconnected output can be saved in a draft' => ['[{"id":"out"},{"id":"other"}]', 'branch_output_connection', true];
+    }
+
     public function testCompleteLinearGraphHasNoGraphViolations(): void
     {
         $graph = GraphFixture::codec()->decodeDraft(GraphFixture::json());

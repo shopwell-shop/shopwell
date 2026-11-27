@@ -3,7 +3,7 @@ import { effectScope } from 'vue';
 import ApprovalDesignerService from './approval-designer.service';
 import { APPROVAL_NODE_STEP } from './approval-editing.extension';
 import { canConnect, useApprovalEditorSession } from './approval-editor-session';
-import type { ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
 
 function document(): ApprovalDesignGraph {
     return {
@@ -29,6 +29,65 @@ function document(): ApprovalDesignGraph {
 }
 
 describe('approval editor session', () => {
+    it('keeps destinations through branch renames and reordering, and undoes branch removal with its link', () => {
+        const designer = new ApprovalDesignerService();
+        const descriptor: ApprovalNodeDescriptor = {
+            key: 'purchase:budget@1.0.0',
+            type: 'purchase:budget',
+            version: '1.0.0',
+            labelSnippet: 'purchase.budget',
+            configurationSchema: '{}',
+            draftConfigurationSchema: '{}',
+            configurationSchemaId: 'purchase:budget',
+            configurationSchemaHash: '',
+            ports: { in: 'input', fallback: 'output' },
+            outputPortsFrom: 'rules',
+            allowedEffects: ['advance'],
+        };
+        designer.registerNode(descriptor.key, {
+            settingsComponent: 'purchase-budget-settings',
+            initialConfiguration: () => ({ rules: [{ id: 'office' }, { id: 'equipment' }] }),
+        });
+        const graph = document();
+        const route = designer.createNode(descriptor, { x: 0, y: 0 });
+        graph.nodes.push(route);
+        graph.connections = ['office', 'equipment'].map((id, i) => ({
+            id,
+            source: route.id,
+            sourcePort: id,
+            target: graph.nodes[i].id,
+            targetPort: 'in',
+            condition: { kind: 'always' },
+            extensions: {},
+        }));
+        const session = designer.createSession(graph, {}, [descriptor]);
+        const setRules = (rules: { id: string; label: string }[]) =>
+            session.execute('approval:set-configuration', { id: route.id, config: { rules } });
+        const equipment = { id: 'equipment', label: 'Capital expenditure' };
+        const office = { id: 'office', label: 'Office supplies' };
+
+        expect(route.ports.map((port) => port.id)).toEqual([
+            'in',
+            'fallback',
+            'office',
+            'equipment',
+        ]);
+        expect(setRules([equipment, office])).toBe(true);
+        const reordered = session.getState().document;
+        expect(reordered.nodes.at(-1)?.ports.map((port) => port.id)).toEqual([
+            'in',
+            'fallback',
+            'equipment',
+            'office',
+        ]);
+        expect(reordered.connections).toEqual(graph.connections);
+        expect(setRules([office])).toBe(true);
+        expect(session.getState().document.connections).toEqual([graph.connections[0]]);
+        session.undo();
+        expect(session.getState().document).toEqual(reordered);
+        session.dispose();
+    });
+
     it('undoes a move without losing the node configuration', () => {
         const scope = effectScope();
         const designer = new ApprovalDesignerService();

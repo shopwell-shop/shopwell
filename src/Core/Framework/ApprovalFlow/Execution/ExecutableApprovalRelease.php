@@ -8,7 +8,7 @@ use Shopwell\Core\Framework\Log\Package;
 /**
  * The control-flow index and frozen node inputs verified for the current command.
  *
- * @phpstan-type NodeInput array{type: string, version: string, authoredJson: string, compiledJson: string, index: int}
+ * @phpstan-type NodeInput array{type: string, version: string, authoredJson: string, compiledJson: string, index: int, ports: array<string, 'input'|'output'>}
  *
  * @internal
  *

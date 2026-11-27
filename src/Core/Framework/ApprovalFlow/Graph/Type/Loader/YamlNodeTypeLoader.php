@@ -17,7 +17,7 @@ use Symfony\Component\Yaml\Yaml;
 #[Package('framework')]
 class YamlNodeTypeLoader implements NodeTypeLoader
 {
-    private const FIELDS = ['type', 'version', 'labelSnippet', 'configurationSchema', 'draftConfigurationSchema', 'ports', 'allowedEffects'];
+    private const FIELDS = ['type', 'version', 'labelSnippet', 'configurationSchema', 'draftConfigurationSchema', 'ports', 'allowedEffects', 'outputPortsFrom'];
 
     /**
      * @param list<NodeTypeSourceDirectory> $directories
@@ -82,6 +82,11 @@ class YamlNodeTypeLoader implements NodeTypeLoader
             }
         }
 
+        $outputPortsFrom = $data['outputPortsFrom'] ?? null;
+        if ($outputPortsFrom !== null && !\is_string($outputPortsFrom)) {
+            throw ApprovalFlowException::invalidNodeType($source, 'outputPortsFrom must name a configuration property');
+        }
+
         $effects = $data['allowedEffects'] ?? null;
         if (!\is_array($effects) || $effects === [] || !array_is_list($effects)) {
             throw ApprovalFlowException::invalidNodeType($source, 'allowedEffects must be a nonempty list of effect types');
@@ -116,6 +121,7 @@ class YamlNodeTypeLoader implements NodeTypeLoader
             $ports,
             $allowedEffects,
             $draftSchema,
+            $outputPortsFrom,
         );
     }
 }

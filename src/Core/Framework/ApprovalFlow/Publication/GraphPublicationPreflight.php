@@ -50,6 +50,7 @@ class GraphPublicationPreflight
                 'configurationSchemaHash' => $type->configurationSchemaHash,
                 'configurationSchema' => $type->configurationSchema,
                 'ports' => $declaredPorts,
+                ...($type->outputPortsFrom === null ? [] : ['outputPortsFrom' => $type->outputPortsFrom]),
                 'allowedEffects' => $allowedEffects,
             ];
         }

@@ -1,6 +1,7 @@
 /** @sw-package framework */
 import { CanvasEditorSession } from 'src/core/canvas-editor/canvas-editor-session';
 import type { CanvasExtension, CanvasSessionOptions } from 'src/core/canvas-editor/canvas-extension.types';
+import { configuredNodePorts } from './approval-node-ports';
 import { APPROVAL_EDITING, createApprovalEditing } from './approval-editing.extension';
 import type {
     ApprovalDesignGraph,
@@ -101,10 +102,18 @@ export default class ApprovalDesignerService {
         this.extensions.set(extension.name, extension);
     }
 
-    createSession(document: ApprovalDesignGraph, options: CanvasSessionOptions): CanvasEditorSession<ApprovalDesignGraph> {
+    createSession(
+        document: ApprovalDesignGraph,
+        options: CanvasSessionOptions,
+        nodeTypes: ApprovalNodeDescriptor[] = [],
+    ): CanvasEditorSession<ApprovalDesignGraph> {
         const session = new CanvasEditorSession(document, options);
+        const descriptors = new Map(nodeTypes.map((type) => [type.key, type]));
         session.install(
-            createApprovalEditing((node) => this.getNode(`${node.type}@${node.typeVersion}`)?.removable !== false),
+            createApprovalEditing(
+                (node) => this.getNode(`${node.type}@${node.typeVersion}`)?.removable !== false,
+                descriptors,
+            ),
         );
 
         for (const extension of this.extensions.values()) {
@@ -128,18 +137,20 @@ export default class ApprovalDesignerService {
 
     createNode(descriptor: ApprovalNodeDescriptor, position: ApprovalDesignGraph['nodes'][number]['position']) {
         const presentation = this.presentations.get(descriptor.key);
+        const config = presentation?.initialConfiguration() ?? {};
+        const fixed = Object.entries(descriptor.ports).map(([id, direction]) => ({
+            id,
+            direction,
+            channel: 'control' as const,
+            cardinality: presentation?.portCardinality?.[id] ?? 'one',
+        }));
 
         return {
             id: Shopwell.Utils.createId(),
             type: descriptor.type,
             typeVersion: descriptor.version,
-            config: presentation?.initialConfiguration() ?? {},
-            ports: Object.entries(descriptor.ports).map(([id, direction]) => ({
-                id,
-                direction,
-                channel: 'control' as const,
-                cardinality: presentation?.portCardinality?.[id] ?? 'one',
-            })),
+            config,
+            ports: configuredNodePorts(descriptor, config, fixed),
             position,
             extensions: {},
         };

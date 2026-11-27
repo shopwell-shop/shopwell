@@ -86,6 +86,12 @@ Register `DirectSupervisorAssigneeSource` in the deployment artifact manifest to
 At node entry, this source follows the reporting line on the requester's current primary membership, including supervisors in another department of the same organization.
 A missing supervisor, a disabled supervisor account, or an inactive department or organization contributes no reviewer.
 
+### Declare configurable outputs for approval nodes
+
+Approval node declarations can set `outputPortsFrom` to a configuration list such as `branches`.
+Each entry's `id` identifies its outgoing connection across renames and reordering.
+The design catalog exposes the property to editors, and publication checks that every output of the node has one destination.
+
 ### Preview approval routes before publication
 
 Designers can trace an unsaved transfer flow using a sample requester, amount and currency.

@@ -287,7 +287,7 @@ export default Shopwell.Component.wrapComponentConfig({
                     ? (JSON.parse(draft.graphJson) as ApprovalDesignGraph)
                     : createApprovalDesignGraph(catalog, this.approvalDesignerService);
                 this.load(
-                    this.approvalDesignerService.createSession(graph, { canEdit: () => !this.readOnly }),
+                    this.approvalDesignerService.createSession(graph, { canEdit: () => !this.readOnly }, catalog.nodeTypes),
                     draft !== null,
                 );
                 if (draft) {

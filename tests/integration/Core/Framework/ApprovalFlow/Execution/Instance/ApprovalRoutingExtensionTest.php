@@ -12,12 +12,14 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\AdvanceEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\NodeExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\NodeExecutionContext;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\NodeEffectType;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Registry\NodeTypeRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Specification\NodeTypeSpecification;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\NodeConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRoutePreview;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
@@ -43,7 +45,7 @@ class ApprovalRoutingExtensionTest extends TestCase
     use KernelTestBehaviour;
 
     #[DataProvider('amounts')]
-    public function testAnExtensionSelectsThePublishedOutputFromTheFrozenRequest(int $amount, string $reviewNode): void
+    public function testAnExtensionSelectsThePublishedOutputFromTheFrozenRequest(int $amount, string $reviewNode, bool $reverseBranches): void
     {
         $kernel = static::getContainer();
         $connection = $kernel->get(Connection::class);
@@ -57,11 +59,16 @@ class ApprovalRoutingExtensionTest extends TestCase
                 $container->register(AmountRouteCompiler::class)->addTag('approval_flow.node_compiler');
                 $container->register(AmountRouteExecutor::class)->addTag('approval_flow.node_executor');
                 $container->getDefinition(NodeTypeRegistry::class)->setPublic(true);
+                $container->getDefinition(ApprovalRoutePreview::class)->setPublic(true);
             });
             $dispatcher = new EventDispatcher();
             $dispatcher->addSubscriber(new PaymentTransferApprovalBindingSubscriber($runtime->get(NodeTypeRegistry::class)));
             $runtime->set('event_dispatcher', $dispatcher);
-            $releaseId = ApprovalRuntimeFixture::publish($runtime, $runtime, $this->graph($reviewer));
+            $graph = $this->graph($reviewer, $reverseBranches);
+            $preview = $runtime->get(ApprovalRoutePreview::class)->preview(new DraftGraph($graph), new NodeExecutionContext(json_encode(['amount' => $amount], \JSON_THROW_ON_ERROR), initiatorId: $reviewer));
+            static::assertSame(['start', 'route', $reviewNode, 'end'], array_column($preview, 'nodeId'));
+
+            $releaseId = ApprovalRuntimeFixture::publish($runtime, $runtime, $graph);
             $bindings = $runtime->get(ApprovalBindingService::class);
             $bindings->save('payment:transfer', '1.0.0', $releaseId, 0, Context::createDefaultContext());
             $bindings->activate('payment:transfer', 1, 0, Context::createDefaultContext());
@@ -98,17 +105,32 @@ class ApprovalRoutingExtensionTest extends TestCase
 
     public static function amounts(): iterable
     {
-        yield 'ordinary transfer' => [100, 'review'];
-        yield 'large transfer' => [2000, 'high-review'];
+        yield 'ordinary transfer' => [100, 'review', false];
+        yield 'ordinary transfer after reordering branches' => [100, 'review', true];
+        yield 'large transfer' => [2000, 'high-review', false];
+        yield 'large transfer after reordering branches' => [2000, 'high-review', true];
     }
 
-    private function graph(string $reviewer): string
+    private function graph(string $reviewer, bool $reverseBranches): string
     {
         $graph = json_decode(str_replace('finance-user', $reviewer, GraphFixture::json()), flags: \JSON_THROW_ON_ERROR);
         static::assertInstanceOf(\stdClass::class, $graph);
         static::assertIsArray($graph->nodes);
         static::assertIsArray($graph->connections);
-        $route = json_decode('{"id":"route","type":"example:amount-route","typeVersion":"1.0.0","config":{"threshold":1000},"ports":[{"id":"in","direction":"input","channel":"control","cardinality":"one"},{"id":"low","direction":"output","channel":"control","cardinality":"one"},{"id":"high","direction":"output","channel":"control","cardinality":"one"}],"position":{"x":0,"y":100},"extensions":{}}', flags: \JSON_THROW_ON_ERROR);
+        $branchIds = $reverseBranches ? ['high', 'low'] : ['low', 'high'];
+        $ports = [['id' => 'in', 'direction' => 'input', 'channel' => 'control', 'cardinality' => 'one']];
+        foreach ($branchIds as $id) {
+            $ports[] = ['id' => $id, 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'];
+        }
+        $route = (object) [
+            'id' => 'route',
+            'type' => 'example:amount-route',
+            'typeVersion' => '1.0.0',
+            'config' => ['threshold' => 1000, 'branches' => array_map(static fn (string $id): array => ['id' => $id], $branchIds)],
+            'ports' => $ports,
+            'position' => ['x' => 0, 'y' => 100],
+            'extensions' => new \stdClass(),
+        ];
         static::assertInstanceOf(\stdClass::class, $graph->nodes[1]);
         static::assertInstanceOf(\stdClass::class, $graph->nodes[2]);
         static::assertIsArray($graph->nodes[2]->ports);
@@ -151,9 +173,10 @@ class AmountRouteLoader implements NodeTypeLoader
             version: '1.0.0',
             labelSnippet: 'example.amountRoute',
             source: self::class,
-            configurationSchema: '{"$id":"urn:example:amount-route","type":"object","additionalProperties":false,"properties":{"threshold":{"type":"integer"}},"required":["threshold"]}',
-            ports: ['in' => 'input', 'low' => 'output', 'high' => 'output'],
+            configurationSchema: '{"$id":"urn:example:amount-route","type":"object","additionalProperties":false,"properties":{"threshold":{"type":"integer"},"branches":{"type":"array","items":{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}}},"required":["threshold","branches"]}',
+            ports: ['in' => 'input'],
             allowedEffects: [NodeEffectType::Advance],
+            outputPortsFrom: 'branches',
         )];
     }
 }
