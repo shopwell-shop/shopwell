@@ -21,7 +21,7 @@ interface Branch {
     description: string;
 }
 
-function branchCard(branch: Branch, center: number, y: number, opacity: number): NodeMetadata {
+function branchCard(branch: Branch, center: number, y: number): NodeMetadata {
     const { owner, port, title, description } = branch;
     return {
         id: 'branch:' + JSON.stringify([owner, port]),
@@ -89,19 +89,19 @@ function branchCard(branch: Branch, center: number, y: number, opacity: number):
                 fill: 'var(--color-text-secondary-default)',
                 pointerEvents: 'none',
             },
-            root: { title: [title, description].filter(Boolean).join('\n'), opacity },
+            root: { title: [title, description].filter(Boolean).join('\n') },
         },
     };
 }
 
 type Point = { x: number; y: number };
-type BranchTap = { x: number; port: string; reached: boolean };
+type BranchTap = { x: number; port: string };
 
 function branchConnector(
     id: string,
     source: Point,
     target: Point,
-    { reached, branch }: { reached: boolean; branch?: { owner: string; output: string } },
+    branch?: { owner: string; output: string },
 ): EdgeMetadata {
     return {
         id,
@@ -113,7 +113,7 @@ function branchConnector(
         data: branch,
         zIndex: 0,
         attrs: {
-            root: { opacity: reached ? 1 : 0.4, pointerEvents: branch ? 'auto' : 'none' },
+            root: { pointerEvents: branch ? 'auto' : 'none' },
             wrap: { pointerEvents: branch ? 'stroke' : 'none' },
             line: {
                 targetMarker: null,
@@ -129,31 +129,16 @@ function branchConnector(
 // Partition the rail at the trunk and each tap. No two paths paint the same horizontal segment.
 function branchRail(owner: string, origin: Point, cardY: number, taps: BranchTap[]): EdgeMetadata[] {
     const y = (origin.y + cardY) / 2;
-    const reached = taps.filter((tap) => tap.reached).map((tap) => tap.x);
-    const start = Math.min(origin.x, ...reached);
-    const end = Math.max(origin.x, ...reached);
-    const edges = [branchConnector('trunk:' + owner, origin, { x: origin.x, y }, { reached: reached.length > 0 })];
+    const edges = [branchConnector('trunk:' + owner, origin, { x: origin.x, y })];
     const junctions = [...new Set([origin.x, ...taps.map((tap) => tap.x)])].sort((a, b) => a - b);
     for (let index = 1; index < junctions.length; index += 1) {
         const left = junctions[index - 1];
         const right = junctions[index];
-        edges.push(
-            branchConnector(
-                'rail:' + JSON.stringify([owner, index]),
-                { x: left, y },
-                { x: right, y },
-                { reached: left >= start && right <= end },
-            ),
-        );
+        edges.push(branchConnector('rail:' + JSON.stringify([owner, index]), { x: left, y }, { x: right, y }));
     }
-    for (const { x, port, reached: active } of taps) {
+    for (const { x, port } of taps) {
         edges.push(
-            branchConnector(
-                'tap:' + JSON.stringify([owner, port]),
-                { x, y },
-                { x, y: cardY },
-                { reached: active, branch: { owner, output: port } },
-            ),
+            branchConnector('tap:' + JSON.stringify([owner, port]), { x, y }, { x, y: cardY }, { owner, output: port }),
         );
     }
     return edges;
@@ -261,7 +246,6 @@ export function layoutBranchRows(
     cells: Cells,
     document: ApprovalDesignGraph,
     views: Record<string, ApprovalNodeView>,
-    traced?: Set<string>,
 ): void {
     if (document.meta.editingMode !== 'oa' || !Object.values(views).some((view) => view.outputOrder?.length)) {
         return;
@@ -284,8 +268,7 @@ export function layoutBranchRows(
             title: view.outputLabels?.[port] ?? port,
             description: view.outputDescriptions?.[port] ?? '',
         };
-        const reached = !traced || paths.some((edge) => traced.has(edge.id));
-        const card = branchCard(branch, center, y, reached ? 1 : 0.4);
+        const card = branchCard(branch, center, y);
         cells.nodes.push(card);
         for (const path of paths) {
             const edge = edges.get(path.id);
@@ -294,7 +277,7 @@ export function layoutBranchRows(
                 edge.labels = [];
             }
         }
-        return { x: center, port, reached };
+        return { x: center, port };
     }
 
     function placeRow(row: RowEntry[], y: number): boolean {

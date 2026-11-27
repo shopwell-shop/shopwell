@@ -87,7 +87,6 @@ use Shopwell\Core\Framework\ApprovalFlow\Publication\NodePlanCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDesignCatalog;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalFormReader;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
-use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRoutePreview;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseStore;
@@ -126,10 +125,7 @@ return static function (ContainerConfigurator $container): void {
         service('approval_flow_request.repository'), service('approval_flow_execution.repository'), service('approval_flow_operation.repository'), service(ApprovalFormReader::class),
         service('user.repository'), service(Connection::class), service('approval_flow_execution_scope.repository'),
     ]);
-    $services->set(ApprovalRoutePreview::class)
-        ->args([service(GraphPlanCompiler::class), service(ApprovalNodeEntry::class), service(ApprovalTransitionPlanner::class), service(ApprovalAssigneeResolver::class), service(ApprovalPolicyRegistry::class)]);
-
-    $services->set(ApprovalDesignController::class)->args([service(ApprovalDesignCatalog::class), service(GraphDiagnostics::class), service(ApprovalDraftService::class), service(ApprovalRoutePreview::class), service('user.repository')])->tag('controller.service_arguments');
+    $services->set(ApprovalDesignController::class)->args([service(ApprovalDesignCatalog::class), service(GraphDiagnostics::class), service(ApprovalDraftService::class)])->tag('controller.service_arguments');
     $services->set(ApprovalReleaseController::class)->args([
         service(ApprovalDraftService::class), service(ApprovalReleaseService::class), service(ApprovalBindingService::class),
     ])->tag('controller.service_arguments');

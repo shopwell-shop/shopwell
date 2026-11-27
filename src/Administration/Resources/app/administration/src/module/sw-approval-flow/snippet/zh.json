@@ -6,6 +6,13 @@
         }
     },
     "sw-approval-flow": {
+        "transferForm": {
+            "title": "转账申请",
+            "recipient": "收款人",
+            "amount": "转账金额（最小货币单位）",
+            "currency": "币种",
+            "purpose": "转账用途"
+        },
         "notification": {
             "overdue": "你有一条待办审批已超时，请前往「我的审批」处理。"
         },
@@ -209,29 +216,6 @@
             "parallelJoin": "并行汇聚",
             "end": "结束"
         },
-        "preview": {
-            "matchedPriority": "优先级 {count} · 首个命中",
-            "ruleGroup": "条件组 {count}",
-            "noMatch": "已检查 {count} 条分支，均未命中",
-            "editRule": "编辑条件：{rule}",
-            "sampleValue": "本次输入：{value}",
-            "title": "流程试跑",
-            "requester": "发起人",
-            "run": "开始试跑",
-            "path": "预计路径",
-            "assumption": "全部同意时",
-            "failed": "试跑失败，请检查流程和样例数据。",
-            "problem": {
-                "APPROVAL_FLOW__EMPTY_APPROVAL_ASSIGNEES": "该节点没有可用审批人",
-                "APPROVAL_FLOW__SINGLE_APPROVAL_ASSIGNEE_REQUIRED": "单人审批解析出多位审批人",
-                "APPROVAL_FLOW__ASSIGNEE_UNAVAILABLE": "审批账号不可用",
-                "APPROVAL_FLOW__APPROVAL_POLICY_NOT_FOUND": "未安装此版本的审批策略",
-                "policyRejected": "所有审批人同意后，审批策略仍判定为拒绝",
-                "policyPending": "所有审批人同意后，审批策略仍在等待",
-                "subflow": "试跑到此子流程为止",
-                "waiting": "试跑在此等待外部条件"
-            }
-        },
         "designer": {
             "timeoutMinutes": "审批时限（分钟）",
             "timeoutHelp": "填 0 表示不限时。",
@@ -294,6 +278,14 @@
             "noReviewers": "未设置审批人",
             "roleCount": "{count} 个角色",
             "reviewerCount": "已选 {count} 人",
+            "fieldAccess": {
+                "hint": "未设置的字段默认不可见，子字段沿用上级权限。",
+                "title": "审批人字段权限",
+                "field": "字段",
+                "readOnly": "只读",
+                "hidden": "隐藏",
+                "editable": "可编辑"
+            },
             "approvalPolicy": "审批方式",
             "outcome": "结束结果",
             "approved": "通过",

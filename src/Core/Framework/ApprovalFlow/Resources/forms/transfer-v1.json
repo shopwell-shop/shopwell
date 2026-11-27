@@ -1,0 +1,71 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:shopwell:form:transfer:1.0.0",
+    "type": "object",
+    "title": "Transfer application",
+    "additionalProperties": false,
+    "properties": {
+        "recipient": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "title": "Recipient",
+            "x-shopwell-label-snippet": "sw-approval-flow.transferForm.recipient"
+        },
+        "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "title": "Amount (minor units)",
+            "x-shopwell-condition": {
+                "operators": [
+                    "=",
+                    "!=",
+                    "<",
+                    "<=",
+                    ">",
+                    ">="
+                ],
+                "currencyField": "currency"
+            },
+            "x-shopwell-label-snippet": "sw-approval-flow.transferForm.amount"
+        },
+        "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "x-shopwell-condition": {
+                "operators": [
+                    "=",
+                    "!="
+                ]
+            },
+            "x-shopwell-label-snippet": "sw-approval-flow.transferForm.currency"
+        },
+        "purpose": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "title": "Purpose",
+            "x-shopwell-label-snippet": "sw-approval-flow.transferForm.purpose"
+        }
+    },
+    "required": [
+        "recipient",
+        "amount",
+        "currency",
+        "purpose"
+    ],
+    "x-shopwell-layout": [
+        [
+            "recipient"
+        ],
+        [
+            "amount",
+            "currency"
+        ],
+        [
+            "purpose"
+        ]
+    ]
+}

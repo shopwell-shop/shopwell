@@ -61,6 +61,10 @@ describe('approval flow module registration', () => {
                 expect.arrayContaining(['acl_role:read', 'app:read']),
             );
             expect(privileges.getPrivilegeRole('approval_flow.viewer')?.privileges).toEqual(['approval_flow:access']);
+            expect(privileges.getPrivilegeRole('approval_flow.creator')).toMatchObject({
+                privileges: ['approval_flow:submit'],
+                dependencies: ['approval_flow.viewer'],
+            });
             expect(privileges.getPrivilegeRole('approval_flow.editor')).toMatchObject({
                 privileges: ['approval_flow_task:decide'],
                 dependencies: ['approval_flow.viewer'],

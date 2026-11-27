@@ -17,7 +17,9 @@ inject
   repositoryFactory  [private]
 
 props
+  businessType?: string  default=undefined  [private]
   businessTypes: ApprovalBusinessDescriptor[]  [private]
+  formSchemaRef?: string  default=undefined  [private]
   node: ApprovalDesignNode  [private]
   readOnly?: boolean  default=false  [private]
 
@@ -29,6 +31,8 @@ computed
   assigneeToggles: ApprovalAssigneeToggle[]  [private]
   businessOptions: any  [private]
   canReadUsers: boolean  [private]
+  fieldPermissions: any  [private]
+  fieldRules: FieldRule[]  [private]
   policy: string  [private]
   policyOptions: any  [private]
   reviewerCriteria: any  [private]
@@ -41,6 +45,7 @@ computed
 
 methods
   hasAssigneeSource(arg0: ApprovalAssigneeToggle): boolean  [private]
+  setFieldAccess(path: string, access: 'default' | 'readOnly' | 'hidden'): void  [private]
   toggleAssigneeSource(arg0: ApprovalAssigneeToggle, enabled: boolean): void  [private]
   update(key: string, value: ApprovalJsonValue): void  [private]
   updatePolicy(kind: string): void  [private]
@@ -50,6 +55,7 @@ methods
 
 blocks
   sw_approval_flow_node_settings  [private]
+    sw_approval_flow_node_settings_field_access  [private]
     sw_approval_flow_node_settings_reviewer_roles  [after v-if] [private]
-    sw_approval_flow_node_settings_timeout  [private]
+    sw_approval_flow_node_settings_timeout  [after v-if] [private]
 ```

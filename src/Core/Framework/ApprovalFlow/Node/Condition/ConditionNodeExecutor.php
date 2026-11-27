@@ -35,29 +35,24 @@ class ConditionNodeExecutor implements NodeExecutor
         }
 
         $form = json_decode($context->formJson, associative: true, flags: \JSON_THROW_ON_ERROR);
-        $unmatchedPaths = [];
-        foreach ($configuration->branches as $priority => $branch) {
-            foreach ($branch->groups as $index => $group) {
-                $mismatch = $this->firstMismatch($form, $group);
-                if ($mismatch === null) {
-                    return new AdvanceEffect([$branch->id], '/branches/' . $priority . '/groups/' . $index);
-                }
-                if ($context->explainRouting) {
-                    $unmatchedPaths[] = "/branches/{$priority}/groups/{$index}/{$mismatch}";
+        foreach ($configuration->branches as $branch) {
+            foreach ($branch->groups as $group) {
+                if ($this->matchesGroup($form, $group)) {
+                    return new AdvanceEffect([$branch->id]);
                 }
             }
         }
 
-        return new AdvanceEffect([ConditionNodeConfiguration::FALLBACK], '/branches', $unmatchedPaths);
+        return new AdvanceEffect([ConditionNodeConfiguration::FALLBACK]);
     }
 
     /**
      * @param array<string, mixed> $form
      * @param non-empty-list<Comparison> $group
      */
-    private function firstMismatch(array $form, array $group): ?string
+    private function matchesGroup(array $form, array $group): bool
     {
-        foreach ($group as $position => $rule) {
+        foreach ($group as $rule) {
             $field = $rule->field;
             $actual = $form[$field] ?? null;
             $expected = \is_string($rule->value) ? $rule->value : (int) $rule->value;
@@ -74,7 +69,7 @@ class ConditionNodeExecutor implements NodeExecutor
                     throw ApprovalFlowException::invalidRequestForm('/' . $rule->currencyField, 'Missing or invalid currency.');
                 }
                 if ($currency !== $rule->currency) {
-                    return $position . '/currency';
+                    return false;
                 }
             }
 
@@ -87,10 +82,10 @@ class ConditionNodeExecutor implements NodeExecutor
                 Rule::OPERATOR_GTE => $actual >= $expected,
             };
             if (!$matches) {
-                return $position . '/value';
+                return false;
             }
         }
 
-        return null;
+        return true;
     }
 }

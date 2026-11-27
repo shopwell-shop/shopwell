@@ -17,13 +17,10 @@ class AdvanceEffectTest extends TestCase
     public function testOutputSelectionDoesNotRetainCallerReferences(): void
     {
         $port = 'out';
-        $path = '/alternatives/0';
-        $effect = new AdvanceEffect([&$port], '/alternatives', [&$path]);
+        $effect = new AdvanceEffect([&$port]);
 
         $port = 'changed';
-        $path = '/changed';
 
         static::assertSame(['out'], $effect->outputPorts);
-        static::assertSame(['/alternatives/0'], $effect->unmatchedPaths);
     }
 }

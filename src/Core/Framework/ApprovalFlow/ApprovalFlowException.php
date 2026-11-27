@@ -25,6 +25,8 @@ class ApprovalFlowException extends HttpException
     public const INSTANCE_COMMAND_IN_PROGRESS = 'APPROVAL_FLOW__INSTANCE_COMMAND_IN_PROGRESS';
     public const REQUEST_ACTOR_REQUIRED = 'APPROVAL_FLOW__REQUEST_ACTOR_REQUIRED';
     public const REQUEST_INITIATOR_REQUIRED = 'APPROVAL_FLOW__REQUEST_INITIATOR_REQUIRED';
+    public const FORM_SUBMISSION_CONFLICT = 'APPROVAL_FLOW__FORM_SUBMISSION_CONFLICT';
+    public const FORM_BINDING_CHANGED = 'APPROVAL_FLOW__FORM_BINDING_CHANGED';
     public const INVALID_REQUEST_FORM = 'APPROVAL_FLOW__INVALID_REQUEST_FORM';
     public const REQUEST_TRANSACTION_REQUIRED = 'APPROVAL_FLOW__REQUEST_TRANSACTION_REQUIRED';
 
@@ -161,6 +163,16 @@ class ApprovalFlowException extends HttpException
     public static function requestInitiatorRequired(string $requestId): self
     {
         return new self(Response::HTTP_FORBIDDEN, self::REQUEST_INITIATOR_REQUIRED, 'Only the initiator may act on approval request "{{ requestId }}".', ['requestId' => $requestId]);
+    }
+
+    public static function formSubmissionConflict(string $id): self
+    {
+        return new self(Response::HTTP_CONFLICT, self::FORM_SUBMISSION_CONFLICT, 'Submission "{{ id }}" already identifies another form submission.', ['id' => $id]);
+    }
+
+    public static function formBindingChanged(string $type): self
+    {
+        return new self(Response::HTTP_CONFLICT, self::FORM_BINDING_CHANGED, 'The active form for "{{ type }}" changed. Reload it before submitting.', ['type' => $type]);
     }
 
     public static function invalidRequestForm(string $path, string $reason, ?\Throwable $previous = null): self

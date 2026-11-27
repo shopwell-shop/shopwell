@@ -13,6 +13,7 @@ import VueAdapter from 'src/app/adapter/view/vue.adapter';
 /** Services */
 import FeatureService from 'src/app/service/feature.service';
 import MenuService from 'src/app/service/menu.service';
+import FormControlRegistry from 'src/app/service/form-control-registry';
 import PrivilegesService from 'src/app/service/privileges.service';
 import AclService from 'src/app/service/acl.service';
 import LoginService from 'src/core/service/login.service';
@@ -115,6 +116,7 @@ Application.addServiceProvider('feature', () => {
     .addServiceProvider('menuService', () => {
         return new MenuService(factoryContainer.module);
     })
+    .addServiceProvider('formControlRegistry', () => new FormControlRegistry())
     .addServiceProvider('privileges', () => {
         return new PrivilegesService();
     })

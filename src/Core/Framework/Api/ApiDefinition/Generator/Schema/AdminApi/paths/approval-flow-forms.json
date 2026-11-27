@@ -1,0 +1,179 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "Employee approval forms",
+        "version": "1.0.0"
+    },
+    "paths": {
+        "/_action/approval-flow/forms/{type}/{version}": {
+            "get": {
+                "operationId": "getActiveApprovalForm",
+                "tags": [
+                    "Approval Flow"
+                ],
+                "summary": "Load the frozen form for an employee submission entry",
+                "description": "Requires approval_flow:submit.",
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "version",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Active form and flow release.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "bindingId",
+                                        "releaseId",
+                                        "schema"
+                                    ],
+                                    "properties": {
+                                        "bindingId": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$"
+                                        },
+                                        "releaseId": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$"
+                                        },
+                                        "schema": {
+                                            "type": "object",
+                                            "additionalProperties": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing submission privilege or unauthorized actor."
+                    },
+                    "404": {
+                        "description": "No active binding."
+                    },
+                    "409": {
+                        "description": "The selected binding changed or the submission ID was reused with different values."
+                    },
+                    "422": {
+                        "description": "Unknown form entry or invalid values."
+                    }
+                }
+            }
+        },
+        "/_action/approval-flow/forms/{type}/{version}/submissions/{submissionId}": {
+            "put": {
+                "operationId": "submitApprovalForm",
+                "tags": [
+                    "Approval Flow"
+                ],
+                "summary": "Submit a form and start its approval instance",
+                "description": "Requires approval_flow:submit and an Administration user. Repeat the same submission ID, binding and values to retrieve the original receipt.",
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "version",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "submissionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "bindingId",
+                                    "values"
+                                ],
+                                "properties": {
+                                    "bindingId": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{32}$"
+                                    },
+                                    "values": {
+                                        "type": "object",
+                                        "additionalProperties": true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Original or newly created approval request.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "requestId",
+                                        "instanceId"
+                                    ],
+                                    "properties": {
+                                        "requestId": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$"
+                                        },
+                                        "instanceId": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing submission privilege or unauthorized actor."
+                    },
+                    "404": {
+                        "description": "No active binding."
+                    },
+                    "409": {
+                        "description": "The selected binding changed or the submission ID was reused with different values."
+                    },
+                    "422": {
+                        "description": "Unknown form entry or invalid values."
+                    }
+                }
+            }
+        }
+    }
+}

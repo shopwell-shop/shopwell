@@ -107,6 +107,7 @@ import type GenericConditionMixin from './app/mixin/generic-condition.mixin';
 import type RuleBetweenOperatorMixin from './app/mixin/rule-between-operator.mixin';
 import type SwFormFieldMixin from './app/mixin/form-field.mixin';
 import type DiscardDetailPageChangesMixin from './app/mixin/discard-detail-page-changes.mixin';
+import type FormControlRegistry from './app/service/form-control-registry';
 import type PrivilegesService from './app/service/privileges.service';
 import type BusinessEventsApiService from './core/service/api/business-events.api.service';
 import type { FileValidationService } from './app/service/file-validation.service';
@@ -297,6 +298,7 @@ declare global {
         orderReturnApiService: OrderReturnApiService;
         paymentGatewayService: PaymentGatewayService;
         paymentTransferApiService: PaymentTransferApiService;
+        formControlRegistry: FormControlRegistry;
         privileges: PrivilegesService;
         productStreamConditionService: $TSFixMe;
         recentlySearchService: $TSFixMe;

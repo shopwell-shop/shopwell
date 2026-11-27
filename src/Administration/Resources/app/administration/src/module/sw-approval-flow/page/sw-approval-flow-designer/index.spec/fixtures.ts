@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
+import { flushPromises, shallowMount } from '@vue/test-utils';
 import type { CanvasExtension } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalNodePresentation } from '../../../designer/approval-designer.service';
 import ApprovalDesignerService from '../../../designer/approval-designer.service';
@@ -9,11 +9,8 @@ import type {
     ApprovalDesignGraph,
     ApprovalNodeDescriptor,
     ApprovalGraphDiagnostic,
-    ApprovalRoutePreview,
 } from '../../../service/approval-flow-design.api.service';
 
-/** @private */
-export const preview = { names: {}, steps: [{ nodeId: 'approval', problem: 'waiting' }] };
 /** @private */
 export const definitionId = '11111111111111111111111111111111';
 /** @private */
@@ -96,18 +93,14 @@ export async function createWrapper(
         diagnostics = [],
         diagnosticPath,
         businessTypes = [],
-        withPreviewForm = false,
     }: {
         diagnostics?: ApprovalGraphDiagnostic[];
         diagnosticPath?: string;
         businessTypes?: ApprovalBusinessDescriptor[];
-        withPreviewForm?: boolean;
     } = {},
 ) {
     const saveDraft = jest.fn<Promise<ApprovalDesignDraft>, [string, number, string]>();
-    const previewRoute = jest.fn<Promise<ApprovalRoutePreview>, unknown[]>();
     const designer = new ApprovalDesignerService();
-    designer.registerPreviewForm('payment:transfer', 'sw-finance-transfer-preview-fields');
     const focusCanvas = jest.fn();
     if (extension) {
         designer.registerExtension(extension);
@@ -120,7 +113,7 @@ export async function createWrapper(
         });
     }
     const component = await wrapTestComponent('sw-approval-flow-designer', { sync: true });
-    const wrapper: VueWrapper = shallowMount(component, {
+    const wrapper = shallowMount(component, {
         props: { definitionId },
         global: {
             provide: {
@@ -135,14 +128,12 @@ export async function createWrapper(
                 approvalFlowDesignApiService: {
                     catalog: jest.fn().mockResolvedValue({ nodeTypes, businessTypes }),
                     saveDraft,
-                    previewRoute,
                     diagnose: jest.fn().mockResolvedValue(diagnostics),
                 },
                 acl: { can: () => canEdit },
             },
             mocks: { $route: { query: { diagnostic: diagnosticPath } } },
             stubs: {
-                KeepAlive: false,
                 'sw-page': {
                     template: '<div><slot name="smart-bar-actions"/><slot name="content"/></div>',
                 },
@@ -152,14 +143,12 @@ export async function createWrapper(
                     props: [
                         'document',
                         'readOnly',
-                        'preview',
                         'canInsert',
                         'nodeActionIds',
                         'selectedId',
                         'selectedConnection',
                     ],
                     template: `<section class="canvas">
-                        <button class="select-output" @click="$emit('select-output', 'start', 'out')">Branch</button>
                         <button class="select-start" @click="$emit('select-node', 'start')">Start</button>
                         <button class="move-node" @click="$emit('move-node', 'approval', { x: 50, y: 0 })">Move</button>
                         <button v-if="canInsert" class="insert-on-line" @click="$emit('insert-node', 'line', $event.currentTarget)">Insert</button>
@@ -173,28 +162,11 @@ export async function createWrapper(
                         <output class="node-count">{{ document.nodes.length }}</output>
                     </section>`,
                 },
-                'sw-approval-flow-route-preview': {
-                    name: 'sw-approval-flow-route-preview',
-                    props: [
-                        'graph',
-                        'preview',
-                        'formComponent',
-                        'views',
-                    ],
-                    data: () => ({ result: preview }),
-                    template: `<div>
-                        <button class="trace" @click="$emit('trace', result)">Run</button>
-                        <button class="follow" @click="$emit('trace', { steps: [{ nodeId: 'start', connectionIds: ['line'] }], names: {} })">Trial branch</button>
-                        <button class="focus" @click="$emit('focus-node', 'approval')">Focus</button>
-                        <button class="close" @click="$emit('close')">Close</button>
-                    </div>`,
-                },
                 'sw-approval-flow-node-settings': {
                     name: 'sw-approval-flow-node-settings',
-                    props: ['settingsFocus', 'node'],
+                    props: ['settingsFocus'],
                     template: `<div>
                         <button class="change-business" @click="$emit('select-business', 'purchase:order')">Purchase</button>
-                        <button class="update-limit" @click="$emit('update:configuration', { ...node.config, limits: [3000] })">Change limit</button>
                         <output class="focused-rule">{{ settingsFocus?.path }}</output>
                     </div>`,
                 },
@@ -214,25 +186,10 @@ export async function createWrapper(
                 'mt-text-field': true,
                 'mt-loader': true,
                 'mt-icon': true,
-                ...(withPreviewForm && {
-                    'sw-approval-flow-route-preview': await wrapTestComponent('sw-approval-flow-route-preview', {
-                        sync: true,
-                    }),
-                    'sw-finance-transfer-preview-fields': await wrapTestComponent('sw-finance-transfer-preview-fields', {
-                        sync: true,
-                    }),
-                    'sw-entity-single-select': {
-                        template: `<button class="requester" @click="$emit('update:value', 'alice')">Alice</button>`,
-                    },
-                    'mt-text-field': {
-                        props: ['modelValue'],
-                        template: `<input :value="modelValue" @input="$emit('update:model-value', $event.target.value)">`,
-                    },
-                }),
             },
         },
     });
     await flushPromises();
 
-    return { wrapper, saveDraft, focusCanvas, previewRoute };
+    return { wrapper, saveDraft, focusCanvas };
 }

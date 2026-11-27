@@ -13,17 +13,14 @@ use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\NodeExecutionContext;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCompletionReason;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\InitiatorAssigneeSource;
-use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelJoinExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelSplitExecutor;
-use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRoutePreview;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\Context;
@@ -318,43 +315,6 @@ class PaymentTransferParallelApprovalTest extends TestCase
         yield 'reporting line removed' => ['removed'];
         yield 'supervisor account disabled' => ['inactive user'];
         yield 'supervisor department disabled' => ['inactive department'];
-    }
-
-    public function testDraftPreviewUsesTheAmountBoundaryAndResolvesReviewersWithoutWriting(): void
-    {
-        $container = static::getContainer();
-        $connection = $container->get(Connection::class);
-        $finance = TestUser::createNewTestUser($connection)->getUserId();
-        $risk = TestUser::createNewTestUser($connection)->getUserId();
-        $graph = $this->graph($finance, $risk);
-        $graph['connections'] = array_values($graph['connections']);
-        $graph['nodes'][2]['config']['assignees'] = [['kind' => 'core:initiator', 'version' => '1.0.0', 'options' => new \stdClass()]];
-        $draft = new DraftGraph(json_encode($graph, \JSON_THROW_ON_ERROR));
-        $preview = $container->get(ApprovalRoutePreview::class);
-        $counts = static fn (): array => $connection->fetchNumeric('SELECT (SELECT COUNT(*) FROM payment_transfer), (SELECT COUNT(*) FROM approval_flow_request), (SELECT COUNT(*) FROM approval_flow_instance), (SELECT COUNT(*) FROM approval_flow_task)') ?: [];
-
-        $before = $counts();
-        $small = $preview->preview($draft, new NodeExecutionContext(json_encode(['currency' => 'CNY', 'amount' => self::THRESHOLD - 1], \JSON_THROW_ON_ERROR), initiatorId: $risk));
-        static::assertSame(['start', 'amount', 'standard', 'end'], array_column($small, 'nodeId'));
-        static::assertSame([$risk], $small[2]['assigneeIds'] ?? null);
-        static::assertSame('core:all', $small[2]['policy'] ?? null);
-
-        $large = $preview->preview($draft, new NodeExecutionContext(json_encode(['currency' => 'CNY', 'amount' => self::THRESHOLD], \JSON_THROW_ON_ERROR), initiatorId: $risk));
-        static::assertSame(['start', 'amount', 'split', 'finance', 'risk', 'join', 'end'], array_column($large, 'nodeId'));
-        static::assertSame([$finance], $large[3]['assigneeIds'] ?? null);
-        static::assertSame([$risk], $large[4]['assigneeIds'] ?? null);
-        static::assertSame('approved', $large[6]['outcome'] ?? null);
-
-        $graph['nodes'][2]['config']['assignees'] = [['kind' => 'organization:direct-supervisor', 'version' => '1.0.0', 'options' => new \stdClass()]];
-        $blocked = $preview->preview(new DraftGraph(json_encode($graph, \JSON_THROW_ON_ERROR)), new NodeExecutionContext('{"amount":1,"currency":"CNY"}', initiatorId: $risk));
-        static::assertSame(['start', 'amount', 'standard'], array_column($blocked, 'nodeId'));
-        static::assertSame(ApprovalFlowException::EMPTY_APPROVAL_ASSIGNEES, $blocked[2]['problem'] ?? null);
-        $graph['nodes'][2]['config']['assignees'] = [['kind' => 'core:initiator', 'version' => '1.0.0', 'options' => new \stdClass()]];
-        $graph['nodes'][2]['config']['policy']['version'] = '9.0.0';
-        $missingPolicy = $preview->preview(new DraftGraph(json_encode($graph, \JSON_THROW_ON_ERROR)), new NodeExecutionContext('{"amount":1,"currency":"CNY"}', initiatorId: $risk));
-        static::assertSame(['start', 'amount', 'standard'], array_column($missingPolicy, 'nodeId'));
-        static::assertSame(ApprovalFlowException::APPROVAL_POLICY_NOT_FOUND, $missingPolicy[2]['problem'] ?? null);
-        static::assertSame($before, $counts());
     }
 
     public static function decisions(): iterable

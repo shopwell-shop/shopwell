@@ -435,6 +435,10 @@
                                         "string",
                                         "null"
                                     ]
+                                },
+                                "control": {
+                                    "type": "string",
+                                    "description": "Exact form control identifier for a registered read-only component."
                                 }
                             }
                         }

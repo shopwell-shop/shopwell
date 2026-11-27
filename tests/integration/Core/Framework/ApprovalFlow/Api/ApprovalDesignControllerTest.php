@@ -2,14 +2,12 @@
 
 namespace Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Api;
 
-use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
-use Shopwell\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Graph\_fixtures\GraphFixture;
 
@@ -28,33 +26,6 @@ class ApprovalDesignControllerTest extends TestCase
         static::assertSame(403, $browser->getResponse()->getStatusCode());
         $browser->jsonRequest('POST', '/api/_action/approval-flow/design/diagnose', ['graphJson' => GraphFixture::json()]);
         static::assertSame(403, $browser->getResponse()->getStatusCode());
-    }
-
-    public function testPreviewRequiresReviewerLookupAndDraftEditingPrivileges(): void
-    {
-        $browser = $this->getBrowser(permissions: ['approval_flow_definition:read', 'approval_flow_draft:update']);
-        $browser->jsonRequest('POST', '/api/_action/approval-flow/design/route-preview', []);
-        static::assertSame(403, $browser->getResponse()->getStatusCode());
-    }
-
-    public function testPreviewIdentifiesTheRequesterAtAnUnpublishedApprovalNode(): void
-    {
-        $requester = TestUser::createNewTestUser(static::getContainer()->get(Connection::class));
-        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(GraphFixture::json()));
-        $graph->nodes[1]->config->assignees = [['kind' => 'core:initiator', 'version' => '1.0.0', 'options' => new \stdClass()]];
-
-        $browser = $this->getBrowser(permissions: ['approval_flow_definition:read', 'approval_flow_draft:update', 'user:read']);
-        $browser->jsonRequest('POST', '/api/_action/approval-flow/design/route-preview', [
-            'graphJson' => json_encode($graph, \JSON_THROW_ON_ERROR),
-            'initiatorId' => $requester->getUserId(),
-            'form' => ['currency' => 'CNY', 'amount' => 500],
-        ]);
-
-        static::assertSame(200, $browser->getResponse()->getStatusCode());
-        $result = json_decode((string) $browser->getResponse()->getContent(), associative: true, flags: \JSON_THROW_ON_ERROR);
-        static::assertSame(['start', 'review', 'end'], array_column($result['steps'], 'nodeId'));
-        static::assertSame([$requester->getUserId()], $result['steps'][1]['assigneeIds']);
-        static::assertSame([$requester->getUserId() => $requester->getName()], $result['names']);
     }
 
     public function testAuthenticationIsRequired(): void

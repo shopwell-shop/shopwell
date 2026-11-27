@@ -113,8 +113,6 @@ Shopwell.Service().register('approvalDesignerService', () => {
 });
 
 /** @private */
-Shopwell.Component.register('sw-approval-flow-route-preview', () => import('./component/sw-approval-flow-route-preview'));
-/** @private */
 Shopwell.Component.register('sw-approval-flow-designer', () => import('./page/sw-approval-flow-designer'));
 /** @private */
 Shopwell.Component.register('sw-approval-flow-canvas', () => import('./component/sw-approval-flow-canvas'));

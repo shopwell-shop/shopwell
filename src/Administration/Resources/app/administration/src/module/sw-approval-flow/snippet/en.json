@@ -6,6 +6,13 @@
         }
     },
     "sw-approval-flow": {
+        "transferForm": {
+            "title": "Transfer application",
+            "recipient": "Recipient",
+            "amount": "Amount (minor units)",
+            "currency": "Currency",
+            "purpose": "Purpose"
+        },
         "notification": {
             "overdue": "You have an overdue approval in My approvals."
         },
@@ -209,29 +216,6 @@
             "parallelJoin": "Parallel join",
             "end": "End"
         },
-        "preview": {
-            "matchedPriority": "Priority {count} · first match",
-            "ruleGroup": "Group {count}",
-            "noMatch": "No match in {count} branch | No match in {count} branches",
-            "editRule": "Edit rule: {rule}",
-            "sampleValue": "Sample input: {value}",
-            "title": "Test flow",
-            "requester": "Requester",
-            "run": "Run preview",
-            "path": "Expected path",
-            "assumption": "If all approve",
-            "failed": "Could not preview this flow. Check the draft and sample inputs.",
-            "problem": {
-                "APPROVAL_FLOW__EMPTY_APPROVAL_ASSIGNEES": "This step has no eligible approvers.",
-                "APPROVAL_FLOW__SINGLE_APPROVAL_ASSIGNEE_REQUIRED": "Single approval resolved more than one approver.",
-                "APPROVAL_FLOW__ASSIGNEE_UNAVAILABLE": "An approver account is unavailable.",
-                "APPROVAL_FLOW__APPROVAL_POLICY_NOT_FOUND": "This approval policy version is not installed.",
-                "policyRejected": "The policy rejected this step after all approvers voted to approve.",
-                "policyPending": "The policy is still waiting after all approvers voted to approve.",
-                "subflow": "Preview stops at this subflow.",
-                "waiting": "Preview is waiting for an external condition."
-            }
-        },
         "designer": {
             "timeoutMinutes": "Approval time limit (minutes)",
             "timeoutHelp": "Use 0 for no limit.",
@@ -294,6 +278,14 @@
             "noReviewers": "No approvers selected",
             "roleCount": "{count} role | {count} roles",
             "reviewerCount": "{count} approver | {count} approvers",
+            "fieldAccess": {
+                "hint": "Fields are hidden by default. Nested fields inherit access from their parent.",
+                "title": "Reviewer field access",
+                "field": "Field",
+                "readOnly": "Read only",
+                "hidden": "Hidden",
+                "editable": "Editable"
+            },
             "approvalPolicy": "Approval policy",
             "outcome": "End result",
             "approved": "Approved",

@@ -23,18 +23,6 @@ export interface ApprovalNodeView {
     /** Diagnostics relative to the node configuration, evaluated against the current editor document. */
     configurationIssues?: { path: string; message: string }[];
     outputDescriptions?: Record<string, string>;
-    /** Explain the selected output using the executor's configuration pointer and the submitted sample. */
-    explainOutput?: (
-        output: string,
-        configurationPath: string,
-        form: Record<string, ApprovalJsonValue>,
-        unmatchedPaths?: readonly string[],
-    ) =>
-        | {
-              summary: string;
-              comparisons: { heading?: string; condition: string; actual: string; configurationPath?: string }[];
-          }
-        | undefined;
     shape?: 'step' | 'terminal';
     tone?: 'brand' | 'attention' | 'neutral';
 }
@@ -108,17 +96,6 @@ export default class ApprovalDesignerService {
     private readonly extensions = new Map<string, ApprovalDesignerExtension>();
 
     private readonly assigneeToggles = new Map<string, ApprovalAssigneeToggle>();
-
-    private readonly previewForms = new Map<string, string>();
-
-    /** Register the sample input fields for a business type. */
-    registerPreviewForm(businessType: string, component: string): void {
-        this.previewForms.set(businessType, component);
-    }
-
-    getPreviewForm(businessType: string): string | undefined {
-        return this.previewForms.get(businessType);
-    }
 
     registerAssigneeToggle(toggle: ApprovalAssigneeToggle): void {
         const key = `${toggle.kind}@${toggle.version}`;

@@ -81,25 +81,6 @@ export interface ApprovalGraphDiagnostic {
 }
 
 /** @private */
-export interface ApprovalPreviewStep {
-    nodeId: string;
-    connectionIds?: string[];
-    configurationPath?: string;
-    unmatchedPaths?: string[];
-    assigneeIds?: string[];
-    policy?: string;
-    outcome?: string;
-    problem?: string;
-    message?: string;
-}
-
-/** @private */
-export interface ApprovalRoutePreview {
-    steps: ApprovalPreviewStep[];
-    names: Record<string, string>;
-}
-
-/** @private */
 export interface ApprovalDesignDraft {
     definitionId: string;
     revision: number;
@@ -132,20 +113,6 @@ export default class ApprovalFlowDesignApiService extends ApiService {
             .post<
                 ApprovalGraphDiagnostic[]
             >('/_action/approval-flow/design/diagnose', { graphJson }, { headers: this.getBasicHeaders() })
-            .then((response) => response.data);
-    }
-
-    previewRoute(
-        graph: ApprovalDesignGraph,
-        initiatorId: string,
-        form: Record<string, ApprovalJsonValue>,
-    ): Promise<ApprovalRoutePreview> {
-        return this.httpClient
-            .post<ApprovalRoutePreview>(
-                '/_action/approval-flow/design/route-preview',
-                { graphJson: JSON.stringify(graph), initiatorId, form },
-                { headers: this.getBasicHeaders() },
-            )
             .then((response) => response.data);
     }
 

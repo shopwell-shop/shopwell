@@ -116,8 +116,7 @@ describe('approval canvas connections', () => {
         const edge = { ...graph.connections[1], sourcePort: selected };
         const document = { ...graph, nodes: [owner, graph.nodes[2]], connections: [edge] };
         const view = { [owner.id]: { title: 'Decision', outputOrder: outputs } };
-        const preview = { names: {}, steps: [{ nodeId: owner.id, connectionIds: [edge.id] }] };
-        const { nodes, edges } = projectGraph(document, view, { preview });
+        const { nodes, edges } = projectGraph(document, view);
         const trunks = edges.filter(({ id }) => String(id).startsWith('trunk:'));
         const rail = edges.filter(({ id }) => String(id).startsWith('rail:'));
         const taps = edges.filter(({ id }) => String(id).startsWith('tap:'));
@@ -134,13 +133,9 @@ describe('approval canvas connections', () => {
                 { x, y: 94 },
             ]),
         );
-        rail.forEach((segment, index) => {
-            expect(segment).toMatchObject({ attrs: { root: { opacity: junctions[index + 1] <= trunkX ? 1 : 0.4 } } });
-        });
         taps.forEach((tap, index) => {
             expect(tap).toMatchObject({
                 data: { output: outputs[index] },
-                attrs: { root: { opacity: outputs[index] === selected ? 1 : 0.4 } },
             });
         });
         expect(edges[0].source).toEqual({ cell: cards[0].id, port: selected });
@@ -219,11 +214,10 @@ describe('approval canvas connections', () => {
         }));
         const draft = { ...graph, nodes, connections };
         const views = { decision: { title: 'Decision', outputOrder: outputs } };
-        const preview = { names: {}, steps: [{ nodeId: decision.id, connectionIds: ['small'] }, { nodeId: shared.id }] };
-        const project = (trial?: typeof preview) => projectGraph(draft, views, { preview: trial }).nodes.slice(1, 3);
-        const cards = project().sort((left, right) => left.x! - right.x!);
+        const cards = projectGraph(draft, views)
+            .nodes.slice(1, 3)
+            .sort((left, right) => left.x! - right.x!);
         expect(cards[1].x! - (cards[0].x! + cards[0].width!)).toBeGreaterThan(0);
-        expect(project(preview).map(({ x, y }) => [x, y])).toEqual(project().map(({ x, y }) => [x, y]));
         const adjacent = { decision: { ...views.decision, outputOrder: ['small', 'fallback', 'foreign'] } };
         const reordered = projectGraph(draft, adjacent).nodes;
         const center = (id: string) => {
@@ -244,23 +238,6 @@ describe('approval canvas connections', () => {
                 attrs: { label: { textAnchor: 'start' } },
             },
         ]);
-    });
-
-    it('dims untaken paths and marks the node that stopped the trial', () => {
-        const preview = {
-            steps: [
-                { nodeId: 'left', connectionIds: ['left-end'] },
-                { nodeId: 'end', problem: 'waiting' },
-            ],
-            names: {},
-        };
-        const { nodes, edges } = projectGraph(graph, {}, { preview });
-
-        expect(nodes[1].attrs?.root.opacity).toBeLessThan(1);
-        expect(nodes[2].attrs?.body.fill).toBe('var(--color-background-critical-default)');
-        expect(edges[0]).toMatchObject({ attrs: { root: { opacity: 0.25 } } });
-        expect(edges[1]).toMatchObject({ attrs: { root: { opacity: 1 } } });
-        expect(projectGraph(graph, {}).nodes[1].attrs?.root.opacity).toBeUndefined();
     });
 
     it('bends crossing lanes between the cards for either direction', () => {

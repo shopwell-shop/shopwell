@@ -12,13 +12,21 @@ type TaskActionTarget = {
     allowPostApproval: boolean;
 };
 
-type FormRow = { path: string; value: FormValue };
+type FormRow = { path: string; value: FormValue; component?: string };
 
-function visibleFormRows(form: Record<string, FormValue>, prefix = 'form'): FormRow[] {
+function visibleFormRows(
+    form: Record<string, FormValue>,
+    readerFor: (path: string) => string | undefined,
+    prefix = 'form',
+): FormRow[] {
     return Object.entries(form).flatMap(([key, value]) => {
         const path = `${prefix}.${key}`;
+        const component = readerFor(path);
+        if (component) {
+            return [{ path, value, component }];
+        }
         if (value !== null && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0) {
-            return visibleFormRows(value, path);
+            return visibleFormRows(value, readerFor, path);
         }
         return [{ path, value }];
     });
@@ -28,7 +36,7 @@ function visibleFormRows(form: Record<string, FormValue>, prefix = 'form'): Form
 export default Shopwell.Component.wrapComponentConfig({
     name: 'sw-approval-flow-detail',
     template,
-    inject: ['approvalFlowApiService', 'acl'],
+    inject: ['approvalFlowApiService', 'formControlRegistry', 'acl'],
     props: { requestId: { type: String, required: true } },
     data(): {
         detail: ApprovalDetail | null;
@@ -75,8 +83,13 @@ export default Shopwell.Component.wrapComponentConfig({
             if (!this.detail) {
                 return [];
             }
-            return visibleFormRows(this.detail.form).map((row) => {
-                const label = this.detail?.formLabels[row.path];
+            const labels = this.detail.formLabels;
+            const rows = visibleFormRows(this.detail.form, (path) => {
+                const control = labels[path]?.control;
+                return control ? this.formControlRegistry.getReader(control) : undefined;
+            });
+            return rows.map((row) => {
+                const label = labels[row.path];
                 return {
                     ...row,
                     label:

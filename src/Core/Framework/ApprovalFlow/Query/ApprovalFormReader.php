@@ -85,6 +85,9 @@ class ApprovalFormReader
                 'title' => \is_string($property['title'] ?? null) ? $property['title'] : $key,
                 'labelSnippet' => \is_string($property['x-shopwell-label-snippet'] ?? null) ? $property['x-shopwell-label-snippet'] : null,
             ];
+            if (\is_string($property['x-shopwell-control'] ?? null)) {
+                $labels->{$path}['control'] = $property['x-shopwell-control'];
+            }
             if ($value instanceof \stdClass) {
                 $this->collectLabels($value, $property, $path, $labels);
             }

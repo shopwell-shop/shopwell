@@ -14,6 +14,7 @@ component sw-approval-flow-detail  private  ts  [private]
 inject
   acl  [private]
   approvalFlowApiService  [private]
+  formControlRegistry  [private]
 
 props
   requestId: string  [private]

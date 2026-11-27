@@ -5,6 +5,7 @@ Shopwell.Service('privileges').addPrivilegeMappingEntry({
     key: 'approval_flow',
     roles: {
         viewer: { privileges: ['approval_flow:access'], dependencies: [] },
+        creator: { privileges: ['approval_flow:submit'], dependencies: ['approval_flow.viewer'] },
         editor: { privileges: ['approval_flow_task:decide'], dependencies: ['approval_flow.viewer'] },
     },
 });

@@ -87,6 +87,15 @@ class ApprovalFormReaderTest extends TestCase
         static::assertFalse(property_exists($labels, 'form.address.street'));
     }
 
+    public function testControlDescriptorsOnlyAccompanyVisibleFields(): void
+    {
+        $schema = '{"properties":{"department":{"x-shopwell-control":"org:department@1.0.0"},"secret":{"x-shopwell-control":"org:private@1.0.0"}}}';
+        $labels = (new ApprovalFormReader())->labels((object) ['department' => 'office'], $schema);
+
+        static::assertSame('org:department@1.0.0', $labels->{'form.department'}['control']);
+        static::assertFalse(property_exists($labels, 'form.secret'));
+    }
+
     public function testBooleanPropertySchemasUseFieldNamesForNestedLabels(): void
     {
         $form = (object) ['open' => (object) ['note' => 'Visible']];

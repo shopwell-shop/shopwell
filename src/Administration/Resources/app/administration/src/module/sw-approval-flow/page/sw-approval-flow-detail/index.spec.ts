@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import { shallowMount, flushPromises, type VueWrapper } from '@vue/test-utils';
+import FormControlRegistry from 'src/app/service/form-control-registry';
 import type { ComponentPublicInstance } from 'vue';
 import type { ApprovalDetail } from '../../service/approval-flow.api.service';
 
@@ -51,12 +52,17 @@ const detail: ApprovalDetail = {
     ],
 };
 
-async function createWrapper(load = jest.fn().mockResolvedValue(detail), canDecide = true) {
+async function createWrapper(
+    load = jest.fn().mockResolvedValue(detail),
+    canDecide = true,
+    controls = new FormControlRegistry(),
+) {
     Shopwell.Store.get('session').currentUser = { id: 'reviewer' } as Entity<'user'>;
     const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-detail', { sync: true }), {
         props: { requestId: 'request-one' },
         global: {
             provide: {
+                formControlRegistry: controls,
                 approvalFlowApiService: { detail: load },
                 acl: { can: (privilege: string) => privilege !== 'approval_flow.editor' || canDecide },
             },
@@ -72,6 +78,7 @@ async function createWrapper(load = jest.fn().mockResolvedValue(detail), canDeci
                 'mt-button': { template: '<button><slot/></button>' },
                 'mt-banner': { template: '<section role="alert"><slot/></section>' },
                 'sw-loader': true,
+                'example-department': { props: ['value'], template: '<span class="department">{{ value.label }}</span>' },
                 'sw-approval-flow-status-badge': true,
                 'sw-approval-flow-decision-modal': {
                     props: ['taskId', 'action'],
@@ -97,6 +104,24 @@ describe('approval detail', () => {
         expect(wrapper.find('img').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('payment:transfer');
         expect(wrapper.find('a').attributes('data-route')).toBe('sw.approval.flow.done');
+    });
+
+    it('uses the registered reader for a plugin field and preserves visible data when the plugin is absent', async () => {
+        const controls = new FormControlRegistry();
+        const key = 'org:department@1.0.0';
+        controls.registerReader(key, 'example-department');
+        expect(() => controls.registerReader(key, 'another-reader')).toThrow();
+        const load = jest.fn().mockResolvedValue({
+            ...detail,
+            form: { department: { label: 'Regional office' } },
+            formLabels: { 'form.department': { title: 'Department', labelSnippet: null, control: key } },
+        });
+        const { wrapper } = await createWrapper(load, false, controls);
+        expect(wrapper.get('.department').text()).toBe('Regional office');
+
+        const fallback = await createWrapper(load);
+        expect(fallback.wrapper.find('.department').exists()).toBe(false);
+        expect(fallback.wrapper.text()).toContain('Regional office');
     });
 
     it('clears the previous request when another detail fails and offers a retry', async () => {

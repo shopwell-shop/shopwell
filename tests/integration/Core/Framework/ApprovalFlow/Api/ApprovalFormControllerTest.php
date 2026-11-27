@@ -1,0 +1,150 @@
+<?php declare(strict_types=1);
+
+namespace Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Api;
+
+use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\TestCase;
+use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
+use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
+use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormCompletedEvent;
+use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
+use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
+use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResult;
+use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultEntity;
+use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultHandlerRegistry;
+use Shopwell\Core\Framework\Context;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
+use Shopwell\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
+use Shopwell\Core\Framework\Test\TestCaseHelper\TestUser;
+use Shopwell\Core\Framework\Uuid\Uuid;
+use Shopwell\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
+use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Graph\_fixtures\GraphFixture;
+use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Publication\_fixtures\PublicationFixture;
+use Symfony\Component\Filesystem\Filesystem;
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+class ApprovalFormControllerTest extends TestCase
+{
+    use AdminFunctionalTestBehaviour;
+    use EnvTestBehaviour;
+
+    private const PATH = '/api/_action/approval-flow/forms/approval:transfer/1.0.0';
+
+    private string $directory;
+
+    protected function setUp(): void
+    {
+        $this->directory = sys_get_temp_dir() . '/form-submission-' . Uuid::randomHex();
+        $this->setEnvVars(['APPROVAL_FLOW_ARTIFACT_MANIFEST' => PublicationFixture::writeManifest(new Filesystem(), $this->directory)]);
+    }
+
+    protected function tearDown(): void
+    {
+        (new Filesystem())->remove($this->directory);
+    }
+
+    public function testSubmissionRequiresAnEnabledEntryAndItsOwnPrivilege(): void
+    {
+        $browser = $this->getBrowser(permissions: ['approval_flow:access']);
+        $browser->request('GET', self::PATH);
+        static::assertSame(403, $browser->getResponse()->getStatusCode());
+
+        $this->resetBrowser();
+        $browser = $this->getBrowser(permissions: ['approval_flow:submit']);
+        $browser->request('GET', self::PATH);
+        static::assertSame(404, $browser->getResponse()->getStatusCode());
+        $browser->jsonRequest('PUT', '/api/_action/approval-flow/forms/payment:transfer/1.0.0/submissions/' . Uuid::randomHex(), [
+            'bindingId' => Uuid::randomHex(), 'values' => ['amount' => 1200],
+        ]);
+        static::assertSame(422, $browser->getResponse()->getStatusCode());
+    }
+
+    public function testEmployeeSubmitsOnceAndTheAssignedReviewerCompletesTheForm(): void
+    {
+        $container = static::getContainer();
+        $connection = $container->get(Connection::class);
+        $reviewer = TestUser::createNewTestUser($connection, [ApprovalInstanceService::DECIDE_PRIVILEGE, 'approval_flow:access']);
+        $context = Context::createDefaultContext();
+        $graph = str_replace(
+            ['"formSchemaRef": "payment:transfer"', 'payment:transfer', 'finance-user'],
+            ['"formSchemaRef": "urn:shopwell:form:transfer:1.0.0"', 'approval:transfer', $reviewer->getUserId()],
+            GraphFixture::json(),
+        );
+        $draft = $container->get(ApprovalDraftService::class)->create('Transfer application', $graph, $context);
+        $releases = $container->get(ApprovalReleaseService::class);
+        $release = $releases->publish($draft->definitionId, 1, $releases->preview($draft, 1), $context);
+        $bindings = $container->get(ApprovalBindingService::class);
+        $bindings->activateRelease('approval:transfer', '1.0.0', $release->id, 0, 0, $context);
+
+        $employee = $this->getBrowser(permissions: ['approval_flow:access', 'approval_flow:submit']);
+        $employee->request('GET', self::PATH);
+        static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
+        $active = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame('urn:shopwell:form:transfer:1.0.0', $active['schema']['$id']);
+        static::assertSame($release->id, $active['releaseId']);
+
+        $path = self::PATH . '/submissions/' . Uuid::randomHex();
+        $payload = ['bindingId' => $active['bindingId'], 'values' => ['amount' => 1250, 'recipient' => 'Lin', 'currency' => 'CNY']];
+        $employee->request('PUT', $path, server: ['CONTENT_TYPE' => 'application/json'], content: '{"bindingId":"' . $active['bindingId'] . '","values":{"amount":1e999}}');
+        static::assertSame(422, $employee->getResponse()->getStatusCode());
+        $employee->jsonRequest('PUT', $path, $payload);
+        static::assertSame(422, $employee->getResponse()->getStatusCode());
+        static::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM approval_flow_instance'));
+        $payload['values']['purpose'] = 'Equipment';
+        $employee->jsonRequest('PUT', $path, $payload);
+        static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
+        $receipt = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+
+        $bindings->activateRelease('approval:transfer', '1.0.0', $release->id, 1, 1, $context);
+        $employee->jsonRequest('PUT', self::PATH . '/submissions/' . Uuid::randomHex(), $payload);
+        static::assertSame(409, $employee->getResponse()->getStatusCode());
+        $payload['values'] = array_reverse($payload['values'], true);
+        $employee->jsonRequest('PUT', $path, $payload);
+        static::assertSame($receipt, json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR));
+        $payload['values']['amount'] = 9000;
+        $employee->jsonRequest('PUT', $path, $payload);
+        static::assertSame(409, $employee->getResponse()->getStatusCode());
+        static::assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM approval_flow_task'));
+
+        $this->resetBrowser();
+        $review = $this->getBrowser(authorized: false);
+        $reviewer->authorizeBrowser($review);
+        $detail = '/api/_action/approval-flow/requests/' . $receipt['requestId'];
+        $employee->request('GET', $detail);
+        $submitted = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame(1250, $submitted['form']['amount']);
+        $review->request('GET', $detail);
+        $assigned = json_decode((string) $review->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame([], $assigned['form']);
+        $task = $assigned['tasks'][0];
+        static::assertSame($reviewer->getUserId(), $task['assigneeId']);
+        $review->jsonRequest('POST', '/api/_action/approval-flow/instances/' . $receipt['instanceId'] . '/tasks/' . $task['id'] . '/decide', [
+            'commandId' => Uuid::randomHex(), 'expectedVersion' => 2, 'outcome' => 'approved',
+        ]);
+        static::assertSame(200, $review->getResponse()->getStatusCode(), (string) $review->getResponse()->getContent());
+        $container->get(ApprovalInstanceService::class)->progress($receipt['instanceId'], $task['executionId'], Uuid::randomHex(), 3, $context);
+
+        $completed = [];
+        EventHookDispatcher::fromContainer($container)->on(ApprovalFormCompletedEvent::class, static function (ApprovalFormCompletedEvent $event) use (&$completed): void {
+            $completed[] = [$event->requestId, $event->result->outcome->value];
+        }, once: true);
+        $result = $container->get('approval_flow_result.repository')->search((new Criteria())->addFilter(new EqualsFilter('instanceId', $receipt['instanceId'])), $context)->first();
+        static::assertInstanceOf(ApprovalResultEntity::class, $result);
+        static::assertSame('pending', $connection->fetchOne('SELECT status FROM approval_flow_outbox WHERE result_id = :id', ['id' => Uuid::fromHexToBytes($result->getId())]));
+        $request = $container->get(ApprovalRequestStore::class)->read($receipt['requestId']);
+        $container->get(ApprovalResultHandlerRegistry::class)->get($request->getBusinessType(), '1.0.0')->handle(
+            new ApprovalResult($result->getId(), $result->getInstanceId(), $result->getReleaseId(), $result->getCommandId(), $result->getAggregateVersion(), $result->getOutcome(), $result->getFinishedAt()),
+            $request,
+            $context,
+        );
+        static::assertSame([[$receipt['requestId'], 'approved']], $completed);
+        static::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM payment_transfer'));
+    }
+}

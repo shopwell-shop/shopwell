@@ -396,6 +396,7 @@
             "extends": null,
             "blocks": [
                 "sw_approval_flow_node_settings",
+                "sw_approval_flow_node_settings_field_access",
                 "sw_approval_flow_node_settings_reviewer_roles",
                 "sw_approval_flow_node_settings_timeout"
             ]
@@ -423,14 +424,6 @@
             "blocks": [
                 "sw_approval_flow_release_list",
                 "sw_approval_flow_release_list_columns"
-            ]
-        },
-        "sw-approval-flow-route-preview": {
-            "file": "module/sw-approval-flow/component/sw-approval-flow-route-preview",
-            "visibility": "private",
-            "extends": null,
-            "blocks": [
-                "sw_approval_flow_route_preview"
             ]
         },
         "sw-approval-flow-status-badge": {
@@ -4513,14 +4506,6 @@
                 "sw_finance_transfer_list_smart_bar_header_amount",
                 "sw_finance_transfer_list_smart_bar_header_title",
                 "sw_finance_transfer_list_smart_bar_header_title_text"
-            ]
-        },
-        "sw-finance-transfer-preview-fields": {
-            "file": "module/sw-finance/component/sw-finance-transfer-preview-fields",
-            "visibility": "private",
-            "extends": null,
-            "blocks": [
-                "sw_finance_transfer_preview_fields"
             ]
         },
         "sw-finance-transfer-reject-modal": {

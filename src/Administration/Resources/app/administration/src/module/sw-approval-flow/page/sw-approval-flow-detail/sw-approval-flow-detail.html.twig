@@ -76,7 +76,11 @@
                             v-for="field in formRows"
                             :key="field.path"
                         >
-                            <dt>{{ field.label }}</dt><dd>{{ formValue(field.value) }}</dd>
+                            <dt>{{ field.label }}</dt>
+                            <dd>
+                                <component v-if="field.component" :is="field.component" :value="field.value" />
+                                <template v-else>{{ formValue(field.value) }}</template>
+                            </dd>
                         </div>
                     </dl>
                     <p v-else>

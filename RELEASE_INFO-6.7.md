@@ -27,13 +27,6 @@ Remove any `shopwell.usage_data` configuration and references to the `backend_da
 The Administration decision action asks the existing async Messenger worker to advance the affected approval instance after the decision commits.
 The `approval_flow.progress` scheduled task remains the fallback when a message is lost or progression fails.
 
-### Explain a routing decision in the approval designer
-
-The draft route preview can return a `configurationPath` relative to the node configuration for a selected output.
-For a default condition branch, the optional `unmatchedPaths` list identifies the first failed comparison in each alternative group, in evaluation order.
-Node extensions can supply this JSON Pointer with an `AdvanceEffect` and format the matching rule and sample values with the Administration node view’s `explainOutput` hook.
-A comparison can include a node-relative `configurationPath` to open its settings component at that rule via `settingsFocus.path`.
-
 ### Approval Flow telemetry
 
 Operators using the experimental `TELEMETRY_METRICS` feature can monitor Approval Flow with the `approval_flow.*` metrics.
@@ -136,13 +129,10 @@ Approval node declarations can set `outputPortsFrom` to a configuration list suc
 Each entry's `id` identifies its outgoing connection across renames and reordering.
 The design catalog exposes the property to editors, and publication checks that every output of the node has one destination.
 
-### Preview approval routes before publication
+### Configure reviewer access to form fields
 
-Designers can trace an unsaved transfer flow using a sample requester, amount and currency.
-The route preview resolves current reviewers and evaluates the configured policy assuming every reviewer votes to approve.
-It stops at incidents, subflow calls and external waits.
-It creates no requests, tasks or transfers.
-Business integrations can register their sample fields with `approvalDesignerService.registerPreviewForm(businessType, component)` and emit `update:form` with the sample form or `null` for incomplete input.
+The approval node editor lists fields from the selected business form schema.
+Designers can grant read-only access or explicitly hide fields for reviewers using the existing node field rules.
 
 ### Call a published approval subflow
 
@@ -174,13 +164,22 @@ An assigned approver can use the task's `return-targets` and `return` Admin API 
 The approval detail includes return reasons and preserves the decisions from earlier reviews.
 Extensions can narrow the eligible targets using `ApprovalReturnTargetsEvent`.
 
+### Published forms and employee approval entries
+
+Register exact JSON Schema releases as `shopwell.form.release` services of type `PublishedForm`.
+An `ApprovalFormEntryLoader` registered under both `approval_flow.form_loader` and `approval_flow.business_type_loader` exposes a published form to employee submissions.
+Entries can share a form release and activate different flows.
+Register an exact-version result handler for each entry.
+The built-in `approval:transfer` entry emits `ApprovalFormCompletedEvent` through result delivery.
+Administration extensions can register a read-only field component with `formControlRegistry.registerReader(control, component)` and declare the versioned control in the field schema under `x-shopwell-control`.
+
 ### Approval Flow skeleton
 
 The independent Approval Flow module provides exact-version node declarations through `NodeTypeLoader` and the `approval_flow.node_type_loader` service tag.
 Business modules register their loaders in their own DI; a declaration alone does not make a node executable.
 Approval business types can be contributed through `ApprovalBusinessTypeLoader` and `approval_flow.business_type_loader`, then inspected with `approval-flow:business-types`.
 `ApprovalBusinessTypeSpecification` retains the business identity, exact version and form schema bytes.
-The business type catalogue grants no business submission or result execution authority; those implementation contracts are not exposed yet.
+A declaration in the business type catalogue describes the schema. Employee submissions require explicit form-entry registration and a result handler.
 Business modules can reject incompatible bindings through `ApprovalBindingValidationEvent`, dispatched after generic release validation on both save and activation.
 Listeners receive the exact business declaration, verified graph JSON and original context, and reject by throwing a business exception without writing business state.
 Payment now contributes `payment:transfer@1.0.0` with a minor-unit integer form and rules requiring mandatory approval and read-only transfer data.
@@ -1138,6 +1137,12 @@ Theme overrides of the notice templates should keep the link's `aria-label` and 
 
 
 ## API
+
+### Submit an employee approval form
+
+Use `GET /api/_action/approval-flow/forms/{type}/{version}` to load the frozen schema and binding ID.
+Submit `bindingId` and `values` using `PUT /api/_action/approval-flow/forms/{type}/{version}/submissions/{submissionId}` with the `approval_flow:submit` privilege.
+Retries with the same values and binding return the original request and instance IDs.
 
 ### Transfer approval uses the active Approval Flow release
 

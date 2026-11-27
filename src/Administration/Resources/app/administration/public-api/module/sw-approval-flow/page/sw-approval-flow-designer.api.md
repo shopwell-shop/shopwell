@@ -27,14 +27,12 @@ data
   isSaving: any  [private]
   loadError: any  [private]
   loadSequence: any  [private]
-  preview: any  [private]
   revision: any  [private]
   saveError: any  [private]
   savedDiagnostics: any  [private]
   settingsFocus: any  [private]
   showDiagnostics: any  [private]
   showDraftSettings: any  [private]
-  showPreview: any  [private]
 
 computed
   activeDialog: any  [private]
@@ -48,7 +46,6 @@ computed
   nodeViews: Record<string, ApprovalNodeView>  [private]
   panels: any  [private]
   pickerOptions: any  [private]
-  previewForm: string | undefined  [private]
   readOnly: boolean  [private]
   selectedConnection: string | null  [private]
   selectedNode: any  [private]
@@ -67,7 +64,7 @@ methods
   connect(endpoints: ApprovalConnectionEndpoints): void  [private]
   diagnosticMessage(diagnostic: ApprovalGraphDiagnostic): string  [private]
   diagnosticTarget(path: string): any  [private]
-  focusTarget(target: ReturnType<typeof graphDiagnosticTarget>): void  [private]
+  focusDiagnostic(path: string): void  [private]
   loadDesigner(): Promise<void>  [private]
   loadDraft(definitionId: string): Promise<any>  [private]
   moveNode(id: string, position: { x: number; y: number }): void  [private]
@@ -85,7 +82,6 @@ methods
   setDiagnostics(diagnostics: ApprovalGraphDiagnostic[]): void  [private]
   setName(name: string): void  [private]
   showLoadedDiagnostics(diagnostics: ApprovalGraphDiagnostic[], sequence: number): void  [private]
-  togglePreview(): void  [private]
   updateConfiguration(config: Record<string, ApprovalJsonValue>): void  [private]
 
 blocks

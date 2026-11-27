@@ -8,6 +8,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Diagnostics\GraphDiagnosticsReport;
 use Shopwell\Core\Framework\ApprovalFlow\Diagnostics\ViolationCategory;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Util\CanonicalJson;
 
 /**
  * @phpstan-import-type GraphPayload from GraphDiagnostics
@@ -37,7 +38,7 @@ class GraphCodec
         $report = $this->diagnostics->analyzePayload($payload);
         $this->requireStructure($report);
 
-        return ['graph' => new DraftGraph($this->canonicalJson($payload)), 'diagnostics' => $report];
+        return ['graph' => new DraftGraph(CanonicalJson::encode($payload)), 'diagnostics' => $report];
     }
 
     public function encodeDraft(DraftGraph $graph): string
@@ -74,7 +75,7 @@ class GraphCodec
         }
 
         /** @var GraphPayload $payload */
-        return ['graph' => new DraftGraph($this->canonicalJson($payload)), 'payload' => $payload];
+        return ['graph' => new DraftGraph(CanonicalJson::encode($payload)), 'payload' => $payload];
     }
 
     /**
@@ -98,7 +99,7 @@ class GraphCodec
         $report = $this->diagnostics->analyzePayload($payload);
         $this->requireWritable($report);
 
-        return ['graph' => new DraftGraph($this->canonicalJson($payload)), 'diagnostics' => $report];
+        return ['graph' => new DraftGraph(CanonicalJson::encode($payload)), 'diagnostics' => $report];
     }
 
     private function requireWritable(GraphDiagnosticsReport $report): void
@@ -118,29 +119,5 @@ class GraphCodec
                 throw ApprovalFlowException::invalidGraph($violation->path, $violation->message);
             }
         }
-    }
-
-    private function canonicalJson(mixed $value): string
-    {
-        return json_encode($this->orderKeys($value), \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_PRESERVE_ZERO_FRACTION);
-    }
-
-    private function orderKeys(mixed $value): mixed
-    {
-        if ($value instanceof \stdClass) {
-            $properties = get_object_vars($value);
-            ksort($properties, \SORT_STRING);
-            $ordered = new \stdClass();
-            foreach ($properties as $key => $property) {
-                $ordered->{$key} = $this->orderKeys($property);
-            }
-
-            return $ordered;
-        }
-        if (\is_array($value)) {
-            return array_map($this->orderKeys(...), $value);
-        }
-
-        return $value;
     }
 }

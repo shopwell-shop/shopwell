@@ -5,7 +5,7 @@ import { Graph, routerPresets } from '@antv/x6';
 import type { Edge, EventArgs } from '@antv/x6';
 import { useI18n } from 'vue-i18n';
 import type { PropType } from 'vue';
-import type { ApprovalDesignGraph, ApprovalRoutePreview } from '../../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import type { ApprovalConnectionEndpoints } from '../../designer/approval-editor-session';
 import { canConnect } from '../../designer/approval-editor-session';
@@ -152,7 +152,6 @@ function useCanvasControls(
         views: Record<string, ApprovalNodeView>;
         canInsert: boolean;
         nodeActionIds: string[];
-        preview: ApprovalRoutePreview | null;
     },
     actions: CanvasActions,
 ) {
@@ -164,7 +163,6 @@ function useCanvasControls(
                 ? (id, distance) => insertionButton(id, t('sw-approval-flow.designer.addNode'), actions.insertNode, distance)
                 : undefined,
             nodeActions: { ids: props.nodeActionIds, label: t('global.sw-data-grid.actionsMenu') },
-            preview: props.preview,
         });
 
         return previous && JSON.stringify(previous) === JSON.stringify(projection) ? previous : projection;
@@ -232,7 +230,6 @@ export default Shopwell.Component.wrapComponentConfig({
     props: {
         document: { type: Object as PropType<ApprovalDesignGraph>, required: true },
         views: { type: Object as PropType<Record<string, ApprovalNodeView>>, required: true },
-        preview: { type: Object as PropType<ApprovalRoutePreview | null>, default: null },
         canInsert: { type: Boolean, default: false },
         nodeActionIds: { type: Array as PropType<string[]>, default: () => [] },
         selectedId: { type: String, default: null },

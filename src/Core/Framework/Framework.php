@@ -81,6 +81,7 @@ class Framework extends Bundle
 
         $phpLoader->load('content-system.php');
         $phpLoader->load('approval-flow.php');
+        $phpLoader->load('approval-forms.php');
         $phpLoader->load('http_discovery.php');
         $phpLoader->load('acl.php');
         $phpLoader->load('api.php');

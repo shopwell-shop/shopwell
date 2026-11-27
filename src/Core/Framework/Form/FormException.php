@@ -1,0 +1,30 @@
+<?php declare(strict_types=1);
+
+namespace Shopwell\Core\Framework\Form;
+
+use Shopwell\Core\Framework\HttpException;
+use Shopwell\Core\Framework\Log\Package;
+use Symfony\Component\HttpFoundation\Response;
+
+#[Package('framework')]
+class FormException extends HttpException
+{
+    public const INVALID_RELEASE = 'FORM__INVALID_RELEASE';
+    public const DUPLICATE_RELEASE = 'FORM__DUPLICATE_RELEASE';
+    public const RELEASE_NOT_FOUND = 'FORM__RELEASE_NOT_FOUND';
+
+    public static function invalidRelease(?\Throwable $previous = null): self
+    {
+        return new self(Response::HTTP_UNPROCESSABLE_ENTITY, self::INVALID_RELEASE, 'A form release must declare an object schema with a nonempty $id.', [], $previous);
+    }
+
+    public static function duplicateRelease(string $id): self
+    {
+        return new self(Response::HTTP_CONFLICT, self::DUPLICATE_RELEASE, 'Form release "{{ id }}" was registered twice.', ['id' => $id]);
+    }
+
+    public static function releaseNotFound(string $id): self
+    {
+        return new self(Response::HTTP_NOT_FOUND, self::RELEASE_NOT_FOUND, 'Form release "{{ id }}" was not found.', ['id' => $id]);
+    }
+}

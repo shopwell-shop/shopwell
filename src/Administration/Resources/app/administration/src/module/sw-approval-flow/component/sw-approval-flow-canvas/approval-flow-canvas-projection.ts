@@ -2,7 +2,7 @@
 import type { EdgeMetadata, Graph, NodeMetadata, PointLike } from '@antv/x6';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
-import type { ApprovalDesignGraph, ApprovalRoutePreview } from '../../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
 
 import { APPROVAL_BRANCH_ROUTER, layoutBranchRows } from './approval-branch-layout';
 
@@ -320,10 +320,9 @@ export function branchBendPoints(source: PointLike, target: PointLike): PointLik
 function joinIncomingEdges(
     cells: { nodes: NodeMetadata[]; edges: EdgeMetadata[] },
     connections: ApprovalDesignGraph['connections'],
-    preview?: Set<string>,
 ): void {
     const byCell = new Map(cells.nodes.map((node) => [String(node.id), node]));
-    const incoming = new Map<string, { edge: EdgeMetadata; bottom: number; reached: boolean }[]>();
+    const incoming = new Map<string, { edge: EdgeMetadata; bottom: number }[]>();
     connections.forEach((connection, index) => {
         const edge = cells.edges[index];
         const source = byCell.get((edge.source as { cell: string }).cell);
@@ -333,7 +332,6 @@ function joinIncomingEdges(
             group.push({
                 edge,
                 bottom: (source.y ?? 0) + (source.height ?? 0),
-                reached: !preview || preview.has(connection.id),
             });
             incoming.set(key, group);
         }
@@ -353,13 +351,12 @@ function joinIncomingEdges(
             anchor: { name: 'center', args: { dy: -Math.round(clearance / 2) } },
             connectionPoint: 'anchor',
         };
-        for (const { edge, reached } of group) {
+        for (const { edge } of group) {
             edge.target = junction;
             edge.router = APPROVAL_JOIN_ROUTER;
-            edge.attrs = { root: { opacity: reached ? 1 : 0.25 }, line: { targetMarker: null } };
-            edge.zIndex = preview && reached ? 1 : 0;
+            edge.attrs = { line: { targetMarker: null } };
+            edge.zIndex = 0;
         }
-        const reached = group.some((arm) => arm.reached);
         cells.edges.push({
             id: 'join:' + key,
             shape: 'edge',
@@ -368,7 +365,7 @@ function joinIncomingEdges(
             router: 'normal',
             zIndex: 0,
             attrs: {
-                root: { opacity: reached ? 1 : 0.25, pointerEvents: 'none' },
+                root: { pointerEvents: 'none' },
                 wrap: { pointerEvents: 'none' },
                 line: {
                     stroke: CONNECTION_STROKE,
@@ -430,34 +427,21 @@ export function projectGraph(
     {
         addButton,
         nodeActions,
-        preview,
     }: {
         addButton?: (id: string, distance?: number) => ReturnType<typeof insertionButton>;
         nodeActions?: { ids: string[]; label: string };
-        preview?: ApprovalRoutePreview | null;
     } = {},
 ): { nodes: NodeMetadata[]; edges: EdgeMetadata[] } {
     const vertical = document.meta.editingMode === 'oa';
     const actionIds = new Set(nodeActions?.ids);
-    const reached = new Map(preview?.steps.map((step) => [step.nodeId, step]));
-    const connections = new Set(preview?.steps.flatMap((step) => step.connectionIds ?? []));
-    const nodes = document.nodes.map((node) => {
-        const cell = projectNode(
+    const nodes = document.nodes.map((node) =>
+        projectNode(
             node,
             views[node.id] ?? { title: node.type },
             vertical,
             actionIds.has(node.id) ? nodeActions?.label : undefined,
-        );
-        if (preview && cell.attrs) {
-            const step = reached.get(node.id);
-            cell.attrs.root.opacity = step ? 1 : 0.4;
-            if (step?.problem) {
-                cell.attrs.body.fill = 'var(--color-background-critical-default)';
-            }
-        }
-
-        return cell;
-    });
+        ),
+    );
     const outgoing = new Map<string, number>();
     for (const edge of document.connections) {
         outgoing.set(edge.source, (outgoing.get(edge.source) ?? 0) + 1);
@@ -472,7 +456,6 @@ export function projectGraph(
         return {
             id: connectionCell(edge.id),
             shape: 'edge',
-            attrs: preview ? { root: { opacity: connections.has(edge.id) ? 1 : 0.25 } } : undefined,
             source: { cell: nodeCell(edge.source), port: edge.sourcePort },
             target: { cell: nodeCell(edge.target), port: edge.targetPort },
             router: branch ? APPROVAL_BRANCH_ROUTER : 'orth',
@@ -481,9 +464,9 @@ export function projectGraph(
         };
     });
 
-    layoutBranchRows({ nodes, edges }, document, views, preview ? connections : undefined);
+    layoutBranchRows({ nodes, edges }, document, views);
     if (vertical) {
-        joinIncomingEdges({ nodes, edges }, document.connections, preview ? connections : undefined);
+        joinIncomingEdges({ nodes, edges }, document.connections);
     }
     if (addButton) {
         document.connections.forEach(({ id }, index) => {

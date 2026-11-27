@@ -9,12 +9,10 @@ use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\NodeExecutionContext;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphCodec;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeExecutor;
-use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRoutePreview;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
@@ -81,13 +79,6 @@ class PaymentTransferAmountRoutingTest extends TestCase
             $graph = $this->graph($finance, $manager);
         }
         $releaseId = $this->publish($graph);
-
-        $preview = $container->get(ApprovalRoutePreview::class)->preview(
-            new DraftGraph($graph),
-            new NodeExecutionContext(json_encode(['amount' => $amount, 'currency' => $currency], \JSON_THROW_ON_ERROR)),
-        );
-        static::assertSame(['start', 'amount', $expectedNode, 'end'], array_column($preview, 'nodeId'));
-        static::assertSame([$reviewers[$expectedNode]], $preview[2]['assigneeIds'] ?? null);
 
         $container->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $releaseId, 0, 0, Context::createDefaultContext());
         $transfer = PaymentTransferApprovalFixture::create($container, amount: $amount, currency: $currency);

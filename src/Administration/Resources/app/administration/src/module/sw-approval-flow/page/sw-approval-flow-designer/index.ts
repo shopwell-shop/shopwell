@@ -1,7 +1,6 @@
 /** @sw-package framework */
 import type { RouteLocationNormalized } from 'vue-router';
 import type { HttpError } from 'src/core/factory/http-client.types';
-import { previewOutputs } from '../../designer/approval-preview-path';
 import { useApprovalAssigneeNames } from '../../designer/use-approval-assignee-names';
 import { useApprovalEditorSession, type ApprovalConnectionEndpoints } from '../../designer/approval-editor-session';
 import { createApprovalDesignGraph } from '../../designer/approval-design-graph';
@@ -11,7 +10,6 @@ import type { ApprovalNodePickerOption } from '../../component/sw-approval-flow-
 import type { ApprovalNodeInsertion, ApprovalNodeView } from '../../designer/approval-designer.service';
 import type {
     ApprovalDesignCatalog,
-    ApprovalRoutePreview,
     ApprovalDesignDraft,
     ApprovalDesignGraph,
     ApprovalGraphDiagnostic,
@@ -72,8 +70,6 @@ export default Shopwell.Component.wrapComponentConfig({
             loadSequence: 0,
             showDiagnostics: false,
             showDraftSettings: true,
-            showPreview: false,
-            preview: null as ApprovalRoutePreview | null,
         };
     },
 
@@ -122,9 +118,6 @@ export default Shopwell.Component.wrapComponentConfig({
             const type = this.graph?.nodes.find((node) => node.type === 'core:start')?.config.businessType;
 
             return typeof type === 'string' ? type : undefined;
-        },
-        previewForm(): string | undefined {
-            return this.businessType ? this.approvalDesignerService.getPreviewForm(this.businessType) : undefined;
         },
         selectedSettings(): string | undefined {
             const node = this.selectedNode;
@@ -223,13 +216,9 @@ export default Shopwell.Component.wrapComponentConfig({
     watch: {
         definitionId: {
             immediate: true,
-            handler() {
-                this.showPreview = false;
-                void this.loadDesigner();
-            },
+            handler: 'loadDesigner',
         },
         graph() {
-            this.preview = null;
             this.closeCanvasMenu();
             this.savedDiagnostics = [];
             if (!this.settingsFocus?.output) {
@@ -313,7 +302,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 this.setDiagnostics(diagnostics);
                 const diagnostic = this.diagnostics.find(({ path }) => path === this.$route.query.diagnostic);
                 if (diagnostic) {
-                    this.focusTarget(this.diagnosticTarget(diagnostic.path));
+                    this.focusDiagnostic(diagnostic.path);
                 }
             });
         },
@@ -328,12 +317,8 @@ export default Shopwell.Component.wrapComponentConfig({
             return this.$te(key) ? this.$t(key) : diagnostic.message;
         },
 
-        togglePreview(): void {
-            this.showPreview = !this.showPreview;
-            this.preview = null;
-        },
-
-        focusTarget(target: ReturnType<typeof graphDiagnosticTarget>): void {
+        focusDiagnostic(path: string): void {
+            const target = this.diagnosticTarget(path);
             if (!target) {
                 return;
             }
@@ -341,7 +326,6 @@ export default Shopwell.Component.wrapComponentConfig({
             if (target.kind === 'node') {
                 this.selectNode(target.id);
                 if (target.configPath) {
-                    this.showPreview = false;
                     this.settingsFocus = { path: target.configPath };
                 }
             } else {
@@ -384,9 +368,6 @@ export default Shopwell.Component.wrapComponentConfig({
         selectOutput(owner: string, output: string): void {
             this.selectNode(owner);
             this.settingsFocus = { output };
-            if (this.showPreview && previewOutputs(this.graph, this.preview).get(owner) !== output) {
-                this.togglePreview();
-            }
         },
 
         selectConnection(id: string): void {

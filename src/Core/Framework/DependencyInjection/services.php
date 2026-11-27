@@ -66,6 +66,7 @@ use Shopwell\Core\Framework\Feature\Command\FeatureDumpCommand;
 use Shopwell\Core\Framework\Feature\Command\FeatureEnableCommand;
 use Shopwell\Core\Framework\Feature\Command\FeatureListCommand;
 use Shopwell\Core\Framework\Feature\FeatureFlagRegistry;
+use Shopwell\Core\Framework\Form\PublishedFormRegistry;
 use Shopwell\Core\Framework\Log\ExceptionLogger;
 use Shopwell\Core\Framework\Log\LogEntryDefinition;
 use Shopwell\Core\Framework\Log\LoggingService;
@@ -225,6 +226,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     ]);
 
     $services = $containerConfigurator->services();
+
+    $services->set(PublishedFormRegistry::class)->args([tagged_iterator('shopwell.form.release')]);
 
     // Database / Doctrine
     $services->set(Connection::class)

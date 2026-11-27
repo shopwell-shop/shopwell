@@ -65,6 +65,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopwell\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldEnumProviderInterface;
 use Shopwell\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexer;
 use Shopwell\Core\Framework\Demodata\DemodataGeneratorInterface;
+use Shopwell\Core\Framework\Form\PublishedForm;
 use Shopwell\Core\Framework\Increment\AbstractIncrementer;
 use Shopwell\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopwell\Core\Framework\Routing\AbstractRouteScope;
@@ -95,6 +96,8 @@ return [
         // Changing a mapped contract class is a backward compatibility break and must not be done in a minor release.
         'shopwellTaggedServiceContractTagContracts' => [
             'approval_flow.node_type_loader' => NodeTypeLoader::class,
+            'shopwell.form.release' => PublishedForm::class,
+            'approval_flow.form_loader' => ApprovalBusinessTypeLoader::class,
             'approval_flow.business_type_loader' => ApprovalBusinessTypeLoader::class,
             'approval_flow.node_compiler' => NodeCompiler::class,
             'approval_flow.node_executor' => NodeExecutor::class,
