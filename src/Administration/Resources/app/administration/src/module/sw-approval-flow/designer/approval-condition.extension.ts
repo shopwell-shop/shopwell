@@ -1,6 +1,6 @@
 /** @sw-package framework */
 import { fromMinorUnits } from 'src/core/service/utils/currency.utils';
-import type { ApprovalBusinessDescriptor } from '../service/approval-flow-design.api.service';
+import type { ApprovalBusinessDescriptor, ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
 import type ApprovalDesignerService from './approval-designer.service';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
 import { registerConditionBranchActions } from './approval-condition-branch';
@@ -55,6 +55,25 @@ export function conditionOperatorLabel(operator: string): string {
 
 function createConditionBranch(): ConditionBranch {
     return { id: Shopwell.Utils.createId(), label: '', groups: [[{}]] };
+}
+
+function insertConditionBeforeTarget(document: ApprovalDesignGraph, insertion: ApprovalNodeInsertion): void {
+    const fallback = insertApprovalNode(document, insertion);
+    if (!fallback || document.meta.editingMode !== 'oa') {
+        return;
+    }
+    const end = document.nodes.find((node) => node.id === fallback.target && node.type === 'core:end');
+    const input = end?.ports.find((port) => port.id === fallback.targetPort);
+    if (!input) {
+        return;
+    }
+
+    input.cardinality = 'many';
+    for (const port of insertion.node.ports) {
+        if (port.direction === 'output' && port.id !== fallback.sourcePort) {
+            document.connections.push({ ...fallback, id: Shopwell.Utils.createId(), sourcePort: port.id });
+        }
+    }
 }
 
 /** @private */
@@ -121,7 +140,7 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
                 execute(document, payload) {
                     const insertion = payload as ApprovalNodeInsertion;
                     if (!findApprovalBranchPlacement(document, insertion.connectionId)) {
-                        insertApprovalNode(document, insertion);
+                        insertConditionBeforeTarget(document, insertion);
                         return document;
                     }
                     const [branch] = insertion.node.config.branches as ConditionBranch[];

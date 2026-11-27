@@ -101,6 +101,57 @@ describe('approval canvas connections', () => {
         expect(JSON.stringify(graph)).toBe(saved);
     });
 
+    it('reserves room for an ordered decision below a serial reviewer and leaves a shared end in place', () => {
+        const nodes = [
+            'outer',
+            'review',
+            'inner',
+            'extra',
+            'end',
+        ].map((id, index) => ({
+            ...graph.nodes[0],
+            id,
+            position: { x: 0, y: 152 * index },
+        }));
+        const edge = (source: string, sourcePort: string, target: string) => ({
+            ...graph.connections[0],
+            id: source + '-' + sourcePort,
+            source,
+            sourcePort,
+            target,
+        });
+        const connections = [
+            edge('outer', 'domestic', 'end'),
+            edge('outer', 'foreign', 'review'),
+            edge('review', 'out', 'inner'),
+            edge('inner', 'high', 'extra'),
+            edge('inner', 'fallback', 'end'),
+            edge('extra', 'out', 'end'),
+        ];
+        const views = {
+            outer: { title: 'Currency', outputOrder: ['domestic', 'foreign'] },
+            inner: { title: 'Amount', outputOrder: ['high', 'fallback'] },
+        };
+        const document = { ...graph, nodes, connections };
+        let cells = projectGraph(document, views);
+        const center = (id: string) => {
+            const cell = cells.nodes.find((item) => item.id === id)!;
+            return (cell.x ?? 0) + (cell.width ?? 0) / 2;
+        };
+        const branch = (owner: string, port: string) => center('branch:' + JSON.stringify([owner, port]));
+        expect(center('node:review')).toBe(branch('outer', 'foreign'));
+        expect(center('node:inner')).toBe(center('node:review'));
+        expect(center('node:extra')).toBe(branch('inner', 'high'));
+        expect(branch('outer', 'domestic')).toBeLessThan(branch('inner', 'high'));
+        expect(branch('inner', 'high')).toBeLessThan(branch('inner', 'fallback'));
+        expect(center('node:end')).toBe(center('node:outer'));
+
+        cells = projectGraph(document, { ...views, outer: { ...views.outer, outputOrder: ['foreign', 'domestic'] } });
+        expect(center('node:review')).toBe(branch('outer', 'foreign'));
+        expect(center('node:extra')).toBe(branch('inner', 'high'));
+        expect(branch('inner', 'fallback')).toBeLessThan(branch('outer', 'domestic'));
+    });
+
     it('places the label beside the insertion button on a vertical branch', () => {
         const aligned = { ...graph, nodes: graph.nodes.map((node) => ({ ...node, position: { ...node.position, x: 0 } })) };
         const { edges } = projectGraph(aligned, { right: { title: 'Condition', outputLabels: { out: 'Routine' } } });

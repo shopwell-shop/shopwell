@@ -29,7 +29,7 @@ export type ApprovalEditCommand = keyof ApprovalEditPayloads;
 export function insertApprovalNode(
     document: ApprovalDesignGraph,
     { connectionId, node, nextConnectionId }: ApprovalEditPayloads['approval:insert-node'],
-): void {
+): ApprovalDesignConnection | undefined {
     const connection = document.connections.find((item) => item.id === connectionId);
     const source = document.nodes.find((item) => item.id === connection?.source);
     const target = document.nodes.find((item) => item.id === connection?.target);
@@ -44,7 +44,7 @@ export function insertApprovalNode(
     const targetPosition = target.position;
     const gap = targetPosition.y - sourcePosition.y;
 
-    if (document.meta.editingMode === 'oa' && sourcePosition.x === targetPosition.x && gap > 0) {
+    if (document.meta.editingMode === 'oa' && gap > 0) {
         const nextRow = sourcePosition.y + APPROVAL_NODE_STEP;
         const shift = Math.max(0, nextRow + APPROVAL_NODE_STEP - targetPosition.y);
         node.position = { x: sourcePosition.x, y: nextRow };
@@ -62,7 +62,7 @@ export function insertApprovalNode(
     }
 
     document.nodes.push(node);
-    document.connections.push({
+    const next: ApprovalDesignConnection = {
         id: nextConnectionId,
         source: node.id,
         sourcePort: output.id,
@@ -70,9 +70,12 @@ export function insertApprovalNode(
         targetPort: connection.targetPort,
         condition: { kind: 'always' },
         extensions: {},
-    });
+    };
+    document.connections.push(next);
     connection.target = node.id;
     connection.targetPort = input.id;
+
+    return next;
 }
 
 function setConfiguration(

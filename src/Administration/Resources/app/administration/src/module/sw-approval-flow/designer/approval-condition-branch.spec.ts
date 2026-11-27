@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import type { ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
 import {
     ADD_CONDITION_BRANCH,
     APPLY_CONDITION_BRANCH,
@@ -51,7 +51,7 @@ function setup() {
         node: gate,
         nextConnectionId: 'default',
     });
-    return { designer, session, gate, approval, start, review, end };
+    return { designer, session, gate, approval, condition, start, review, end };
 }
 
 describe('adding a route to a conditional approval', () => {
@@ -82,6 +82,45 @@ describe('adding a route to a conditional approval', () => {
         expect(session.getState().document).toEqual(before);
         session.redo();
         expect(session.getState().document).toEqual(changed);
+    });
+
+    it('can add a second review on only the matching route before a shared end', () => {
+        const { designer, session, condition, approval, review, end } = setup();
+        const before = session.getState().document;
+        const exit = before.connections.find((edge) => edge.source === review.id)!;
+        const inner = designer.createNode(condition, review.position);
+        session.execute('approval:insert-condition', { connectionId: exit.id, node: inner, nextConnectionId: 'direct' });
+        const nested = session.getState().document;
+        const routes = nested.connections.filter((edge) => edge.source === inner.id);
+        expect(routes.map((edge) => edge.sourcePort).sort()).toEqual(
+            inner.ports
+                .filter((p) => p.direction === 'output')
+                .map((p) => p.id)
+                .sort(),
+        );
+        expect(routes.every((edge) => edge.target === end.id && edge.targetPort === 'in')).toBe(true);
+        const matching = routes.find((edge) => edge.sourcePort !== 'fallback')!;
+        const extra = designer.createNode(approval, review.position);
+        session.execute('approval:insert-node', {
+            connectionId: matching.id,
+            node: extra,
+            nextConnectionId: 'after-review',
+        });
+        const reopened = designer.createSession(
+            JSON.parse(JSON.stringify(session.getState().document)) as ApprovalDesignGraph,
+            {},
+        );
+        expect(reopened.getState().document.connections).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ source: inner.id, sourcePort: 'fallback', target: end.id }),
+                expect.objectContaining({ id: matching.id, source: inner.id, target: extra.id }),
+                expect.objectContaining({ source: extra.id, target: end.id }),
+            ]),
+        );
+        session.undo();
+        expect(session.getState().document).toEqual(nested);
+        session.undo();
+        expect(session.getState().document).toEqual(before);
     });
 
     it('links to an existing reviewer and restores its original input on undo', () => {

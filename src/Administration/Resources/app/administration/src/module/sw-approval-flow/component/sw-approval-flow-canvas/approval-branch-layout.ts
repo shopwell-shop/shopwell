@@ -89,105 +89,151 @@ function branchStem(card: NodeMetadata, { owner, port }: Branch, opacity: number
     };
 }
 
-function orderedOutputRows(document: ApprovalDesignGraph, views: Record<string, ApprovalNodeView>) {
-    const rows = new Map<number, typeof document.nodes>();
-    for (const node of document.nodes) {
-        if (views[node.id]?.outputOrder?.length) {
-            const row = rows.get(node.position.y) ?? [];
-            row.push(node);
-            rows.set(node.position.y, row);
-        }
-    }
-    return rows;
+type DesignNode = ApprovalDesignGraph['nodes'][number];
+type Connection = ApprovalDesignGraph['connections'][number];
+
+interface OutputLane {
+    port: string;
+    paths: Connection[];
+    child?: DesignNode;
+    width: number;
 }
 
-/** Add a visual row for ordered outputs. Branch cards and their stems never enter the saved graph. @private */
+function branchLanes(document: ApprovalDesignGraph, views: Record<string, ApprovalNodeView>) {
+    const nodes = new Map(document.nodes.map((node) => [node.id, node]));
+    const incoming = new Map<string, number>();
+    const outgoing = new Map<string, Connection[]>();
+    for (const edge of document.connections) {
+        incoming.set(edge.target, (incoming.get(edge.target) ?? 0) + 1);
+        const exits = outgoing.get(edge.source) ?? [];
+        exits.push(edge);
+        outgoing.set(edge.source, exits);
+    }
+
+    // Measure from the leaves up. A shared destination no longer belongs to an individual branch.
+    const lanes = new Map<string, OutputLane[]>();
+    const widths = new Map<string, number>();
+    const ordered = [...document.nodes].sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
+    for (const node of [...ordered].reverse()) {
+        const exits = outgoing.get(node.id) ?? [];
+        const order = views[node.id]?.outputOrder;
+        if (!order && exits.length > 1) {
+            continue;
+        }
+        const ports = order ?? exits.map((edge) => edge.sourcePort);
+        const outputs = ports.map((port) => {
+            const paths = exits.filter((edge) => edge.sourcePort === port);
+            const target = paths.length === 1 ? nodes.get(paths[0].target) : undefined;
+            const child =
+                target && widths.has(target.id) && incoming.get(target.id) === 1 && target.position.y > node.position.y
+                    ? target
+                    : undefined;
+            return { port, paths, child, width: child ? (widths.get(child.id) ?? LANE_WIDTH) : LANE_WIDTH };
+        });
+        lanes.set(node.id, outputs);
+        widths.set(
+            node.id,
+            Math.max(
+                LANE_WIDTH,
+                outputs.reduce((sum, lane) => sum + lane.width, 0),
+            ),
+        );
+    }
+    return { widths, lanes };
+}
+
+interface RowEntry {
+    node: DesignNode;
+    cell: NodeMetadata;
+}
+
+function layoutRows(document: ApprovalDesignGraph, cells: Cells) {
+    const rows = new Map<number, RowEntry[]>();
+    document.nodes.forEach((node, index) => {
+        const row = rows.get(node.position.y) ?? [];
+        row.push({ node, cell: cells.nodes[index] });
+        rows.set(node.position.y, row);
+    });
+    return [...rows.entries()].sort(([a], [b]) => a - b);
+}
+
+/** Project ordered outputs and their owned paths without changing the saved graph. @private */
 export function layoutBranchRows(
     cells: Cells,
     document: ApprovalDesignGraph,
     views: Record<string, ApprovalNodeView>,
     traced?: Set<string>,
-): Cells {
-    if (document.meta.editingMode !== 'oa') {
-        return cells;
-    }
-    const rows = orderedOutputRows(document, views);
-    if (!rows.size) {
-        return cells;
-    }
-    const levels = [...rows.keys()].sort((a, b) => a - b);
-    const projected = new Map(document.nodes.map((node, index) => [node.id, cells.nodes[index]]));
-    const edges = new Map(document.connections.map((edge, index) => [edge.id, cells.edges[index]]));
-    document.nodes.forEach((node, index) => {
-        cells.nodes[index].y = node.position.y + levels.filter((height) => height < node.position.y).length * ROW_SPACE;
-    });
-    for (const row of rows.values()) {
-        let nextCenter = -Infinity;
-        for (const node of row.sort((a, b) => a.position.x - b.position.x)) {
-            const source = projected.get(node.id);
-            const order = views[node.id].outputOrder;
-            if (!source || !order) {
-                continue;
-            }
-            const left = Math.max(
-                nextCenter,
-                (source.x ?? 0) + (source.width ?? 0) / 2 - ((order.length - 1) * LANE_WIDTH) / 2,
-            );
-            nextCenter = left + order.length * LANE_WIDTH;
-            const outgoing = document.connections.filter((edge) => edge.source === node.id);
-            alignSiblingReviews(document, projected, outgoing, order);
-            order.forEach((port, index) => {
-                const paths = outgoing.filter((connection) => connection.sourcePort === port);
-                const center = left + index * LANE_WIDTH;
-                const branch = {
-                    owner: node.id,
-                    port,
-                    title: views[node.id].outputLabels?.[port] ?? port,
-                    description: views[node.id].outputDescriptions?.[port] ?? '',
-                };
-                const opacity = traced && !paths.some((edge) => traced.has(edge.id)) ? 0.4 : 1;
-                const card = branchCard(branch, center, (source.y ?? 0) + 116, opacity);
-                cells.nodes.push(card);
-                cells.edges.push(branchStem(card, branch, opacity));
-                for (const path of paths) {
-                    const connection = edges.get(path.id);
-                    if (connection) {
-                        connection.source = { cell: String(card.id), anchor: 'bottom' };
-                        connection.labels = [];
-                    }
-                }
-            });
-        }
-    }
-    return cells;
-}
-
-function alignSiblingReviews(
-    document: ApprovalDesignGraph,
-    projected: Map<string, NodeMetadata>,
-    outgoing: ApprovalDesignGraph['connections'],
-    order: string[],
-) {
-    const targets = order.map((port) => outgoing.find((edge) => edge.sourcePort === port)?.target);
-    const nodes = targets.map((target) => document.nodes.find((node) => node.id === target));
-    const exits = targets.map((target) => document.connections.filter((edge) => edge.source === target));
-    if (
-        !nodes.every(
-            (node) =>
-                node?.type === 'core:approval' &&
-                node.position.y === nodes[0]?.position.y &&
-                document.connections.filter((edge) => edge.target === node.id).length === 1,
-        ) ||
-        !exits.every((exit) => exit.length === 1 && exit[0].target === exits[0][0]?.target)
-    ) {
+): void {
+    if (document.meta.editingMode !== 'oa' || !Object.values(views).some((view) => view.outputOrder?.length)) {
         return;
     }
-    const columns = nodes.flatMap((node) => (node ? [node.position.x] : [])).sort((a, b) => a - b);
-    nodes.forEach((node, index) => {
-        const cell = node && projected.get(node.id);
-        if (cell) {
-            cell.x = columns[index];
-            cell.data = { autoPositioned: true };
+    const { widths, lanes } = branchLanes(document, views);
+    const edges = new Map(document.connections.map((edge, index) => [edge.id, cells.edges[index]]));
+    const centers = new Map<string, number>();
+
+    function renderOutput(node: DesignNode, lane: OutputLane, center: number, y: number): void {
+        const { port, child, paths } = lane;
+        if (child) {
+            centers.set(child.id, center);
         }
-    });
+        const view = views[node.id];
+        const branch = {
+            owner: node.id,
+            port,
+            title: view.outputLabels?.[port] ?? port,
+            description: view.outputDescriptions?.[port] ?? '',
+        };
+        const opacity = traced && !paths.some((edge) => traced.has(edge.id)) ? 0.4 : 1;
+        const card = branchCard(branch, center, y, opacity);
+        cells.nodes.push(card);
+        cells.edges.push(branchStem(card, branch, opacity));
+        for (const path of paths) {
+            const edge = edges.get(path.id);
+            if (edge) {
+                edge.source = { cell: String(card.id), anchor: 'bottom' };
+                edge.labels = [];
+            }
+        }
+    }
+
+    function centerOf({ node, cell }: RowEntry): number {
+        return centers.get(node.id) ?? node.position.x + (cell.width ?? 0) / 2;
+    }
+
+    function placeRow(row: RowEntry[], y: number): boolean {
+        let rowEnd = -Infinity;
+        for (const entry of row.sort((a, b) => centerOf(a) - centerOf(b))) {
+            const { node, cell } = entry;
+            const center = centerOf(entry);
+            const placed = centers.has(node.id);
+            cell.y = y;
+            if (placed) {
+                cell.x = center - (cell.width ?? 0) / 2;
+                cell.data = { autoPositioned: true };
+            }
+            const outputs = lanes.get(node.id) ?? [];
+            if (!views[node.id]?.outputOrder?.length) {
+                const child = outputs[0]?.child;
+                if (placed && child) {
+                    centers.set(child.id, center);
+                }
+                continue;
+            }
+            const width = widths.get(node.id) ?? LANE_WIDTH;
+            let left = Math.max(rowEnd, center - width / 2);
+            for (const lane of outputs) {
+                renderOutput(node, lane, left + lane.width / 2, cell.y + 116);
+                left += lane.width;
+            }
+            rowEnd = left;
+        }
+        return rowEnd !== -Infinity;
+    }
+
+    let verticalOffset = 0;
+    for (const [y, row] of layoutRows(document, cells)) {
+        if (placeRow(row, y + verticalOffset)) {
+            verticalOffset += ROW_SPACE;
+        }
+    }
 }
