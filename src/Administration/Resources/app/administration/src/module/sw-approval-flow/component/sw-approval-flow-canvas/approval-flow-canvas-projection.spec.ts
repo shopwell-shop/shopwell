@@ -101,6 +101,58 @@ describe('approval canvas connections', () => {
         expect(JSON.stringify(graph)).toBe(saved);
     });
 
+    it.each([1, 3, 4])('draws each shared segment once for %i ordered outputs', (count) => {
+        const outputs = Array.from({ length: count }, (_, index) => 'option-' + index);
+        const owner = {
+            ...graph.nodes[0],
+            ports: outputs.map((id) => ({
+                id,
+                direction: 'output' as const,
+                channel: 'control' as const,
+                cardinality: 'one' as const,
+            })),
+        };
+        const selected = outputs[0];
+        const edge = { ...graph.connections[1], sourcePort: selected };
+        const document = { ...graph, nodes: [owner, graph.nodes[2]], connections: [edge] };
+        const view = { [owner.id]: { title: 'Decision', outputOrder: outputs } };
+        const preview = { names: {}, steps: [{ nodeId: owner.id, connectionIds: [edge.id] }] };
+        const { nodes, edges } = projectGraph(document, view, { preview });
+        const trunks = edges.filter(({ id }) => String(id).startsWith('trunk:'));
+        const rail = edges.filter(({ id }) => String(id).startsWith('rail:'));
+        const taps = edges.filter(({ id }) => String(id).startsWith('tap:'));
+        expect(trunks).toHaveLength(1);
+        expect(taps).toHaveLength(count);
+        expect(trunks[0]).toMatchObject({ attrs: { root: { pointerEvents: 'none' } } });
+        const center = (node: (typeof nodes)[number]) => (node.x ?? 0) + (node.width ?? 0) / 2;
+        const trunkX = center(nodes[0]);
+        const cards = nodes.slice(document.nodes.length);
+        const junctions = [...new Set([trunkX, ...cards.map(center)])].sort((a, b) => a - b);
+        expect(rail.map(({ source, target }) => [source, target])).toEqual(
+            junctions.slice(1).map((x, index) => [
+                { x: junctions[index], y: 94 },
+                { x, y: 94 },
+            ]),
+        );
+        rail.forEach((segment, index) => {
+            expect(segment).toMatchObject({ attrs: { root: { opacity: junctions[index + 1] <= trunkX ? 1 : 0.4 } } });
+        });
+        taps.forEach((tap, index) => {
+            expect(tap).toMatchObject({
+                data: { output: outputs[index] },
+                attrs: { root: { opacity: outputs[index] === selected ? 1 : 0.4 } },
+            });
+        });
+        expect(edges[0].source).toEqual({ cell: cards[0].id, port: selected });
+        cards.forEach((card, index) => {
+            expect(card).toMatchObject({ ports: { items: [{ id: outputs[index], group: 'output' }] } });
+        });
+        expect(nodes[0].ports).toMatchObject({ items: [] });
+        const free = projectGraph({ ...document, meta: { ...document.meta, editingMode: 'free' } }, view);
+        expect(free.edges).toHaveLength(1);
+        expect(free.nodes[0].ports).toMatchObject({ items: outputs.map((id) => ({ id, group: 'output' })) });
+    });
+
     it('reserves room for an ordered decision below a serial reviewer and leaves a shared end in place', () => {
         const nodes = [
             'outer',

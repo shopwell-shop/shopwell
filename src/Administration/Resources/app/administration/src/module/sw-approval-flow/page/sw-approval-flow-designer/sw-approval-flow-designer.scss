@@ -13,6 +13,7 @@
     }
 
     &__stage {
+        --sw-approval-flow-edge-width: 0.75px;
         --sw-approval-flow-edge: color-mix(in srgb, var(--color-text-secondary-default) 72%, transparent);
 
         position: relative;

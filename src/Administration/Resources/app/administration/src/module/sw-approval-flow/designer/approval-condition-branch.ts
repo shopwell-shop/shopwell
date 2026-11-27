@@ -2,7 +2,7 @@
 import type { CanvasExtensionContext } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
 import type { ApprovalDesignNode } from './approval-editor-session';
-import { canConnect } from './approval-editor-session';
+import { branchOutput, connectionTargets, type ApprovalDestination } from './approval-connection-targets';
 import { APPROVAL_NODE_STEP } from './approval-editing.extension';
 import type ApprovalDesignerService from './approval-designer.service';
 import { commonBranchContinuation } from './approval-branch-continuation';
@@ -13,13 +13,12 @@ export const ADD_CONDITION_BRANCH = 'approval:add-condition-branch';
 /** @private */
 export const APPLY_CONDITION_BRANCH = 'approval:apply-condition-branch';
 
-type Destination = { target: string; targetPort: string };
 type BranchEdit = {
     conditionId: string;
     branchId: string;
     label: string;
     beforeBranchId?: string;
-    destination?: Destination;
+    destination?: ApprovalDestination;
     review?: ApprovalDesignNode;
 };
 
@@ -30,17 +29,13 @@ export function conditionNode(graph: ApprovalDesignGraph, id: string) {
     return graph.nodes.find((node) => node.id === id && node.type === 'core:condition' && node.typeVersion === '1.0.0');
 }
 
-function branchOutput(id: string): ApprovalDesignNode['ports'][number] {
-    return { id, direction: 'output', channel: 'control', cardinality: 'one' };
-}
-
 /** @private */
 export function conditionBranchRoutes(
     graph: ApprovalDesignGraph,
     edit: { conditionId: string; branchId: string },
     nodeTypes: readonly ApprovalNodeDescriptor[],
     designer: ApprovalDesignerService,
-): { targets: Destination[]; continuation?: Destination } {
+): { targets: ApprovalDestination[]; continuation?: ApprovalDestination } {
     const { conditionId, branchId } = edit;
     const condition = conditionNode(graph, conditionId);
     if (!condition || condition.ports.some(({ id }) => id === branchId)) {
@@ -50,44 +45,9 @@ export function conditionBranchRoutes(
     const continuation = commonBranchContinuation(graph, conditionId, nodeTypes);
     const siblings = graph.connections.filter((edge) => edge.source === conditionId);
     const shareable = continuation ? [...siblings, continuation] : siblings;
-    const nodes = graph.nodes.map((node) => {
-        if (node === condition) {
-            return { ...node, ports: [...node.ports, branchOutput(branchId)] };
-        }
-        return {
-            ...node,
-            ports: node.ports.map((port) =>
-                designer.canShareBranchInput(node, port.id) &&
-                shareable.some(({ target, targetPort }) => target === node.id && targetPort === port.id)
-                    ? { ...port, cardinality: 'many' as const }
-                    : port,
-            ),
-        };
+    const targets = connectionTargets(graph, { source: conditionId, sourcePort: branchId }, designer, {
+        shareable,
     });
-    const prospective = { ...graph, nodes };
-    const scopes = graph.nodes.flatMap((node) => {
-        const scope = designer.getNode(`${node.type}@${node.typeVersion}`)?.branchScope?.(graph, node.id);
-        return scope ? [scope] : [];
-    });
-    const targets: Destination[] = [];
-    for (const node of nodes) {
-        const inSameLane = scopes.every(({ joinId, lanes }) => {
-            const lane = lanes.find((members) => members.has(conditionId));
-            return node.id === joinId ? !!lane : lanes.find((members) => members.has(node.id)) === lane;
-        });
-        if (!inSameLane) {
-            continue;
-        }
-        for (const port of node.ports) {
-            const destination = { target: node.id, targetPort: port.id };
-            if (
-                port.direction === 'input' &&
-                canConnect(prospective, { ...destination, source: conditionId, sourcePort: branchId })
-            ) {
-                targets.push(destination);
-            }
-        }
-    }
     return {
         targets,
         continuation: targets.find(

@@ -156,9 +156,10 @@ function stepAttributes(view: ApprovalNodeView, width: number): NodeMetadata['at
 }
 
 function projectedPorts(node: ApprovalDesignNode, view: ApprovalNodeView, vertical: boolean) {
-    const order = vertical ? view.outputOrder : undefined;
-    const ports = order ? [...node.ports].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)) : node.ports;
-    return ports.map((port) => ({ id: port.id, group: port.direction }));
+    const branches = vertical ? view.outputOrder : undefined;
+    return node.ports
+        .filter((port) => port.direction !== 'output' || !branches?.includes(port.id))
+        .map((port) => ({ id: port.id, group: port.direction }));
 }
 
 function projectNode(
@@ -369,7 +370,11 @@ function joinIncomingEdges(
             attrs: {
                 root: { opacity: reached ? 1 : 0.25, pointerEvents: 'none' },
                 wrap: { pointerEvents: 'none' },
-                line: { stroke: CONNECTION_STROKE, strokeWidth: 1, pointerEvents: 'none' },
+                line: {
+                    stroke: CONNECTION_STROKE,
+                    strokeWidth: 'var(--sw-approval-flow-edge-width)',
+                    pointerEvents: 'none',
+                },
             },
         });
     }
@@ -513,6 +518,6 @@ function selectConnectionEdges(canvas: Graph, connectionId: string | null): void
         }
         const selected = edge.id === connectionCell(connectionId ?? '');
         edge.attr('line/stroke', selected ? SELECTION_STROKE : CONNECTION_STROKE);
-        edge.attr('line/strokeWidth', selected ? 1.5 : 1);
+        edge.attr('line/strokeWidth', selected ? 1 : 'var(--sw-approval-flow-edge-width)');
     }
 }

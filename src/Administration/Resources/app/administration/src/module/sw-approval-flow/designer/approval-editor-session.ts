@@ -89,7 +89,12 @@ export function useApprovalEditorSession() {
 
     onScopeDispose(() => session.value?.dispose());
 
+    const selectedEdge = computed(() =>
+        graph.value?.connections.find((edge) => edge.id === state.value?.selection.connectionId),
+    );
+
     return {
+        selectedEdge,
         editorSession: session,
         editorState: state,
         graph,

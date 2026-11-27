@@ -114,6 +114,8 @@ Selecting a branch passes its port ID as `settingsFocus.output` to the settings 
 Approval designer extensions receive the session's node type catalog as the second argument to `setup`.
 The branch editor follows declared advance and approval effects to recommend a common input across nested routes.
 A node presentation can declare `sharedBranchInputs` to allow its named inputs to accept additional mutually exclusive branches.
+Decision node presentations can declare `exclusiveOutputs: true` when exactly one output runs per visit.
+This lets the editor reconnect alternative paths to inputs that permit branch sharing.
 Scoped node extensions can return a join ID and lane membership sets from `branchScope(graph, nodeId)` to constrain branch destinations in the picker and the edit command.
 Node settings components can emit `run-action` with a registered action name to invoke it for the selected node.
 Settings components can emit `open-dialog` with a registered dialog name and its props.

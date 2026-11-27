@@ -86,6 +86,7 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
     const insertCommand = 'approval:insert-condition';
     designer.registerNode('core:condition@1.0.0', {
         icon: 'regular-filter',
+        exclusiveOutputs: true,
         settingsComponent: 'sw-approval-flow-condition-settings',
         initialConfiguration: () => ({ branches: [createConditionBranch()] }),
         insertCommand,

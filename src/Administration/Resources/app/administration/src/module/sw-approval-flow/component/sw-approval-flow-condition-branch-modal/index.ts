@@ -4,6 +4,7 @@ import type { CanvasEditorContext } from 'src/core/canvas-editor/canvas-extensio
 import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../../service/approval-flow-design.api.service';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import { APPLY_CONDITION_BRANCH, conditionBranchRoutes } from '../../designer/approval-condition-branch';
+import { destinationOptions } from '../../designer/approval-connection-targets';
 import template from './sw-approval-flow-condition-branch-modal.html.twig';
 import './sw-approval-flow-condition-branch-modal.scss';
 
@@ -60,30 +61,7 @@ export default Shopwell.Component.wrapComponentConfig({
             );
         },
         targets() {
-            const graph = this.graph;
-            const branchLabels = this.nodeViews[this.conditionId]?.outputLabels;
-            const options = this.routes.targets.flatMap((endpoint) => {
-                const node = graph.nodes.find(({ id }) => id === endpoint.target);
-                if (!node) {
-                    return [];
-                }
-                const view = this.nodeViews[node.id];
-                const branch = graph.connections.find((edge) => edge.source === this.conditionId && edge.target === node.id);
-                const label = [view?.title ?? node.type, branch && branchLabels?.[branch.sourcePort], view?.summary];
-                if (node.ports.filter((port) => port.direction === 'input').length > 1) {
-                    label.push(endpoint.targetPort);
-                }
-                return {
-                    ...endpoint,
-                    value: JSON.stringify([node.id, endpoint.targetPort]),
-                    label: label.filter(Boolean).join(' · '),
-                };
-            });
-            return options.map((option) =>
-                options.some((other) => other !== option && other.label === option.label)
-                    ? { ...option, label: `${option.label} · ${option.target}` }
-                    : option,
-            );
+            return destinationOptions(this.graph, this.routes.targets, this.nodeViews, this.conditionId);
         },
         canConfirm(): boolean {
             return (

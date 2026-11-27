@@ -67,7 +67,7 @@ function createCanvas(viewport: HTMLElement, document: () => ApprovalDesignGraph
                 }
 
                 return canConnect(document(), {
-                    source: sourceCell.id.slice('node:'.length),
+                    source: sourceCell.getData<{ owner?: string }>()?.owner ?? sourceCell.id.slice('node:'.length),
                     target: targetCell.id.slice('node:'.length),
                     sourcePort,
                     targetPort,
@@ -85,7 +85,7 @@ function connectionEndpoints(edge: Edge): ApprovalConnectionEndpoints | null {
     }
 
     return {
-        source: edge.getSourceCellId().slice('node:'.length),
+        source: edge.getSourceCell()?.getData<{ owner?: string }>()?.owner ?? edge.getSourceCellId().slice('node:'.length),
         target: edge.getTargetCellId().slice('node:'.length),
         sourcePort,
         targetPort,
@@ -199,7 +199,9 @@ function useCanvasControls(
             actions.selectOutput(branch.owner, branch.output);
             return;
         }
-        actions.selectConnection(edge.id.slice('connection:'.length));
+        if (edge.id.startsWith('connection:')) {
+            actions.selectConnection(edge.id.slice('connection:'.length));
+        }
     }
 
     function onNodeMoved({ node }: EventArgs['node:moved']): void {

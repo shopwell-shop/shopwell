@@ -274,7 +274,7 @@
                     class="sw-approval-flow-designer__settings"
                 >
                     <header class="sw-approval-flow-designer__settings-header">
-                        <h3>{{ settingsTitle }}</h3>
+                        <h3>{{ selectedEdge ? $t('sw-approval-flow.designer.connectionSettings') : settingsTitle }}</h3>
                         <mt-button
                             square
                             size="small"
@@ -291,7 +291,7 @@
                     </header>
                     <div class="sw-approval-flow-designer__settings-content">
                         <mt-text-field
-                            v-if="!definitionId && !settingsFocus?.output"
+                            v-if="!definitionId && !settingsFocus?.output && !selectedEdge"
                             :model-value="graph.meta.name"
                             :label="$t('sw-approval-flow.design.name')"
                             :disabled="readOnly"
@@ -313,6 +313,14 @@
                             @select-business="selectBusiness"
                             @open-dialog="(name, props) => editorSession?.context.ui.openDialog(name, props)"
                             @run-action="editorSession?.runAction($event, { nodeId: selectedNode.id })"
+                        />
+                        <sw-approval-flow-connection-settings
+                            v-if="selectedEdge && editorSession"
+                            :graph="graph"
+                            :edge="selectedEdge"
+                            :views="nodeViews"
+                            :context="editorSession.context"
+                            :read-only="readOnly"
                         />
                         <component
                             :is="panel.component"

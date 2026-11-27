@@ -1,0 +1,29 @@
+{% block sw_approval_flow_connection_settings %}
+<div class="sw-approval-flow-connection-settings">
+    <div class="sw-approval-flow-connection-settings__source">
+        <span class="sw-approval-flow-connection-settings__icon">
+            <mt-icon :name="source?.icon ?? 'regular-square'" size="18px" decorative />
+        </span>
+        <div>
+            <small>{{ $t('sw-approval-flow.designer.connectionSource') }}</small>
+            <strong>{{ sourceLabel }}</strong>
+        </div>
+    </div>
+    <mt-select
+        size="small"
+        :label="$t('sw-approval-flow.designer.nextNode')"
+        :options="options"
+        :model-value="options[0]?.value"
+        :disabled="readOnly || options.length < 2"
+        :hide-clearable-button="true"
+        @update:model-value="changeDestination"
+    >
+        <template #result-label-property="{ item }">
+            <span class="sw-approval-flow-connection-settings__option">
+                <mt-icon :name="views[item.target]?.icon ?? 'regular-square'" size="16px" decorative />
+                {{ item.label }}
+            </span>
+        </template>
+    </mt-select>
+</div>
+{% endblock %}

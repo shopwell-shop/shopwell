@@ -5,6 +5,7 @@ import { assigneeSummary } from './designer/approval-assignee-sources';
 import ApprovalDesignerService from './designer/approval-designer.service';
 import { registerConditionNode } from './designer/approval-condition.extension';
 import { registerApprovalParallelNodes } from './designer/approval-parallel.extension';
+import { registerApprovalReconnect } from './designer/approval-reconnect.extension';
 import ApprovalFlowApiService from './service/approval-flow.api.service';
 import ApprovalFlowDesignApiService from './service/approval-flow-design.api.service';
 import type { SubContainer } from 'src/global.types';
@@ -106,6 +107,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
 
     registerApprovalParallelNodes(designer);
     registerConditionNode(designer);
+    registerApprovalReconnect(designer);
 
     return designer;
 });
@@ -120,6 +122,11 @@ Shopwell.Component.register('sw-approval-flow-canvas', () => import('./component
 Shopwell.Component.register('sw-approval-flow-node-picker', () => import('./component/sw-approval-flow-node-picker'));
 /** @private */
 Shopwell.Component.register('sw-approval-flow-node-settings', () => import('./component/sw-approval-flow-node-settings'));
+/** @private */
+Shopwell.Component.register(
+    'sw-approval-flow-connection-settings',
+    () => import('./component/sw-approval-flow-connection-settings'),
+);
 /** @private */
 Shopwell.Component.register(
     'sw-approval-flow-condition-settings',

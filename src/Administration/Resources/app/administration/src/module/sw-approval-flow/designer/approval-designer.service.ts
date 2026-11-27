@@ -60,6 +60,8 @@ export interface ApprovalNodePresentation {
     /** Set to false when the node provides its own removal action. */
     removable?: boolean;
     portCardinality?: Record<string, 'one' | 'many'>;
+    /** Exactly one output can be taken on each visit to this node. */
+    exclusiveOutputs?: boolean;
     /** Inputs the designer may widen when mutually exclusive branches share a destination. */
     sharedBranchInputs?: readonly string[];
     /** Enclose branches in their respective lanes until the declared join. */

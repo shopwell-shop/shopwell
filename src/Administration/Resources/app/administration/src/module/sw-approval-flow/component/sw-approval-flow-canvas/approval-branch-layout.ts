@@ -30,6 +30,22 @@ function branchCard(branch: Branch, center: number, y: number, opacity: number):
         width: BRANCH_WIDTH,
         height: BRANCH_HEIGHT,
         data: { output: port, owner, autoPositioned: true },
+        ports: {
+            groups: {
+                output: {
+                    position: 'bottom',
+                    attrs: {
+                        circle: {
+                            r: 3.5,
+                            magnet: true,
+                            fill: 'var(--color-background-primary-default)',
+                            stroke: 'var(--sw-approval-flow-edge)',
+                        },
+                    },
+                },
+            },
+            items: [{ id: port, group: 'output' }],
+        },
         markup: [
             { tagName: 'rect', selector: 'body' },
             { tagName: 'text', selector: 'label' },
@@ -77,16 +93,69 @@ function branchCard(branch: Branch, center: number, y: number, opacity: number):
     };
 }
 
-function branchStem(card: NodeMetadata, { owner, port }: Branch, opacity: number): EdgeMetadata {
+type Point = { x: number; y: number };
+type BranchTap = { x: number; port: string; reached: boolean };
+
+function branchConnector(
+    id: string,
+    source: Point,
+    target: Point,
+    { reached, branch }: { reached: boolean; branch?: { owner: string; output: string } },
+): EdgeMetadata {
     return {
-        id: 'stem:' + card.id,
-        source: { cell: 'node:' + owner, port },
-        target: { cell: String(card.id), anchor: 'top' },
-        router: APPROVAL_BRANCH_ROUTER,
-        connector: { name: 'rounded', args: { radius: 8 } },
-        data: { owner, output: port },
-        attrs: { root: { opacity }, line: { targetMarker: null, stroke: 'var(--sw-approval-flow-edge)', strokeWidth: 1 } },
+        id,
+        source,
+        target,
+        shape: 'edge',
+        router: 'normal',
+        connector: 'normal',
+        data: branch,
+        zIndex: 0,
+        attrs: {
+            root: { opacity: reached ? 1 : 0.4, pointerEvents: branch ? 'auto' : 'none' },
+            wrap: { pointerEvents: branch ? 'stroke' : 'none' },
+            line: {
+                targetMarker: null,
+                stroke: 'var(--sw-approval-flow-edge)',
+                strokeWidth: 'var(--sw-approval-flow-edge-width)',
+                strokeLinecap: 'butt',
+                pointerEvents: 'none',
+            },
+        },
     };
+}
+
+// Partition the rail at the trunk and each tap. No two paths paint the same horizontal segment.
+function branchRail(owner: string, origin: Point, cardY: number, taps: BranchTap[]): EdgeMetadata[] {
+    const y = (origin.y + cardY) / 2;
+    const reached = taps.filter((tap) => tap.reached).map((tap) => tap.x);
+    const start = Math.min(origin.x, ...reached);
+    const end = Math.max(origin.x, ...reached);
+    const edges = [branchConnector('trunk:' + owner, origin, { x: origin.x, y }, { reached: reached.length > 0 })];
+    const junctions = [...new Set([origin.x, ...taps.map((tap) => tap.x)])].sort((a, b) => a - b);
+    for (let index = 1; index < junctions.length; index += 1) {
+        const left = junctions[index - 1];
+        const right = junctions[index];
+        edges.push(
+            branchConnector(
+                'rail:' + JSON.stringify([owner, index]),
+                { x: left, y },
+                { x: right, y },
+                { reached: left >= start && right <= end },
+            ),
+        );
+    }
+    for (const { x, port, reached: active } of taps) {
+        edges.push(
+            branchConnector(
+                'tap:' + JSON.stringify([owner, port]),
+                { x, y },
+                { x, y: cardY },
+                { reached: active, branch: { owner, output: port } },
+            ),
+        );
+    }
+    return edges;
 }
 
 type DesignNode = ApprovalDesignGraph['nodes'][number];
@@ -171,7 +240,7 @@ export function layoutBranchRows(
     const edges = new Map(document.connections.map((edge, index) => [edge.id, cells.edges[index]]));
     const centers = new Map<string, number>();
 
-    function renderOutput(node: DesignNode, lane: OutputLane, center: number, y: number): void {
+    function renderOutput(node: DesignNode, lane: OutputLane, center: number, y: number): BranchTap {
         const { port, child, paths } = lane;
         if (child) {
             centers.set(child.id, center);
@@ -183,17 +252,17 @@ export function layoutBranchRows(
             title: view.outputLabels?.[port] ?? port,
             description: view.outputDescriptions?.[port] ?? '',
         };
-        const opacity = traced && !paths.some((edge) => traced.has(edge.id)) ? 0.4 : 1;
-        const card = branchCard(branch, center, y, opacity);
+        const reached = !traced || paths.some((edge) => traced.has(edge.id));
+        const card = branchCard(branch, center, y, reached ? 1 : 0.4);
         cells.nodes.push(card);
-        cells.edges.push(branchStem(card, branch, opacity));
         for (const path of paths) {
             const edge = edges.get(path.id);
             if (edge) {
-                edge.source = { cell: String(card.id), anchor: 'bottom' };
+                edge.source = { cell: String(card.id), port };
                 edge.labels = [];
             }
         }
+        return { x: center, port, reached };
     }
 
     function centerOf({ node, cell }: RowEntry): number {
@@ -221,10 +290,14 @@ export function layoutBranchRows(
             }
             const width = widths.get(node.id) ?? LANE_WIDTH;
             let left = Math.max(rowEnd, center - width / 2);
+            const cardY = cell.y + 116;
+            const taps: BranchTap[] = [];
             for (const lane of outputs) {
-                renderOutput(node, lane, left + lane.width / 2, cell.y + 116);
+                taps.push(renderOutput(node, lane, left + lane.width / 2, cardY));
                 left += lane.width;
             }
+            const origin = { x: center, y: cell.y + (cell.height ?? 0) };
+            cells.edges.push(...branchRail(node.id, origin, cardY, taps));
             rowEnd = left;
         }
         return rowEnd !== -Infinity;
