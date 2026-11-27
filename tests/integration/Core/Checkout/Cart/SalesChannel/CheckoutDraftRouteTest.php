@@ -10,7 +10,7 @@ use Shopwell\Core\Defaults;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Rule\Container\AndRule;
 use Shopwell\Core\Framework\Rule\Rule;
@@ -114,7 +114,7 @@ class CheckoutDraftRouteTest extends TestCase
 
     public function testCountryStateHasToBelongToTheCountry(): void
     {
-        $criteria = (new Criteria())->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('countryId', $this->germanyId)]))->setLimit(1);
+        $criteria = (new Criteria())->addFilter(new NotEqualsFilter('countryId', $this->germanyId))->setLimit(1);
         $foreignStateId = static::getContainer()->get('country_state.repository')->searchIds($criteria, Context::createDefaultContext())->firstId();
         static::assertIsString($foreignStateId);
 

@@ -1,1348 +1,1349 @@
 {
-    "sw-experience-studio": {
-        "general": {
-            "mainMenuItemGeneral": "体验工作室",
-            "descriptionTextModule": "创建和管理店铺内容布局。",
-            "placeholderSearchBar": "搜索布局…",
-            "moduleTitle": "体验工作室",
-            "createNewLayout": "新建布局"
+  "sw-experience-studio": {
+    "general": {
+      "mainMenuItemGeneral": "体验工作室",
+      "descriptionTextModule": "创建和管理店铺内容布局。",
+      "placeholderSearchBar": "搜索布局…",
+      "moduleTitle": "体验工作室",
+      "createNewLayout": "新建布局"
+    },
+    "mapping": {
+      "category": {
+        "name": {
+          "label": "分类名称",
+          "description": "当前页面所属分类的名称。"
         },
-        "mapping": {
-            "category": {
-                "name": {
-                    "label": "分类名称",
-                    "description": "当前页面所属分类的名称。"
-                },
-                "description": {
-                    "label": "分类描述",
-                    "description": "分类的介绍内容。"
-                },
-                "metaTitle": {
-                    "label": "SEO 标题",
-                    "description": "分类页面的搜索引擎标题。"
-                },
-                "metaDescription": {
-                    "label": "SEO 描述",
-                    "description": "分类页面的搜索引擎描述。"
-                },
-                "keywords": {
-                    "label": "关键词",
-                    "description": "分类页面的搜索关键词。"
-                },
-                "media": {
-                    "label": "分类图片",
-                    "description": "该分类设置的图片。"
-                }
-            },
-            "product": {
-                "entity": {
-                    "label": "商品",
-                    "description": "当前页面展示的完整商品数据。"
-                },
-                "name": {
-                    "label": "商品名称",
-                    "description": "当前页面展示的商品名称。"
-                },
-                "description": {
-                    "label": "商品描述",
-                    "description": "商品的详细介绍。"
-                },
-                "productNumber": {
-                    "label": "商品编号",
-                    "description": "商品的货号。"
-                },
-                "metaTitle": {
-                    "label": "SEO 标题",
-                    "description": "商品页面的搜索引擎标题。"
-                },
-                "metaDescription": {
-                    "label": "SEO 描述",
-                    "description": "商品页面的搜索引擎描述。"
-                },
-                "keywords": {
-                    "label": "关键词",
-                    "description": "商品页面的搜索关键词。"
-                },
-                "cover": {
-                    "label": "商品主图",
-                    "description": "商品的封面图片。"
-                },
-                "media": {
-                    "label": "商品图片",
-                    "description": "按商品设置的顺序展示全部图片。"
-                }
-            },
-            "landingPage": {
-                "name": {
-                    "label": "落地页名称",
-                    "description": "当前展示的落地页名称。"
-                },
-                "url": {
-                    "label": "落地页地址",
-                    "description": "落地页设置的网址路径。"
-                },
-                "metaTitle": {
-                    "label": "SEO 标题",
-                    "description": "落地页的搜索引擎标题。"
-                },
-                "metaDescription": {
-                    "label": "SEO 描述",
-                    "description": "落地页的搜索引擎描述。"
-                },
-                "keywords": {
-                    "label": "关键词",
-                    "description": "落地页的搜索关键词。"
-                }
-            },
-            "blog": {
-                "title": {
-                    "label": "标题",
-                    "description": "当前 Blog 内容的标题"
-                },
-                "teaser": {
-                    "label": "摘要",
-                    "description": "当前 Blog 内容的摘要"
-                },
-                "content": {
-                    "label": "正文",
-                    "description": "当前 Blog 内容的正文"
-                },
-                "type": {
-                    "label": "内容类型",
-                    "description": "当前 Blog 内容的内容类型"
-                },
-                "metaTitle": {
-                    "label": "SEO 标题",
-                    "description": "当前 Blog 内容的SEO 标题"
-                },
-                "metaDescription": {
-                    "label": "SEO 描述",
-                    "description": "当前 Blog 内容的SEO 描述"
-                },
-                "keywords": {
-                    "label": "关键词",
-                    "description": "当前 Blog 内容的关键词"
-                }
-            }
+        "description": {
+          "label": "分类描述",
+          "description": "分类的介绍内容。"
         },
-        "elements": {
-            "sw-grid-container": {
-                "panels": {
-                    "general": "常规",
-                    "spacing": "间距",
-                    "alignment": "对齐",
-                    "border": "边框",
-                    "corners": "圆角",
-                    "shadow": "阴影",
-                    "background": "背景"
-                }
-            },
-            "sw-media-gallery": {
-                "panels": {
-                    "general": "常规",
-                    "thumbnails": "缩略图导航",
-                    "behaviour": "交互"
-                }
-            },
-            "sw-product-listing": {
-                "panels": {
-                    "sorting": "排序"
-                }
-            },
-            "sw-tabs-panel": {
-                "panels": {
-                    "general": "常规"
-                }
-            },
-            "sw-tabs-tab": {
-                "panels": {
-                    "general": "常规"
-                }
-            },
-            "content-text": {
-                "label": "文本",
-                "text": {
-                    "title": "文本"
-                }
-            },
-            "filter-panel": {
-                "label": "筛选面板",
-                "productListing": {
-                    "title": "商品列表"
-                },
-                "displayType": {
-                    "title": "显示方式",
-                    "helpText": "面板位于窄栏时可选择纵向排列，让筛选项依次排列并在原位置展开。",
-                    "options": {
-                        "inline": {
-                            "label": "横向排列"
-                        },
-                        "vertical": {
-                            "label": "纵向排列"
-                        }
-                    }
-                },
-                "visibleFilterCount": {
-                    "title": "可见筛选项数量"
-                },
-                "showPriceFilter": {
-                    "title": "按价格筛选"
-                },
-                "showRatingFilter": {
-                    "title": "按评分筛选"
-                },
-                "showManufacturerFilter": {
-                    "title": "按制造商筛选"
-                },
-                "showShippingFreeFilter": {
-                    "title": "筛选包邮商品"
-                },
-                "showPropertyFilter": {
-                    "title": "按属性筛选"
-                },
-                "propertyAllowList": {
-                    "title": "可筛选属性",
-                    "helpText": "仅显示本页需要的属性组，例如颜色和尺寸。"
-                }
-            },
-            "grid-container": {
-                "label": "网格容器",
-                "mode": {
-                    "title": "模式",
-                    "options": {
-                        "auto-fit": {
-                            "label": "自动适配",
-                            "description": "根据可用空间自动排列尽可能多的列。"
-                        },
-                        "max-content": {
-                            "label": "按内容宽度",
-                            "description": "按内容的最大宽度设置列宽。"
-                        },
-                        "explicit": {
-                            "label": "自定义行列",
-                            "description": "使用指定的行数和列数。"
-                        }
-                    }
-                },
-                "itemMinWidth": {
-                    "title": "单项最小宽度"
-                },
-                "columns": {
-                    "title": "列数",
-                    "xs": {
-                        "title": "列数（XS）"
-                    },
-                    "sm": {
-                        "title": "列数（SM）"
-                    },
-                    "md": {
-                        "title": "列数（MD）"
-                    },
-                    "lg": {
-                        "title": "列数（LG）"
-                    },
-                    "xl": {
-                        "title": "列数（XL）"
-                    }
-                },
-                "rows": {
-                    "title": "行数",
-                    "xs": {
-                        "title": "行数（XS）"
-                    },
-                    "sm": {
-                        "title": "行数（SM）"
-                    },
-                    "md": {
-                        "title": "行数（MD）"
-                    },
-                    "lg": {
-                        "title": "行数（LG）"
-                    },
-                    "xl": {
-                        "title": "行数（XL）"
-                    }
-                },
-                "fullWidth": {
-                    "title": "全宽"
-                },
-                "gap": {
-                    "title": "间距"
-                },
-                "maxWidth": {
-                    "title": "最大宽度"
-                },
-                "padding": {
-                    "title": "内边距",
-                    "xs": {
-                        "title": "内边距（XS）"
-                    },
-                    "sm": {
-                        "title": "内边距（SM）"
-                    },
-                    "md": {
-                        "title": "内边距（MD）"
-                    },
-                    "lg": {
-                        "title": "内边距（LG）"
-                    },
-                    "xl": {
-                        "title": "内边距（XL）"
-                    },
-                    "xxl": {
-                        "title": "内边距（XXL）"
-                    }
-                },
-                "margin": {
-                    "title": "外边距",
-                    "xs": {
-                        "title": "外边距（XS）"
-                    },
-                    "sm": {
-                        "title": "外边距（SM）"
-                    },
-                    "md": {
-                        "title": "外边距（MD）"
-                    },
-                    "lg": {
-                        "title": "外边距（LG）"
-                    },
-                    "xl": {
-                        "title": "外边距（XL）"
-                    },
-                    "xxl": {
-                        "title": "外边距（XXL）"
-                    }
-                },
-                "align": {
-                    "title": "交叉轴项目对齐",
-                    "options": {
-                        "normal": {
-                            "label": "默认"
-                        },
-                        "start": {
-                            "label": "起始端"
-                        },
-                        "center": {
-                            "label": "居中"
-                        },
-                        "end": {
-                            "label": "末端"
-                        },
-                        "stretch": {
-                            "label": "拉伸"
-                        }
-                    }
-                },
-                "alignContent": {
-                    "title": "交叉轴内容对齐",
-                    "options": {
-                        "normal": {
-                            "label": "默认"
-                        },
-                        "start": {
-                            "label": "起始端"
-                        },
-                        "center": {
-                            "label": "居中"
-                        },
-                        "end": {
-                            "label": "末端"
-                        },
-                        "stretch": {
-                            "label": "拉伸"
-                        },
-                        "spaceAround": {
-                            "label": "两侧均留间距"
-                        },
-                        "spaceBetween": {
-                            "label": "两端对齐"
-                        },
-                        "spaceEvenly": {
-                            "label": "等距分布"
-                        }
-                    }
-                },
-                "justify": {
-                    "title": "主轴项目对齐",
-                    "options": {
-                        "normal": {
-                            "label": "默认"
-                        },
-                        "start": {
-                            "label": "起始端"
-                        },
-                        "center": {
-                            "label": "居中"
-                        },
-                        "end": {
-                            "label": "末端"
-                        },
-                        "stretch": {
-                            "label": "拉伸"
-                        }
-                    }
-                },
-                "justifyContent": {
-                    "title": "主轴内容对齐",
-                    "options": {
-                        "normal": {
-                            "label": "默认"
-                        },
-                        "start": {
-                            "label": "起始端"
-                        },
-                        "center": {
-                            "label": "居中"
-                        },
-                        "end": {
-                            "label": "末端"
-                        },
-                        "stretch": {
-                            "label": "拉伸"
-                        },
-                        "spaceAround": {
-                            "label": "两侧均留间距"
-                        },
-                        "spaceBetween": {
-                            "label": "两端对齐"
-                        },
-                        "spaceEvenly": {
-                            "label": "等距分布"
-                        }
-                    }
-                },
-                "border": {
-                    "title": "边框",
-                    "options": {
-                        "all": {
-                            "label": "四边"
-                        },
-                        "top": {
-                            "label": "顶部"
-                        },
-                        "end": {
-                            "label": "末端"
-                        },
-                        "bottom": {
-                            "label": "底部"
-                        },
-                        "start": {
-                            "label": "起始端"
-                        }
-                    }
-                },
-                "borderVariant": {
-                    "title": "边框样式",
-                    "options": {
-                        "primary": {
-                            "label": "主色"
-                        },
-                        "secondary": {
-                            "label": "辅色"
-                        },
-                        "secondarySubtle": {
-                            "label": "浅辅色"
-                        }
-                    }
-                },
-                "borderFullWidth": {
-                    "title": "全宽边框"
-                },
-                "borderRadius": {
-                    "title": "圆角",
-                    "options": {
-                        "0": {
-                            "label": "直角"
-                        },
-                        "4px": {
-                            "label": "小"
-                        },
-                        "8px": {
-                            "label": "中"
-                        },
-                        "16px": {
-                            "label": "大"
-                        },
-                        "50": {
-                            "label": "圆形"
-                        }
-                    }
-                },
-                "backgroundColor": {
-                    "title": "背景颜色"
-                },
-                "backgroundOpacity": {
-                    "title": "背景不透明度"
-                },
-                "backgroundImage": {
-                    "title": "背景图片"
-                },
-                "backgroundImageMode": {
-                    "title": "背景图片显示方式",
-                    "options": {
-                        "auto": {
-                            "label": "自动"
-                        },
-                        "cover": {
-                            "label": "铺满裁切"
-                        },
-                        "contain": {
-                            "label": "完整显示"
-                        }
-                    }
-                },
-                "backgroundFullWidth": {
-                    "title": "全宽背景"
-                },
-                "shadowOffsetX": {
-                    "title": "水平偏移"
-                },
-                "shadowOffsetY": {
-                    "title": "垂直偏移"
-                },
-                "shadowSpread": {
-                    "title": "扩散范围"
-                },
-                "shadowBlur": {
-                    "title": "模糊程度"
-                },
-                "shadowOpacity": {
-                    "title": "不透明度"
-                },
-                "shadowInset": {
-                    "title": "内阴影"
-                },
-                "shadowColor": {
-                    "title": "颜色"
-                }
-            },
-            "media-gallery": {
-                "label": "图库",
-                "mediaItems": {
-                    "title": "媒体"
-                },
-                "displayMode": {
-                    "title": "显示模式",
-                    "options": {
-                        "auto": {
-                            "label": "自动"
-                        },
-                        "fixedHeight": {
-                            "label": "固定高度"
-                        }
-                    }
-                },
-                "maxHeight": {
-                    "title": "最大高度"
-                },
-                "showThumbnailNav": {
-                    "title": "显示缩略图导航"
-                },
-                "thumbnailSize": {
-                    "title": "缩略图大小"
-                },
-                "thumbnailNavigationPosition": {
-                    "title": "位置",
-                    "options": {
-                        "left": {
-                            "label": "左侧"
-                        },
-                        "bottom": {
-                            "label": "底部"
-                        }
-                    }
-                },
-                "thumbnailNavShowsMediaOnHover": {
-                    "title": "悬停切换",
-                    "helpText": "启用后，鼠标悬停即可切换媒体，无需点击，可能导致误操作。"
-                },
-                "showNavigationArrows": {
-                    "title": "显示导航箭头"
-                },
-                "showMagnifier": {
-                    "title": "显示放大镜"
-                },
-                "showFullScreenGallery": {
-                    "title": "允许全屏查看图库"
-                },
-                "autoplayVideos": {
-                    "title": "自动播放视频"
-                }
-            },
-            "media-image": {
-                "label": "图片",
-                "media": {
-                    "title": "媒体"
-                },
-                "height": {
-                    "title": "高度"
-                },
-                "maxImageWidth": {
-                    "title": "图片最大宽度"
-                },
-                "loading": {
-                    "title": "加载方式",
-                    "options": {
-                        "lazy": {
-                            "label": "延迟加载"
-                        },
-                        "eager": {
-                            "label": "立即加载"
-                        }
-                    }
-                },
-                "fetchpriority": {
-                    "title": "加载优先级",
-                    "options": {
-                        "auto": {
-                            "label": "自动"
-                        },
-                        "high": {
-                            "label": "高"
-                        },
-                        "low": {
-                            "label": "低"
-                        }
-                    }
-                }
-            },
-            "media-vimeo": {
-                "label": "Vimeo 视频",
-                "videoId": {
-                    "title": "视频 ID 或链接"
-                },
-                "videoTitle": {
-                    "title": "视频标题"
-                },
-                "autoplay": {
-                    "title": "自动播放"
-                },
-                "loop": {
-                    "title": "循环播放"
-                },
-                "showControls": {
-                    "title": "显示播放控件"
-                },
-                "doNotTrack": {
-                    "title": "禁止跟踪"
-                },
-                "needsConfirmation": {
-                    "title": "用户同意后加载"
-                },
-                "showByline": {
-                    "title": "显示作者"
-                },
-                "showTitle": {
-                    "title": "显示标题"
-                },
-                "showPortrait": {
-                    "title": "显示头像"
-                },
-                "color": {
-                    "title": "强调色"
-                },
-                "previewMedia": {
-                    "title": "预览图片"
-                }
-            },
-            "media-youtube": {
-                "label": "YouTube 视频",
-                "videoId": {
-                    "title": "视频 ID 或链接"
-                },
-                "videoTitle": {
-                    "title": "视频标题"
-                },
-                "autoplay": {
-                    "title": "自动播放"
-                },
-                "loop": {
-                    "title": "循环播放"
-                },
-                "showControls": {
-                    "title": "显示播放控件"
-                },
-                "advancedPrivacyMode": {
-                    "title": "增强隐私模式"
-                },
-                "needsConfirmation": {
-                    "title": "用户同意后加载"
-                },
-                "start": {
-                    "title": "开始时间"
-                },
-                "end": {
-                    "title": "结束时间"
-                },
-                "previewMedia": {
-                    "title": "预览图片"
-                }
-            },
-            "navigation-breadcrumb": {
-                "label": "面包屑导航",
-                "breadcrumb": {
-                    "title": "面包屑导航"
-                },
-                "showHome": {
-                    "title": "显示首页链接"
-                }
-            },
-            "navigation-tree": {
-                "label": "分类导航树",
-                "navigationTree": {
-                    "title": "分类导航树"
-                },
-                "activeId": {
-                    "title": "当前分类 ID",
-                    "helpText": "分类页面会自动填入，无需修改。"
-                },
-                "displayType": {
-                    "title": "显示方式",
-                    "helpText": "“静态”直接显示导航树。“可折叠”会为有子级的分类添加展开按钮。此模式会加载到销售渠道设置的导航深度，分类层级较多时页面加载量会增加。",
-                    "options": {
-                        "static": {
-                            "label": "静态"
-                        },
-                        "collapse": {
-                            "label": "可折叠"
-                        }
-                    }
-                },
-                "expandAll": {
-                    "title": "全部展开",
-                    "helpText": "关闭时仅展开当前分类所在的分支；开启时展开到销售渠道设置的导航深度。可折叠模式下，此项决定初始展开的分支。"
-                },
-                "ariaLabel": {
-                    "title": "无障碍名称",
-                    "helpText": "帮助屏幕阅读器用户区分本页的不同导航。"
-                }
-            },
-            "product-buy-button": {
-                "label": "商品购买按钮",
-                "product": {
-                    "title": "商品"
-                }
-            },
-            "product-cross-selling": {
-                "label": "关联推荐",
-                "crossSellings": {
-                    "title": "关联推荐"
-                },
-                "variant": {
-                    "title": "选项卡样式",
-                    "options": {
-                        "tabs": {
-                            "label": "标签式"
-                        },
-                        "pills": {
-                            "label": "胶囊式"
-                        },
-                        "underline": {
-                            "label": "下划线式"
-                        }
-                    }
-                },
-                "itemSizing": {
-                    "title": "商品卡片尺寸",
-                    "helpText": "“固定”保持卡片宽度，允许部分卡片超出可视区域；“适配”会调整卡片宽度，让完整列填满可用空间。",
-                    "options": {
-                        "fixed": {
-                            "label": "固定"
-                        },
-                        "fit": {
-                            "label": "适配"
-                        }
-                    }
-                },
-                "showNavigationArrows": {
-                    "title": "显示导航箭头"
-                }
-            },
-            "product-delivery": {
-                "label": "配送信息",
-                "product": {
-                    "title": "商品"
-                }
-            },
-            "product-listing": {
-                "label": "商品列表",
-                "listing": {
-                    "title": "商品列表"
-                },
-                "limit": {
-                    "title": "每页数量"
-                },
-                "page": {
-                    "title": "页码"
-                },
-                "showSorting": {
-                    "title": "显示排序"
-                },
-                "showLayoutSwitch": {
-                    "title": "显示布局切换"
-                }
-            },
-            "product-manufacturer": {
-                "label": "商品制造商",
-                "product": {
-                    "title": "商品"
-                },
-                "newTab": {
-                    "title": "在新标签页打开链接"
-                }
-            },
-            "product-price-display": {
-                "label": "商品价格",
-                "product": {
-                    "title": "商品"
-                },
-                "showTaxInfo": {
-                    "title": "显示税费说明"
-                },
-                "large": {
-                    "title": "放大价格"
-                },
-                "showListPriceBadge": {
-                    "title": "显示原价优惠标记"
-                }
-            },
-            "product-properties": {
-                "label": "商品属性",
-                "product": {
-                    "title": "商品"
-                }
-            },
-            "product-quantity-selector": {
-                "label": "商品数量选择器",
-                "product": {
-                    "title": "商品"
-                }
-            },
-            "product-review-filters": {
-                "label": "商品评论筛选",
-                "reviews": {
-                    "title": "评论"
-                }
-            },
-            "product-review-form": {
-                "label": "商品评论表单",
-                "reviews": {
-                    "title": "评论"
-                }
-            },
-            "product-review-indicator": {
-                "label": "商品评分标记",
-                "reviews": {
-                    "title": "评论"
-                }
-            },
-            "product-review-summary": {
-                "label": "商品评分汇总",
-                "reviews": {
-                    "title": "评论"
-                }
-            },
-            "product-reviews": {
-                "label": "商品评论",
-                "reviews": {
-                    "title": "评论"
-                }
-            },
-            "product-slider": {
-                "label": "商品轮播",
-                "products": {
-                    "title": "商品"
-                },
-                "title": {
-                    "title": "标题"
-                },
-                "itemSizing": {
-                    "title": "商品卡片尺寸",
-                    "helpText": "“固定”保持卡片宽度，允许部分卡片超出可视区域；“适配”会调整卡片宽度，让完整列填满可用空间。",
-                    "options": {
-                        "fixed": {
-                            "label": "固定"
-                        },
-                        "fit": {
-                            "label": "适配"
-                        }
-                    }
-                },
-                "scrollBehaviour": {
-                    "title": "滚动方式",
-                    "helpText": "“吸附”会将滚动位置对齐商品卡片起点；“自由”会停留在滚动结束的位置。",
-                    "options": {
-                        "snap": {
-                            "label": "吸附"
-                        },
-                        "natural": {
-                            "label": "自由"
-                        }
-                    }
-                },
-                "showNavigationArrows": {
-                    "title": "显示导航箭头"
-                },
-                "showScrollbar": {
-                    "title": "显示滚动条"
-                }
-            },
-            "product-variant-selection": {
-                "label": "商品规格选择",
-                "product": {
-                    "title": "商品"
-                },
-                "configuratorSettings": {
-                    "title": "规格组"
-                }
-            },
-            "tabs-panel": {
-                "label": "选项卡面板",
-                "variant": {
-                    "title": "样式",
-                    "options": {
-                        "tabs": {
-                            "label": "标签式"
-                        },
-                        "pills": {
-                            "label": "胶囊式"
-                        },
-                        "underline": {
-                            "label": "下划线式"
-                        }
-                    }
-                },
-                "alignment": {
-                    "title": "对齐方式",
-                    "helpText": "“按标题填充”根据标题长度分配空间；“等宽”让所有选项卡保持相同宽度。",
-                    "options": {
-                        "start": {
-                            "label": "起始端"
-                        },
-                        "center": {
-                            "label": "居中"
-                        },
-                        "end": {
-                            "label": "末端"
-                        },
-                        "fill": {
-                            "label": "按标题填充"
-                        },
-                        "justified": {
-                            "label": "等宽"
-                        }
-                    }
-                }
-            },
-            "tabs-tab": {
-                "label": "选项卡",
-                "title": {
-                    "title": "标题"
-                }
-            },
-            "revocation-request": {
-                "label": "撤回申请表单",
-                "title": {
-                    "title": "标题"
-                },
-                "genders": {
-                    "title": "性别选项"
-                }
-            },
-            "newsletter": {
-                "label": "订阅表单",
-                "title": {
-                    "title": "标题"
-                },
-                "genders": {
-                    "title": "性别选项"
-                }
-            },
-            "contact": {
-                "label": "联系表单",
-                "title": {
-                    "title": "标题"
-                },
-                "genders": {
-                    "title": "性别选项"
-                }
-            },
-            "page-not-found": {
-                "label": "页面未找到",
-                "title": {
-                    "title": "标题"
-                }
-            },
-            "garan-label": {
-                "label": "商品 GARAN 标签",
-                "product": {
-                    "title": "商品"
-                }
-            }
+        "metaTitle": {
+          "label": "SEO 标题",
+          "description": "分类页面的搜索引擎标题。"
         },
-        "list": {
-            "columnName": "名称",
-            "columnVersion": "版本",
-            "columnCreatedAt": "创建时间",
-            "columnUpdatedAt": "更新时间",
-            "emptyStateTitle": "暂无内容布局",
-            "emptyStateSubline": "创建第一个内容布局，开始设计店铺。"
+        "metaDescription": {
+          "label": "SEO 描述",
+          "description": "分类页面的搜索引擎描述。"
         },
-        "createWizard": {
-            "title": "创建内容布局",
-            "description": "设置布局名称和类型后，即可开始编辑。",
-            "nameLabel": "布局名称",
-            "namePlaceholder": "请输入布局名称…",
-            "typeLabel": "布局类型",
-            "typePlaceholder": "请选择布局类型…",
-            "loadingTypes": "正在加载布局类型…",
-            "typeLoadError": "无法加载布局类型。",
-            "noTypes": "暂无可用的布局类型。",
-            "start": "开始编辑",
-            "missingFields": "请先填写布局名称并选择布局类型，再保存。",
-            "layoutTypes": {
-                "product": "商品",
-                "category": "分类",
-                "landing_page": "落地页",
-                "blog": "Blog 内容"
-            }
+        "keywords": {
+          "label": "关键词",
+          "description": "分类页面的搜索关键词。"
         },
-        "detail": {
-            "toolbar": {
-                "undo": "撤销",
-                "redo": "重做",
-                "viewportMobile": "手机",
-                "viewportTablet": "平板",
-                "viewportDesktop": "桌面",
-                "previewEntity": "预览对象",
-                "previewEntityPlaceholder": "请选择预览对象",
-                "previewSalesChannel": "销售渠道",
-                "previewSalesChannelPlaceholder": "请选择预览销售渠道",
-                "save": "保存布局",
-                "reviewChanges": "查看修改",
-                "discardLayout": "放弃“{name}”的修改",
-                "previewLanguage": "语言",
-                "previewLanguageLoadError": "预览销售渠道的可用语言加载失败。"
-            },
-            "assignmentModal": {
-                "title": "布局分配",
-                "description": "已分配的对象使用此体验工作室布局；未分配布局的对象使用对应类型的默认布局。",
-                "defaultLabel": {
-                    "product": "商品默认布局",
-                    "category": "分类默认布局",
-                    "landing_page": "落地页默认布局",
-                    "blog": "设为 Blog 内容默认布局",
-                    "blogPost": "设为文章默认布局",
-                    "blogVideo": "设为视频默认布局"
-                },
-                "entitiesLabel": {
-                    "product": "商品",
-                    "category": "分类",
-                    "landing_page": "落地页",
-                    "blog": "Blog 内容"
-                },
-                "entitiesHelpText": "已分配到其他布局的对象将改为使用此布局。",
-                "messageSaved": "布局分配已保存。",
-                "messageLoadError": "无法加载布局分配。",
-                "messageSaveError": "无法保存布局分配。"
-            },
-            "sidebarTree": {
-                "title": "页面结构",
-                "emptyState": "此布局还没有元素。",
-                "addElement": "添加元素",
-                "addElementNoTypeAvailable": "暂无可添加的元素类型。",
-                "addElementNotAllowed": "此元素无法插入选中的插槽。",
-                "configureElement": "配置元素",
-                "duplicateElement": "复制元素",
-                "deleteElement": "删除元素"
-            },
-            "preview": {
-                "title": "预览",
-                "placeholder": "店铺预览将在此显示。",
-                "missingSalesChannel": "请选择销售渠道以加载预览。",
-                "missingEntityContext": "此布局尚未分配给商品、分类或落地页。",
-                "noElements": "预览已加载，但未返回顶层元素。",
-                "emptySlot": "此插槽暂无元素。",
-                "errorLoad": "无法加载预览。",
-                "errorUpdate": "预览更新失败，目前仍显示旧版本。",
-                "retry": "重试"
-            },
-            "elementSettings": {
-                "title": "元素设置",
-                "tabElement": "元素",
-                "tabLayout": "布局",
-                "emptyState": "请选择一个元素以编辑设置。",
-                "loading": "正在加载元素设置…",
-                "typeLoadError": "无法加载元素设置。",
-                "styleLoadError": "无法加载布局设置。",
-                "typeMissing": "尚未找到此组件对应的元素类型。",
-                "noEditableProperties": "此元素没有可编辑的基础属性。",
-                "noEditableStyleOptions": "暂无可用的布局样式选项。",
-                "panelGeneral": "常规",
-                "viewportSettings": "屏幕尺寸设置",
-                "boxSpacingTop": "上",
-                "boxSpacingRight": "右",
-                "boxSpacingBottom": "下",
-                "boxSpacingLeft": "左",
-                "boxSpacingLinkSides": "同时调整四边",
-                "boxSpacingUnlinkSides": "分别调整各边",
-                "mapping": {
-                    "mapAction": "动态数据",
-                    "insertAction": "插入动态数据",
-                    "unmapAction": "移除动态数据",
-                    "modalTitle": "选择动态数据",
-                    "modalIntro": "选择页面展示时用于填充“{property}”的数据。",
-                    "sourceIntro": "请选择此字段使用的属性。",
-                    "searchLabel": "搜索",
-                    "searchPlaceholder": "搜索数据字段",
-                    "noCandidates": "此字段暂无可用的动态数据。",
-                    "noSearchResults": "未找到匹配的数据字段。",
-                    "loadingCandidates": "正在加载动态数据…",
-                    "loadError": "无法加载动态数据。",
-                    "loadingText": "正在准备文本编辑…",
-                    "parseError": "无法检查动态数据占位符。文本已保留，请重试检查。",
-                    "retryAction": "重试",
-                    "groups": {
-                        "basic": "基本信息",
-                        "seo": "SEO",
-                        "media": "媒体",
-                        "customFields": "自定义字段"
-                    },
-                    "sources": {
-                        "rootEntity": "主体对象",
-                        "navigationLabel": "数据源"
-                    }
-                },
-                "editingLanguage": "正在编辑{language}内容"
-            },
-            "elementPicker": {
-                "title": "添加元素",
-                "tabElements": "元素",
-                "tabPresets": "预设",
-                "searchElementsPlaceholder": "搜索元素",
-                "searchPresetsPlaceholder": "搜索预设",
-                "noSearchResults": "未找到结果，请尝试其他关键词。",
-                "noElements": "此位置暂无可用的元素类型。",
-                "noPresets": "此位置暂无可用的预设。",
-                "categoryHeadlines": {
-                    "content": "内容",
-                    "commerce": "商品交易",
-                    "layout": "布局",
-                    "presets": "预设",
-                    "other": "其他"
-                }
-            },
-            "mappingMutationErrors": {
-                "propertyNotMappable": "此属性不支持动态数据，请选择支持动态数据的属性。",
-                "unknownMappingPath": "此数据源已不可用，请为该属性选择其他来源。",
-                "mappingTypeMismatch": "此数据源与属性不匹配，请选择兼容的数据源。",
-                "propertyAliasCollision": "此属性已绑定其他数据源，请选择其他属性或修改现有绑定。",
-                "invalidMappingSource": "所选动态数据来源无效，请从可用列表中选择。",
-                "missingRootSource": "此布局尚未设置数据源，无法添加动态数据。"
-            },
-            "mutationErrors": {
-                "unknownRootSource": "布局的数据源不可用。",
-                "targetNotFound": "所选元素已不可用，请选择现有元素再编辑。",
-                "unknownElementType": "此元素类型已不可用，请选择可用的类型。",
-                "invalidStructure": "当前布局结构不支持此操作，请检查所选元素及其位置。",
-                "generic": "无法应用布局修改，请检查修改内容或联系管理员。",
-                "bindingRootSourceNotScoped": "此布局类型不支持该元素，请选择其他元素或预设。"
-            },
-            "messageSaved": "内容布局已保存。",
-            "messageSaveError": "无法保存内容布局。",
-            "messageSaveErrorDetail": "无法保存内容布局：{detail}",
-            "messageReloadError": "内容布局已保存，但无法重新加载。",
-            "messageDiagnoseError": "无法检查布局，暂时无法提供诊断结果。",
-            "canvas": {
-                "customViewport": "自定义",
-                "viewportToolbar": "预览视口",
-                "moveFrame": "移动预览框，可使用方向键调整位置。",
-                "closeFrame": "关闭“{name}”预览",
-                "panelsToolbar": "画布面板",
-                "structure": "结构",
-                "settings": "设置",
-                "closePanel": "关闭面板",
-                "contextMenu": "画布操作",
-                "zoomToolbar": "画布缩放控件",
-                "zoomOut": "缩小",
-                "zoomIn": "放大",
-                "zoomTo100": "缩放至 100%",
-                "resetZoom": "重置缩放至 100%",
-                "fit": "缩放至适合画布",
-                "resizeEast": "从右侧调整预览框大小",
-                "resizeSouth": "从底部调整预览框大小",
-                "resizeWest": "从左侧调整预览框大小",
-                "previewLabel": "{name} · {viewport} · 预览 {number}",
-                "previewActions": "“{name}”的操作",
-                "openAnotherPreview": "新增预览"
-            },
-            "translationSettings": {
-                "title": "翻译",
-                "openAction": "翻译布局",
-                "showMore": "显示更多字段",
-                "emptyState": "此布局没有可翻译字段。"
-            }
-        },
-        "builtinLayouts": {
-            "defaultBlogPost": "默认文章布局",
-            "defaultBlogVideo": "默认视频布局",
-            "defaultBlogListing": "默认博客列表布局"
-        },
-        "blogPresets": {
-            "post": {
-                "name": "博客文章",
-                "description": "展示标题、作者、封面、正文和评论的文章详情页。"
-            },
-            "video": {
-                "name": "博客视频",
-                "description": "展示视频、简介、作者和评论的视频详情页。"
-            },
-            "listing": {
-                "name": "博客列表",
-                "description": "用于博客首页和分类页，展示内容卡片和分页。"
-            }
-        },
-        "workspace": {
-            "saveAll": "保存所有布局",
-            "saved": "所有已打开的布局均已保存。",
-            "savePartialFailure": "部分布局保存失败：{layouts}",
-            "layoutPicker": {
-                "title": "打开布局",
-                "searchLabel": "搜索布局",
-                "searchPlaceholder": "输入布局名称…",
-                "emptyTitle": "未找到布局",
-                "emptyDescription": "创建布局后即可开始编辑。",
-                "loadError": "无法加载布局列表。",
-                "open": "打开布局",
-                "deleteTitle": "删除布局？",
-                "deleteDescription": "确定永久删除“{name}”？此布局未保存的修改将丢失。",
-                "deleteError": "无法删除布局。"
-            },
-            "layouts": {
-                "title": "布局",
-                "emptyTitle": "尚未打开布局",
-                "emptyDescription": "打开已有布局或创建新布局后即可开始编辑。",
-                "create": "创建",
-                "unsaved": "有未保存的修改",
-                "assignments": "管理“{name}”的分配",
-                "close": "关闭“{name}”",
-                "expandPreviews": "展开“{name}”的预览",
-                "collapsePreviews": "收起“{name}”的预览"
-            },
-            "closeDirty": {
-                "title": "保存修改？",
-                "description": "关闭“{name}”前是否保存修改？"
-            },
-            "manager": {
-                "title": "打开工作区",
-                "search": "搜索工作区",
-                "create": "新建工作区",
-                "manage": "管理工作区",
-                "rename": "重命名工作区",
-                "name": "工作区名称",
-                "empty": "暂无工作区。创建工作区后即可编排布局。",
-                "loadError": "无法加载工作区。",
-                "saveError": "画布设置保存失败，请重试后再切换工作区。",
-                "actionError": "工作区更新失败，请重试。",
-                "retry": "重试",
-                "missingReferences": "部分已保存的布局或预览选项已不可用。可用布局已使用有效的默认预览设置打开。",
-                "deleteTitle": "删除工作区？",
-                "deleteDescription": "确定删除“{name}”？其中的布局仍可继续使用。",
-                "switchDirtyDescription": "部分已打开的布局有未保存的修改。请先保存或放弃修改，再继续操作。画布设置会自动保存。",
-                "workspaceMissing": "此工作区已被删除。请打开或创建其他工作区。本次会话中未保存的布局修改仍会保留。",
-                "createdBy": "创建者：{name}",
-                "unknownCreator": "未知用户"
-            }
-        },
-        "presets": {
-            "buy-box": {
-                "name": "购买区",
-                "description": "在网格容器中排列商品价格、评分、配送信息、规格选择、数量选择和购买按钮。"
-            },
-            "category-page": {
-                "name": "分类页",
-                "description": "用于组成分类页面的组件集合。"
-            },
-            "image-slider": {
-                "name": "图片轮播",
-                "description": "用于轮播图片的图库，不包含缩略图导航、放大镜或全屏查看。"
-            },
-            "media-and-text": {
-                "name": "图文组合",
-                "description": "在网格容器中并排展示图片和富文本。"
-            },
-            "product-detail-page": {
-                "name": "商品详情页",
-                "description": "用于组成商品详情页面的组件集合。"
-            },
-            "product-reviews": {
-                "name": "商品评论",
-                "description": "在网格中排列商品评分汇总、评论列表、排序、语言筛选和评论提交表单。"
-            },
-            "tab-panel": {
-                "name": "选项卡面板",
-                "description": "包含两个预设选项卡的面板，每个选项卡中各有一个富文本块。"
-            }
-        },
-        "styles": {
-            "align-self": {
-                "label": "交叉轴自身对齐",
-                "description": "元素在父容器交叉轴上的对齐方式。",
-                "options": {
-                    "auto": {
-                        "label": "自动"
-                    },
-                    "start": {
-                        "label": "起始端"
-                    },
-                    "center": {
-                        "label": "居中"
-                    },
-                    "end": {
-                        "label": "末端"
-                    },
-                    "stretch": {
-                        "label": "拉伸"
-                    },
-                    "baseline": {
-                        "label": "基线"
-                    }
-                }
-            },
-            "col-span": {
-                "label": "跨列数",
-                "description": "元素占用的网格列数。"
-            },
-            "display": {
-                "label": "显示",
-                "description": "是否在此断点显示元素。"
-            },
-            "justify-self": {
-                "label": "主轴自身对齐",
-                "description": "元素在父容器主轴上的对齐方式。",
-                "options": {
-                    "auto": {
-                        "label": "自动"
-                    },
-                    "start": {
-                        "label": "起始端"
-                    },
-                    "center": {
-                        "label": "居中"
-                    },
-                    "end": {
-                        "label": "末端"
-                    },
-                    "stretch": {
-                        "label": "拉伸"
-                    }
-                }
-            },
-            "row-span": {
-                "label": "跨行数",
-                "description": "元素占用的网格行数。"
-            }
+        "media": {
+          "label": "分类图片",
+          "description": "该分类设置的图片。"
         }
+      },
+      "product": {
+        "entity": {
+          "label": "商品",
+          "description": "当前页面展示的完整商品数据。"
+        },
+        "name": {
+          "label": "商品名称",
+          "description": "当前页面展示的商品名称。"
+        },
+        "description": {
+          "label": "商品描述",
+          "description": "商品的详细介绍。"
+        },
+        "productNumber": {
+          "label": "商品编号",
+          "description": "商品的货号。"
+        },
+        "metaTitle": {
+          "label": "SEO 标题",
+          "description": "商品页面的搜索引擎标题。"
+        },
+        "metaDescription": {
+          "label": "SEO 描述",
+          "description": "商品页面的搜索引擎描述。"
+        },
+        "keywords": {
+          "label": "关键词",
+          "description": "商品页面的搜索关键词。"
+        },
+        "cover": {
+          "label": "商品主图",
+          "description": "商品的封面图片。"
+        },
+        "media": {
+          "label": "商品图片",
+          "description": "按商品设置的顺序展示全部图片。"
+        }
+      },
+      "landingPage": {
+        "name": {
+          "label": "落地页名称",
+          "description": "当前展示的落地页名称。"
+        },
+        "url": {
+          "label": "落地页地址",
+          "description": "落地页设置的网址路径。"
+        },
+        "metaTitle": {
+          "label": "SEO 标题",
+          "description": "落地页的搜索引擎标题。"
+        },
+        "metaDescription": {
+          "label": "SEO 描述",
+          "description": "落地页的搜索引擎描述。"
+        },
+        "keywords": {
+          "label": "关键词",
+          "description": "落地页的搜索关键词。"
+        }
+      },
+      "blog": {
+        "title": {
+          "label": "标题",
+          "description": "当前 Blog 内容的标题"
+        },
+        "teaser": {
+          "label": "摘要",
+          "description": "当前 Blog 内容的摘要"
+        },
+        "content": {
+          "label": "正文",
+          "description": "当前 Blog 内容的正文"
+        },
+        "type": {
+          "label": "内容类型",
+          "description": "当前 Blog 内容的内容类型"
+        },
+        "metaTitle": {
+          "label": "SEO 标题",
+          "description": "当前 Blog 内容的SEO 标题"
+        },
+        "metaDescription": {
+          "label": "SEO 描述",
+          "description": "当前 Blog 内容的SEO 描述"
+        },
+        "keywords": {
+          "label": "关键词",
+          "description": "当前 Blog 内容的关键词"
+        }
+      }
+    },
+    "elements": {
+      "sw-grid-container": {
+        "panels": {
+          "general": "常规",
+          "spacing": "间距",
+          "alignment": "对齐",
+          "border": "边框",
+          "corners": "圆角",
+          "shadow": "阴影",
+          "background": "背景"
+        }
+      },
+      "sw-media-gallery": {
+        "panels": {
+          "general": "常规",
+          "thumbnails": "缩略图导航",
+          "behaviour": "交互"
+        }
+      },
+      "sw-product-listing": {
+        "panels": {
+          "sorting": "排序"
+        }
+      },
+      "sw-tabs-panel": {
+        "panels": {
+          "general": "常规"
+        }
+      },
+      "sw-tabs-tab": {
+        "panels": {
+          "general": "常规"
+        }
+      },
+      "content-text": {
+        "label": "文本",
+        "text": {
+          "title": "文本"
+        }
+      },
+      "filter-panel": {
+        "label": "筛选面板",
+        "productListing": {
+          "title": "商品列表"
+        },
+        "displayType": {
+          "title": "显示方式",
+          "helpText": "面板位于窄栏时可选择纵向排列，让筛选项依次排列并在原位置展开。",
+          "options": {
+            "inline": {
+              "label": "横向排列"
+            },
+            "vertical": {
+              "label": "纵向排列"
+            }
+          }
+        },
+        "visibleFilterCount": {
+          "title": "可见筛选项数量"
+        },
+        "showPriceFilter": {
+          "title": "按价格筛选"
+        },
+        "showRatingFilter": {
+          "title": "按评分筛选"
+        },
+        "showManufacturerFilter": {
+          "title": "按制造商筛选"
+        },
+        "showShippingFreeFilter": {
+          "title": "筛选包邮商品"
+        },
+        "showPropertyFilter": {
+          "title": "按属性筛选"
+        },
+        "propertyAllowList": {
+          "title": "可筛选属性",
+          "helpText": "仅显示本页需要的属性组，例如颜色和尺寸。"
+        }
+      },
+      "grid-container": {
+        "label": "网格容器",
+        "mode": {
+          "title": "模式",
+          "options": {
+            "auto-fit": {
+              "label": "自动适配",
+              "description": "根据可用空间自动排列尽可能多的列。"
+            },
+            "max-content": {
+              "label": "按内容宽度",
+              "description": "按内容的最大宽度设置列宽。"
+            },
+            "explicit": {
+              "label": "自定义行列",
+              "description": "使用指定的行数和列数。"
+            }
+          }
+        },
+        "itemMinWidth": {
+          "title": "单项最小宽度"
+        },
+        "columns": {
+          "title": "列数",
+          "xs": {
+            "title": "列数（XS）"
+          },
+          "sm": {
+            "title": "列数（SM）"
+          },
+          "md": {
+            "title": "列数（MD）"
+          },
+          "lg": {
+            "title": "列数（LG）"
+          },
+          "xl": {
+            "title": "列数（XL）"
+          }
+        },
+        "rows": {
+          "title": "行数",
+          "xs": {
+            "title": "行数（XS）"
+          },
+          "sm": {
+            "title": "行数（SM）"
+          },
+          "md": {
+            "title": "行数（MD）"
+          },
+          "lg": {
+            "title": "行数（LG）"
+          },
+          "xl": {
+            "title": "行数（XL）"
+          }
+        },
+        "fullWidth": {
+          "title": "全宽"
+        },
+        "gap": {
+          "title": "间距"
+        },
+        "maxWidth": {
+          "title": "最大宽度"
+        },
+        "padding": {
+          "title": "内边距",
+          "xs": {
+            "title": "内边距（XS）"
+          },
+          "sm": {
+            "title": "内边距（SM）"
+          },
+          "md": {
+            "title": "内边距（MD）"
+          },
+          "lg": {
+            "title": "内边距（LG）"
+          },
+          "xl": {
+            "title": "内边距（XL）"
+          },
+          "xxl": {
+            "title": "内边距（XXL）"
+          }
+        },
+        "margin": {
+          "title": "外边距",
+          "xs": {
+            "title": "外边距（XS）"
+          },
+          "sm": {
+            "title": "外边距（SM）"
+          },
+          "md": {
+            "title": "外边距（MD）"
+          },
+          "lg": {
+            "title": "外边距（LG）"
+          },
+          "xl": {
+            "title": "外边距（XL）"
+          },
+          "xxl": {
+            "title": "外边距（XXL）"
+          }
+        },
+        "align": {
+          "title": "交叉轴项目对齐",
+          "options": {
+            "normal": {
+              "label": "默认"
+            },
+            "start": {
+              "label": "起始端"
+            },
+            "center": {
+              "label": "居中"
+            },
+            "end": {
+              "label": "末端"
+            },
+            "stretch": {
+              "label": "拉伸"
+            }
+          }
+        },
+        "alignContent": {
+          "title": "交叉轴内容对齐",
+          "options": {
+            "normal": {
+              "label": "默认"
+            },
+            "start": {
+              "label": "起始端"
+            },
+            "center": {
+              "label": "居中"
+            },
+            "end": {
+              "label": "末端"
+            },
+            "stretch": {
+              "label": "拉伸"
+            },
+            "spaceAround": {
+              "label": "两侧均留间距"
+            },
+            "spaceBetween": {
+              "label": "两端对齐"
+            },
+            "spaceEvenly": {
+              "label": "等距分布"
+            }
+          }
+        },
+        "justify": {
+          "title": "主轴项目对齐",
+          "options": {
+            "normal": {
+              "label": "默认"
+            },
+            "start": {
+              "label": "起始端"
+            },
+            "center": {
+              "label": "居中"
+            },
+            "end": {
+              "label": "末端"
+            },
+            "stretch": {
+              "label": "拉伸"
+            }
+          }
+        },
+        "justifyContent": {
+          "title": "主轴内容对齐",
+          "options": {
+            "normal": {
+              "label": "默认"
+            },
+            "start": {
+              "label": "起始端"
+            },
+            "center": {
+              "label": "居中"
+            },
+            "end": {
+              "label": "末端"
+            },
+            "stretch": {
+              "label": "拉伸"
+            },
+            "spaceAround": {
+              "label": "两侧均留间距"
+            },
+            "spaceBetween": {
+              "label": "两端对齐"
+            },
+            "spaceEvenly": {
+              "label": "等距分布"
+            }
+          }
+        },
+        "border": {
+          "title": "边框",
+          "options": {
+            "all": {
+              "label": "四边"
+            },
+            "top": {
+              "label": "顶部"
+            },
+            "end": {
+              "label": "末端"
+            },
+            "bottom": {
+              "label": "底部"
+            },
+            "start": {
+              "label": "起始端"
+            }
+          }
+        },
+        "borderVariant": {
+          "title": "边框样式",
+          "options": {
+            "primary": {
+              "label": "主色"
+            },
+            "secondary": {
+              "label": "辅色"
+            },
+            "secondarySubtle": {
+              "label": "浅辅色"
+            }
+          }
+        },
+        "borderFullWidth": {
+          "title": "全宽边框"
+        },
+        "borderRadius": {
+          "title": "圆角",
+          "options": {
+            "0": {
+              "label": "直角"
+            },
+            "4px": {
+              "label": "小"
+            },
+            "8px": {
+              "label": "中"
+            },
+            "16px": {
+              "label": "大"
+            },
+            "50": {
+              "label": "圆形"
+            }
+          }
+        },
+        "backgroundColor": {
+          "title": "背景颜色"
+        },
+        "backgroundOpacity": {
+          "title": "背景不透明度"
+        },
+        "backgroundImage": {
+          "title": "背景图片"
+        },
+        "backgroundImageMode": {
+          "title": "背景图片显示方式",
+          "options": {
+            "auto": {
+              "label": "自动"
+            },
+            "cover": {
+              "label": "铺满裁切"
+            },
+            "contain": {
+              "label": "完整显示"
+            }
+          }
+        },
+        "backgroundFullWidth": {
+          "title": "全宽背景"
+        },
+        "shadowOffsetX": {
+          "title": "水平偏移"
+        },
+        "shadowOffsetY": {
+          "title": "垂直偏移"
+        },
+        "shadowSpread": {
+          "title": "扩散范围"
+        },
+        "shadowBlur": {
+          "title": "模糊程度"
+        },
+        "shadowOpacity": {
+          "title": "不透明度"
+        },
+        "shadowInset": {
+          "title": "内阴影"
+        },
+        "shadowColor": {
+          "title": "颜色"
+        }
+      },
+      "media-gallery": {
+        "label": "图库",
+        "mediaItems": {
+          "title": "媒体"
+        },
+        "displayMode": {
+          "title": "显示模式",
+          "options": {
+            "auto": {
+              "label": "自动"
+            },
+            "fixedHeight": {
+              "label": "固定高度"
+            }
+          }
+        },
+        "maxHeight": {
+          "title": "最大高度"
+        },
+        "showThumbnailNav": {
+          "title": "显示缩略图导航"
+        },
+        "thumbnailSize": {
+          "title": "缩略图大小"
+        },
+        "thumbnailNavigationPosition": {
+          "title": "位置",
+          "options": {
+            "left": {
+              "label": "左侧"
+            },
+            "bottom": {
+              "label": "底部"
+            }
+          }
+        },
+        "thumbnailNavShowsMediaOnHover": {
+          "title": "悬停切换",
+          "helpText": "启用后，鼠标悬停即可切换媒体，无需点击，可能导致误操作。"
+        },
+        "showNavigationArrows": {
+          "title": "显示导航箭头"
+        },
+        "showMagnifier": {
+          "title": "显示放大镜"
+        },
+        "showFullScreenGallery": {
+          "title": "允许全屏查看图库"
+        },
+        "autoplayVideos": {
+          "title": "自动播放视频"
+        }
+      },
+      "media-image": {
+        "label": "图片",
+        "media": {
+          "title": "媒体"
+        },
+        "height": {
+          "title": "高度"
+        },
+        "maxImageWidth": {
+          "title": "图片最大宽度"
+        },
+        "loading": {
+          "title": "加载方式",
+          "options": {
+            "lazy": {
+              "label": "延迟加载"
+            },
+            "eager": {
+              "label": "立即加载"
+            }
+          }
+        },
+        "fetchpriority": {
+          "title": "加载优先级",
+          "options": {
+            "auto": {
+              "label": "自动"
+            },
+            "high": {
+              "label": "高"
+            },
+            "low": {
+              "label": "低"
+            }
+          }
+        }
+      },
+      "media-vimeo": {
+        "label": "Vimeo 视频",
+        "videoId": {
+          "title": "视频 ID 或链接"
+        },
+        "videoTitle": {
+          "title": "视频标题"
+        },
+        "autoplay": {
+          "title": "自动播放"
+        },
+        "loop": {
+          "title": "循环播放"
+        },
+        "showControls": {
+          "title": "显示播放控件"
+        },
+        "doNotTrack": {
+          "title": "禁止跟踪"
+        },
+        "needsConfirmation": {
+          "title": "用户同意后加载"
+        },
+        "showByline": {
+          "title": "显示作者"
+        },
+        "showTitle": {
+          "title": "显示标题"
+        },
+        "showPortrait": {
+          "title": "显示头像"
+        },
+        "color": {
+          "title": "强调色"
+        },
+        "previewMedia": {
+          "title": "预览图片"
+        }
+      },
+      "media-youtube": {
+        "label": "YouTube 视频",
+        "videoId": {
+          "title": "视频 ID 或链接"
+        },
+        "videoTitle": {
+          "title": "视频标题"
+        },
+        "autoplay": {
+          "title": "自动播放"
+        },
+        "loop": {
+          "title": "循环播放"
+        },
+        "showControls": {
+          "title": "显示播放控件"
+        },
+        "advancedPrivacyMode": {
+          "title": "增强隐私模式"
+        },
+        "needsConfirmation": {
+          "title": "用户同意后加载"
+        },
+        "start": {
+          "title": "开始时间"
+        },
+        "end": {
+          "title": "结束时间"
+        },
+        "previewMedia": {
+          "title": "预览图片"
+        }
+      },
+      "navigation-breadcrumb": {
+        "label": "面包屑导航",
+        "breadcrumb": {
+          "title": "面包屑导航"
+        },
+        "showHome": {
+          "title": "显示首页链接"
+        }
+      },
+      "navigation-tree": {
+        "label": "分类导航树",
+        "navigationTree": {
+          "title": "分类导航树"
+        },
+        "activeId": {
+          "title": "当前分类 ID",
+          "helpText": "分类页面会自动填入，无需修改。"
+        },
+        "displayType": {
+          "title": "显示方式",
+          "helpText": "“静态”直接显示导航树。“可折叠”会为有子级的分类添加展开按钮。此模式会加载到销售渠道设置的导航深度，分类层级较多时页面加载量会增加。",
+          "options": {
+            "static": {
+              "label": "静态"
+            },
+            "collapse": {
+              "label": "可折叠"
+            }
+          }
+        },
+        "expandAll": {
+          "title": "全部展开",
+          "helpText": "关闭时仅展开当前分类所在的分支；开启时展开到销售渠道设置的导航深度。可折叠模式下，此项决定初始展开的分支。"
+        },
+        "ariaLabel": {
+          "title": "无障碍名称",
+          "helpText": "帮助屏幕阅读器用户区分本页的不同导航。"
+        }
+      },
+      "product-buy-button": {
+        "label": "商品购买按钮",
+        "product": {
+          "title": "商品"
+        }
+      },
+      "product-cross-selling": {
+        "label": "关联推荐",
+        "crossSellings": {
+          "title": "关联推荐"
+        },
+        "variant": {
+          "title": "选项卡样式",
+          "options": {
+            "tabs": {
+              "label": "标签式"
+            },
+            "pills": {
+              "label": "胶囊式"
+            },
+            "underline": {
+              "label": "下划线式"
+            }
+          }
+        },
+        "itemSizing": {
+          "title": "商品卡片尺寸",
+          "helpText": "“固定”保持卡片宽度，允许部分卡片超出可视区域；“适配”会调整卡片宽度，让完整列填满可用空间。",
+          "options": {
+            "fixed": {
+              "label": "固定"
+            },
+            "fit": {
+              "label": "适配"
+            }
+          }
+        },
+        "showNavigationArrows": {
+          "title": "显示导航箭头"
+        }
+      },
+      "product-delivery": {
+        "label": "配送信息",
+        "product": {
+          "title": "商品"
+        }
+      },
+      "product-listing": {
+        "label": "商品列表",
+        "listing": {
+          "title": "商品列表"
+        },
+        "limit": {
+          "title": "每页数量"
+        },
+        "page": {
+          "title": "页码"
+        },
+        "showSorting": {
+          "title": "显示排序"
+        },
+        "showLayoutSwitch": {
+          "title": "显示布局切换"
+        }
+      },
+      "product-manufacturer": {
+        "label": "商品制造商",
+        "product": {
+          "title": "商品"
+        },
+        "newTab": {
+          "title": "在新标签页打开链接"
+        }
+      },
+      "product-price-display": {
+        "label": "商品价格",
+        "product": {
+          "title": "商品"
+        },
+        "showTaxInfo": {
+          "title": "显示税费说明"
+        },
+        "large": {
+          "title": "放大价格"
+        },
+        "showListPriceBadge": {
+          "title": "显示原价优惠标记"
+        }
+      },
+      "product-properties": {
+        "label": "商品属性",
+        "product": {
+          "title": "商品"
+        }
+      },
+      "product-quantity-selector": {
+        "label": "商品数量选择器",
+        "product": {
+          "title": "商品"
+        }
+      },
+      "product-review-filters": {
+        "label": "商品评论筛选",
+        "reviews": {
+          "title": "评论"
+        }
+      },
+      "product-review-form": {
+        "label": "商品评论表单",
+        "reviews": {
+          "title": "评论"
+        }
+      },
+      "product-review-indicator": {
+        "label": "商品评分标记",
+        "reviews": {
+          "title": "评论"
+        }
+      },
+      "product-review-summary": {
+        "label": "商品评分汇总",
+        "reviews": {
+          "title": "评论"
+        }
+      },
+      "product-reviews": {
+        "label": "商品评论",
+        "reviews": {
+          "title": "评论"
+        }
+      },
+      "product-slider": {
+        "label": "商品轮播",
+        "products": {
+          "title": "商品"
+        },
+        "title": {
+          "title": "标题"
+        },
+        "itemSizing": {
+          "title": "商品卡片尺寸",
+          "helpText": "“固定”保持卡片宽度，允许部分卡片超出可视区域；“适配”会调整卡片宽度，让完整列填满可用空间。",
+          "options": {
+            "fixed": {
+              "label": "固定"
+            },
+            "fit": {
+              "label": "适配"
+            }
+          }
+        },
+        "scrollBehaviour": {
+          "title": "滚动方式",
+          "helpText": "“吸附”会将滚动位置对齐商品卡片起点；“自由”会停留在滚动结束的位置。",
+          "options": {
+            "snap": {
+              "label": "吸附"
+            },
+            "natural": {
+              "label": "自由"
+            }
+          }
+        },
+        "showNavigationArrows": {
+          "title": "显示导航箭头"
+        },
+        "showScrollbar": {
+          "title": "显示滚动条"
+        }
+      },
+      "product-variant-selection": {
+        "label": "商品规格选择",
+        "product": {
+          "title": "商品"
+        },
+        "configuratorSettings": {
+          "title": "规格组"
+        }
+      },
+      "tabs-panel": {
+        "label": "选项卡面板",
+        "variant": {
+          "title": "样式",
+          "options": {
+            "tabs": {
+              "label": "标签式"
+            },
+            "pills": {
+              "label": "胶囊式"
+            },
+            "underline": {
+              "label": "下划线式"
+            }
+          }
+        },
+        "alignment": {
+          "title": "对齐方式",
+          "helpText": "“按标题填充”根据标题长度分配空间；“等宽”让所有选项卡保持相同宽度。",
+          "options": {
+            "start": {
+              "label": "起始端"
+            },
+            "center": {
+              "label": "居中"
+            },
+            "end": {
+              "label": "末端"
+            },
+            "fill": {
+              "label": "按标题填充"
+            },
+            "justified": {
+              "label": "等宽"
+            }
+          }
+        }
+      },
+      "tabs-tab": {
+        "label": "选项卡",
+        "title": {
+          "title": "标题"
+        }
+      },
+      "revocation-request": {
+        "label": "撤回申请表单",
+        "title": {
+          "title": "标题"
+        },
+        "genders": {
+          "title": "性别选项"
+        }
+      },
+      "newsletter": {
+        "label": "订阅表单",
+        "title": {
+          "title": "标题"
+        },
+        "genders": {
+          "title": "性别选项"
+        }
+      },
+      "contact": {
+        "label": "联系表单",
+        "title": {
+          "title": "标题"
+        },
+        "genders": {
+          "title": "性别选项"
+        }
+      },
+      "page-not-found": {
+        "label": "页面未找到",
+        "title": {
+          "title": "标题"
+        }
+      },
+      "garan-label": {
+        "label": "商品 GARAN 标签",
+        "product": {
+          "title": "商品"
+        }
+      }
+    },
+    "list": {
+      "columnName": "名称",
+      "columnVersion": "版本",
+      "columnCreatedAt": "创建时间",
+      "columnUpdatedAt": "更新时间",
+      "emptyStateTitle": "暂无内容布局",
+      "emptyStateSubline": "创建第一个内容布局，开始设计店铺。"
+    },
+    "createWizard": {
+      "title": "创建内容布局",
+      "description": "设置布局名称和类型后，即可开始编辑。",
+      "nameLabel": "布局名称",
+      "namePlaceholder": "请输入布局名称…",
+      "typeLabel": "布局类型",
+      "typePlaceholder": "请选择布局类型…",
+      "loadingTypes": "正在加载布局类型…",
+      "typeLoadError": "无法加载布局类型。",
+      "noTypes": "暂无可用的布局类型。",
+      "start": "开始编辑",
+      "missingFields": "请先填写布局名称并选择布局类型，再保存。",
+      "layoutTypes": {
+        "product": "商品",
+        "category": "分类",
+        "landing_page": "落地页",
+        "blog": "Blog 内容"
+      }
+    },
+    "detail": {
+      "toolbar": {
+        "undo": "撤销",
+        "redo": "重做",
+        "viewportMobile": "手机",
+        "viewportTablet": "平板",
+        "viewportDesktop": "桌面",
+        "previewEntity": "预览对象",
+        "previewEntityPlaceholder": "请选择预览对象",
+        "previewSalesChannel": "销售渠道",
+        "previewSalesChannelPlaceholder": "请选择预览销售渠道",
+        "save": "保存布局",
+        "reviewChanges": "查看修改",
+        "discardLayout": "放弃“{name}”的修改",
+        "previewLanguage": "语言",
+        "previewLanguageLoadError": "预览销售渠道的可用语言加载失败。",
+        "previewEntityTypesLoadError": "无法加载预览支持的实体类型。请切换工作区或刷新页面后重试。"
+      },
+      "assignmentModal": {
+        "title": "布局分配",
+        "description": "已分配的对象使用此体验工作室布局；未分配布局的对象使用对应类型的默认布局。",
+        "defaultLabel": {
+          "product": "商品默认布局",
+          "category": "分类默认布局",
+          "landing_page": "落地页默认布局",
+          "blog": "设为 Blog 内容默认布局",
+          "blogPost": "设为文章默认布局",
+          "blogVideo": "设为视频默认布局"
+        },
+        "entitiesLabel": {
+          "product": "商品",
+          "category": "分类",
+          "landing_page": "落地页",
+          "blog": "Blog 内容"
+        },
+        "entitiesHelpText": "已分配到其他布局的对象将改为使用此布局。",
+        "messageSaved": "布局分配已保存。",
+        "messageLoadError": "无法加载布局分配。",
+        "messageSaveError": "无法保存布局分配。"
+      },
+      "sidebarTree": {
+        "title": "页面结构",
+        "emptyState": "此布局还没有元素。",
+        "addElement": "添加元素",
+        "addElementNoTypeAvailable": "暂无可添加的元素类型。",
+        "addElementNotAllowed": "此元素无法插入选中的插槽。",
+        "configureElement": "配置元素",
+        "duplicateElement": "复制元素",
+        "deleteElement": "删除元素"
+      },
+      "preview": {
+        "title": "预览",
+        "placeholder": "店铺预览将在此显示。",
+        "missingSalesChannel": "请选择销售渠道以加载预览。",
+        "missingEntityContext": "此布局尚未分配给商品、分类或落地页。",
+        "noElements": "预览已加载，但未返回顶层元素。",
+        "emptySlot": "此插槽暂无元素。",
+        "errorLoad": "无法加载预览。",
+        "errorUpdate": "预览更新失败，目前仍显示旧版本。",
+        "retry": "重试"
+      },
+      "elementSettings": {
+        "title": "元素设置",
+        "tabElement": "元素",
+        "tabLayout": "布局",
+        "emptyState": "请选择一个元素以编辑设置。",
+        "loading": "正在加载元素设置…",
+        "typeLoadError": "无法加载元素设置。",
+        "styleLoadError": "无法加载布局设置。",
+        "typeMissing": "尚未找到此组件对应的元素类型。",
+        "noEditableProperties": "此元素没有可编辑的基础属性。",
+        "noEditableStyleOptions": "暂无可用的布局样式选项。",
+        "panelGeneral": "常规",
+        "viewportSettings": "屏幕尺寸设置",
+        "boxSpacingTop": "上",
+        "boxSpacingRight": "右",
+        "boxSpacingBottom": "下",
+        "boxSpacingLeft": "左",
+        "boxSpacingLinkSides": "同时调整四边",
+        "boxSpacingUnlinkSides": "分别调整各边",
+        "mapping": {
+          "mapAction": "动态数据",
+          "insertAction": "插入动态数据",
+          "unmapAction": "移除动态数据",
+          "modalTitle": "选择动态数据",
+          "modalIntro": "选择页面展示时用于填充“{property}”的数据。",
+          "sourceIntro": "请选择此字段使用的属性。",
+          "searchLabel": "搜索",
+          "searchPlaceholder": "搜索数据字段",
+          "noCandidates": "此字段暂无可用的动态数据。",
+          "noSearchResults": "未找到匹配的数据字段。",
+          "loadingCandidates": "正在加载动态数据…",
+          "loadError": "无法加载动态数据。",
+          "loadingText": "正在准备文本编辑…",
+          "parseError": "无法检查动态数据占位符。文本已保留，请重试检查。",
+          "retryAction": "重试",
+          "groups": {
+            "basic": "基本信息",
+            "seo": "SEO",
+            "media": "媒体",
+            "customFields": "自定义字段"
+          },
+          "sources": {
+            "rootEntity": "主体对象",
+            "navigationLabel": "数据源"
+          }
+        },
+        "editingLanguage": "正在编辑{language}内容"
+      },
+      "elementPicker": {
+        "title": "添加元素",
+        "tabElements": "元素",
+        "tabPresets": "预设",
+        "searchElementsPlaceholder": "搜索元素",
+        "searchPresetsPlaceholder": "搜索预设",
+        "noSearchResults": "未找到结果，请尝试其他关键词。",
+        "noElements": "此位置暂无可用的元素类型。",
+        "noPresets": "此位置暂无可用的预设。",
+        "categoryHeadlines": {
+          "content": "内容",
+          "commerce": "商品交易",
+          "layout": "布局",
+          "presets": "预设",
+          "other": "其他"
+        }
+      },
+      "mappingMutationErrors": {
+        "propertyNotMappable": "此属性不支持动态数据，请选择支持动态数据的属性。",
+        "unknownMappingPath": "此数据源已不可用，请为该属性选择其他来源。",
+        "mappingTypeMismatch": "此数据源与属性不匹配，请选择兼容的数据源。",
+        "propertyAliasCollision": "此属性已绑定其他数据源，请选择其他属性或修改现有绑定。",
+        "invalidMappingSource": "所选动态数据来源无效，请从可用列表中选择。",
+        "missingRootSource": "此布局尚未设置数据源，无法添加动态数据。"
+      },
+      "mutationErrors": {
+        "unknownRootSource": "布局的数据源不可用。",
+        "targetNotFound": "所选元素已不可用，请选择现有元素再编辑。",
+        "unknownElementType": "此元素类型已不可用，请选择可用的类型。",
+        "invalidStructure": "当前布局结构不支持此操作，请检查所选元素及其位置。",
+        "generic": "无法应用布局修改，请检查修改内容或联系管理员。",
+        "bindingRootSourceNotScoped": "此布局类型不支持该元素，请选择其他元素或预设。"
+      },
+      "messageSaved": "内容布局已保存。",
+      "messageSaveError": "无法保存内容布局。",
+      "messageSaveErrorDetail": "无法保存内容布局：{detail}",
+      "messageReloadError": "内容布局已保存，但无法重新加载。",
+      "messageDiagnoseError": "无法检查布局，暂时无法提供诊断结果。",
+      "canvas": {
+        "customViewport": "自定义",
+        "viewportToolbar": "预览视口",
+        "moveFrame": "移动预览框，可使用方向键调整位置。",
+        "closeFrame": "关闭“{name}”预览",
+        "panelsToolbar": "画布面板",
+        "structure": "结构",
+        "settings": "设置",
+        "closePanel": "关闭面板",
+        "contextMenu": "画布操作",
+        "zoomToolbar": "画布缩放控件",
+        "zoomOut": "缩小",
+        "zoomIn": "放大",
+        "zoomTo100": "缩放至 100%",
+        "resetZoom": "重置缩放至 100%",
+        "fit": "缩放至适合画布",
+        "resizeEast": "从右侧调整预览框大小",
+        "resizeSouth": "从底部调整预览框大小",
+        "resizeWest": "从左侧调整预览框大小",
+        "previewLabel": "{name} · {viewport} · 预览 {number}",
+        "previewActions": "“{name}”的操作",
+        "openAnotherPreview": "新增预览"
+      },
+      "translationSettings": {
+        "title": "翻译",
+        "openAction": "翻译布局",
+        "showMore": "显示更多字段",
+        "emptyState": "此布局没有可翻译字段。"
+      }
+    },
+    "builtinLayouts": {
+      "defaultBlogPost": "默认文章布局",
+      "defaultBlogVideo": "默认视频布局",
+      "defaultBlogListing": "默认博客列表布局"
+    },
+    "blogPresets": {
+      "post": {
+        "name": "博客文章",
+        "description": "展示标题、作者、封面、正文和评论的文章详情页。"
+      },
+      "video": {
+        "name": "博客视频",
+        "description": "展示视频、简介、作者和评论的视频详情页。"
+      },
+      "listing": {
+        "name": "博客列表",
+        "description": "用于博客首页和分类页，展示内容卡片和分页。"
+      }
+    },
+    "workspace": {
+      "saveAll": "保存所有布局",
+      "saved": "所有已打开的布局均已保存。",
+      "savePartialFailure": "部分布局保存失败：{layouts}",
+      "layoutPicker": {
+        "title": "打开布局",
+        "searchLabel": "搜索布局",
+        "searchPlaceholder": "输入布局名称…",
+        "emptyTitle": "未找到布局",
+        "emptyDescription": "创建布局后即可开始编辑。",
+        "loadError": "无法加载布局列表。",
+        "open": "打开布局",
+        "deleteTitle": "删除布局？",
+        "deleteDescription": "确定永久删除“{name}”？此布局未保存的修改将丢失。",
+        "deleteError": "无法删除布局。"
+      },
+      "layouts": {
+        "title": "布局",
+        "emptyTitle": "尚未打开布局",
+        "emptyDescription": "打开已有布局或创建新布局后即可开始编辑。",
+        "create": "创建",
+        "unsaved": "有未保存的修改",
+        "assignments": "管理“{name}”的分配",
+        "close": "关闭“{name}”",
+        "expandPreviews": "展开“{name}”的预览",
+        "collapsePreviews": "收起“{name}”的预览"
+      },
+      "closeDirty": {
+        "title": "保存修改？",
+        "description": "关闭“{name}”前是否保存修改？"
+      },
+      "manager": {
+        "title": "打开工作区",
+        "search": "搜索工作区",
+        "create": "新建工作区",
+        "manage": "管理工作区",
+        "rename": "重命名工作区",
+        "name": "工作区名称",
+        "empty": "暂无工作区。创建工作区后即可编排布局。",
+        "loadError": "无法加载工作区。",
+        "saveError": "画布设置保存失败，请重试后再切换工作区。",
+        "actionError": "工作区更新失败，请重试。",
+        "retry": "重试",
+        "missingReferences": "部分已保存的布局或预览选项已不可用。可用布局已使用有效的默认预览设置打开。",
+        "deleteTitle": "删除工作区？",
+        "deleteDescription": "确定删除“{name}”？其中的布局仍可继续使用。",
+        "switchDirtyDescription": "部分已打开的布局有未保存的修改。请先保存或放弃修改，再继续操作。画布设置会自动保存。",
+        "workspaceMissing": "此工作区已被删除。请打开或创建其他工作区。本次会话中未保存的布局修改仍会保留。",
+        "createdBy": "创建者：{name}",
+        "unknownCreator": "未知用户"
+      }
+    },
+    "presets": {
+      "buy-box": {
+        "name": "购买区",
+        "description": "在网格容器中排列商品价格、评分、配送信息、规格选择、数量选择和购买按钮。"
+      },
+      "category-page": {
+        "name": "分类页",
+        "description": "用于组成分类页面的组件集合。"
+      },
+      "image-slider": {
+        "name": "图片轮播",
+        "description": "用于轮播图片的图库，不包含缩略图导航、放大镜或全屏查看。"
+      },
+      "media-and-text": {
+        "name": "图文组合",
+        "description": "在网格容器中并排展示图片和富文本。"
+      },
+      "product-detail-page": {
+        "name": "商品详情页",
+        "description": "用于组成商品详情页面的组件集合。"
+      },
+      "product-reviews": {
+        "name": "商品评论",
+        "description": "在网格中排列商品评分汇总、评论列表、排序、语言筛选和评论提交表单。"
+      },
+      "tab-panel": {
+        "name": "选项卡面板",
+        "description": "包含两个预设选项卡的面板，每个选项卡中各有一个富文本块。"
+      }
+    },
+    "styles": {
+      "align-self": {
+        "label": "交叉轴自身对齐",
+        "description": "元素在父容器交叉轴上的对齐方式。",
+        "options": {
+          "auto": {
+            "label": "自动"
+          },
+          "start": {
+            "label": "起始端"
+          },
+          "center": {
+            "label": "居中"
+          },
+          "end": {
+            "label": "末端"
+          },
+          "stretch": {
+            "label": "拉伸"
+          },
+          "baseline": {
+            "label": "基线"
+          }
+        }
+      },
+      "col-span": {
+        "label": "跨列数",
+        "description": "元素占用的网格列数。"
+      },
+      "display": {
+        "label": "显示",
+        "description": "是否在此断点显示元素。"
+      },
+      "justify-self": {
+        "label": "主轴自身对齐",
+        "description": "元素在父容器主轴上的对齐方式。",
+        "options": {
+          "auto": {
+            "label": "自动"
+          },
+          "start": {
+            "label": "起始端"
+          },
+          "center": {
+            "label": "居中"
+          },
+          "end": {
+            "label": "末端"
+          },
+          "stretch": {
+            "label": "拉伸"
+          }
+        }
+      },
+      "row-span": {
+        "label": "跨行数",
+        "description": "元素占用的网格行数。"
+      }
     }
+  }
 }

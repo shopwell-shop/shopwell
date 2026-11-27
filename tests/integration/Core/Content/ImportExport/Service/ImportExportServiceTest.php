@@ -15,8 +15,7 @@ use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopwell\Core\Framework\Uuid\Uuid;
@@ -128,9 +127,7 @@ class ImportExportServiceTest extends TestCase
     {
         $criteria = new Criteria();
 
-        $criteria->addFilter(new NotFilter('AND', [
-            new EqualsFilter('type', ImportExportProfileEntity::TYPE_EXPORT),
-        ]));
+        $criteria->addFilter(new NotEqualsFilter('type', ImportExportProfileEntity::TYPE_EXPORT));
 
         $profileId = $this->profileRepository->searchIds($criteria, Context::createDefaultContext())->firstId();
 

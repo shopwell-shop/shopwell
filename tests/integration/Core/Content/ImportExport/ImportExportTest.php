@@ -82,8 +82,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\Pricing\Price;
 use Shopwell\Core\Framework\DataAbstractionLayer\Pricing\PriceCollection;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\System\NumberRange\NumberRangeEntity;
@@ -637,7 +636,7 @@ class ImportExportTest extends AbstractImportExportTestCase
 
         $criteria = new Criteria();
         $criteria->addAssociation('options.group');
-        $criteria->addFilter(new NotFilter(MultiFilter::CONNECTION_AND, [new EqualsFilter('parentId', null)]));
+        $criteria->addFilter(new NotEqualsFilter('parentId', null));
 
         $products = $this->productRepository->search($criteria, Context::createDefaultContext())->getEntities();
 

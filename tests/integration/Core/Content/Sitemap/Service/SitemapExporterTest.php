@@ -20,7 +20,7 @@ use Shopwell\Core\Defaults;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\Seo\StorefrontSalesChannelTestHelper;
 use Shopwell\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -241,10 +241,7 @@ class SitemapExporterTest extends TestCase
     {
         $criteria = new Criteria($ids);
         $criteria->addAssociation('domains');
-        $criteria->addFilter(new NotFilter(
-            NotFilter::CONNECTION_AND,
-            [new EqualsFilter('domains.id', null)]
-        ));
+        $criteria->addFilter(new NotEqualsFilter('domains.id', null));
 
         $criteria->addAssociation('type');
         $criteria->addFilter(new EqualsFilter('type.id', Defaults::SALES_CHANNEL_TYPE_STOREFRONT));

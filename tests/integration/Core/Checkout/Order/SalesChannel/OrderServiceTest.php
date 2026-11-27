@@ -24,8 +24,7 @@ use Shopwell\Core\Defaults;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\CountryAddToSalesChannelTestBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -528,12 +527,7 @@ class OrderServiceTest extends TestCase
 
         $criteria = new Criteria();
         $criteria->addFilter(
-            new NotFilter(
-                NotFilter::CONNECTION_AND,
-                [
-                    new EqualsFilter('id', Defaults::LANGUAGE_SYSTEM),
-                ]
-            )
+            new NotEqualsFilter('id', Defaults::LANGUAGE_SYSTEM)
         );
 
         $languageId = $languageRepository->searchIds($criteria, $this->salesChannelContext->getContext())->firstId();

@@ -9,6 +9,7 @@ import {
     FEATURE_REGISTRY_PATH,
     detectMajorTestArms,
     diffFromFiles,
+    fetchPullRequestDiff,
     isDiffTooLarge,
     hasAcceptanceTestChanges,
     hasMajorJsMarkers,
@@ -590,4 +591,42 @@ test('diffFromFiles rebuilds a diff the detection reads like the native one', ()
     ]);
     assert.equal(hasMajorMarkers(diff, parseMajorFlags(REGISTRY)), true);
     assert.equal(hasAcceptanceTestChanges(diff), true);
+});
+
+const readThroughFiles = (files: Array<{ filename: string; patch?: string }>) =>
+    fetchPullRequestDiff({
+        github: {
+            paginate: async () => files,
+            rest: {
+                pulls: {
+                    get: async () => {
+                        throw tooLargeDiff();
+                    },
+                    listFiles: async () => ({ data: [] }),
+                },
+            },
+        },
+        core: { warning: () => {} },
+        context: { repo: { owner: 'shopwell-shop', repo: 'shopwell' }, payload: { pull_request: { number: 1 } } },
+    });
+
+test('fetchPullRequestDiff treats the native diff as complete', async () => {
+    const { complete } = await fetchPullRequestDiff({
+        github: {
+            paginate: async () => assert.fail('the native diff needs no files endpoint'),
+            rest: { pulls: { get: async () => ({ data: 'diff' }), listFiles: async () => ({ data: [] }) } },
+        },
+        core: { warning: () => {} },
+        context: { repo: { owner: 'shopwell-shop', repo: 'shopwell' }, payload: { pull_request: { number: 1 } } },
+    });
+    assert.equal(complete, true);
+});
+
+test('fetchPullRequestDiff treats the files endpoint as complete only below its limit and with every patch', async () => {
+    const withPatch = (count: number) =>
+        Array.from({ length: count }, (_, index) => ({ filename: `src/File${index}.php`, patch: '@@ -1 +1 @@\n+x' }));
+
+    assert.equal((await readThroughFiles(withPatch(2999))).complete, true);
+    assert.equal((await readThroughFiles(withPatch(3000))).complete, false);
+    assert.equal((await readThroughFiles([...withPatch(1), { filename: 'src/Huge.php' }])).complete, false);
 });

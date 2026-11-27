@@ -14,7 +14,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\System\SalesChannel\ProductAssignment\Api\SalesChannelProductAssignmentRequest;
@@ -118,7 +118,7 @@ class SalesChannelProductAssignerTest extends TestCase
 
         foreach ($searchedCriteria as $criteria) {
             static::assertContainsEquals(
-                new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('visibilities.salesChannelId', self::SALES_CHANNEL_ID)]),
+                new NotEqualsFilter('visibilities.salesChannelId', self::SALES_CHANNEL_ID),
                 $criteria->getFilters(),
             );
         }

@@ -240,6 +240,7 @@ type ExperienceStudioDetailState = {
     latestDiagnoseRequestId: number;
     diagnoseTimeoutId: number | null;
     availableLayoutTypes: string[];
+    layoutTypesRequest: Promise<void> | null;
     isLoadingLayoutTypes: boolean;
     layoutTypeLoadError: string | null;
     createWizardName: string;
@@ -317,6 +318,7 @@ export default Shopwell.Component.wrapComponentConfig({
             latestDiagnoseRequestId: 0,
             diagnoseTimeoutId: null,
             availableLayoutTypes: [],
+            layoutTypesRequest: null,
             isLoadingLayoutTypes: false,
             layoutTypeLoadError: null,
             createWizardName: '',
@@ -696,6 +698,7 @@ export default Shopwell.Component.wrapComponentConfig({
             this.onHistoryKeydown(event);
         };
         this.pendingLinkedLayoutId = (this.$route.params.id as string | undefined) ?? null;
+        void this.ensureLayoutTypesLoaded();
         const workspaceId = this.$route.params.workspaceId as string | undefined;
         if (workspaceId) {
             void this.openWorkspace(workspaceId);
@@ -706,7 +709,6 @@ export default Shopwell.Component.wrapComponentConfig({
         void this.loadElementTypes();
         void this.loadStyleOptions();
         void this.loadLayoutPresets();
-        void this.loadLayoutTypes();
         void this.loadMappingCandidates();
     },
 
@@ -812,8 +814,10 @@ export default Shopwell.Component.wrapComponentConfig({
             this.isLoading = true;
             this.workspaceError = false;
             try {
+                const layoutTypesRequest = this.ensureLayoutTypesLoaded();
                 const workspace = await this.workspaceStore.get(id);
                 const configuration = copyWorkspaceConfiguration(workspace.configuration);
+                await layoutTypesRequest;
                 const { openLayouts, frames, missingReferences } = await this.restoreWorkspaceLayouts(configuration);
                 const { salesChannelId, languageContext, missingSalesChannel } = await this.restoreWorkspacePreviewContext(
                     configuration.previewSalesChannelId,
@@ -987,15 +991,15 @@ export default Shopwell.Component.wrapComponentConfig({
         async restoreFramePreviewEntity(item: ExperienceStudioPreviewFrame, layout: ContentLayoutEntity): Promise<boolean> {
             let missingReference = false;
             const entityType = this.resolvePreviewContext(layout)?.entityType;
-            if (
-                !entityType ||
-                [
-                    'none',
-                    'header',
-                    'footer',
-                ].includes(entityType)
-            ) {
+            if (!entityType) {
+                if (this.layoutTypeLoadError !== null) {
+                    // Without the entity-type list no frame can be classified as entity- or section-rooted,
+                    // so every saved preview entity is kept until a workspace open retries and re-checks them.
+                    return false;
+                }
+
                 item.previewEntityId = null;
+
                 return false;
             }
             const entityRepository = this.repositoryFactory.create(entityType as keyof EntitySchema.EntityKeys);
@@ -1408,6 +1412,9 @@ export default Shopwell.Component.wrapComponentConfig({
                 if (!layout) {
                     return;
                 }
+
+                // Only a workspace open retries a failed request, because only it re-checks every open frame.
+                await this.layoutTypesRequest;
 
                 // Another open request may have completed while this layout was loading.
                 if (this.openLayouts.some((item) => item.id === layoutId)) {
@@ -1923,6 +1930,10 @@ export default Shopwell.Component.wrapComponentConfig({
                 return assignedContext;
             }
 
+            if (!this.availableLayoutTypes.includes(rootSource)) {
+                return null;
+            }
+
             if (assignedContext?.entityType === rootSource) {
                 return {
                     entityType: rootSource,
@@ -1960,6 +1971,14 @@ export default Shopwell.Component.wrapComponentConfig({
             return Shopwell.Service('contentSystemEntityTypeService') as ContentSystemEntityTypeService;
         },
 
+        ensureLayoutTypesLoaded(): Promise<void> {
+            if (this.layoutTypesRequest === null || this.layoutTypeLoadError !== null) {
+                this.layoutTypesRequest = this.loadLayoutTypes();
+            }
+
+            return this.layoutTypesRequest;
+        },
+
         async loadLayoutTypes(): Promise<void> {
             this.isLoadingLayoutTypes = true;
             this.layoutTypeLoadError = null;
@@ -1969,6 +1988,9 @@ export default Shopwell.Component.wrapComponentConfig({
             } catch {
                 this.layoutTypeLoadError = 'Failed to load layout types.';
                 this.availableLayoutTypes = [];
+                this.createNotificationError({
+                    message: this.$t('sw-experience-studio.detail.toolbar.previewEntityTypesLoadError'),
+                });
             } finally {
                 this.isLoadingLayoutTypes = false;
             }

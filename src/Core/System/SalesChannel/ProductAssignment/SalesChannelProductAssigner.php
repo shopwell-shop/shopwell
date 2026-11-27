@@ -12,7 +12,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\System\SalesChannel\ProductAssignment\Api\SalesChannelProductAssignmentRequest;
@@ -75,7 +75,7 @@ class SalesChannelProductAssigner
         $remainingPages = self::MAX_PAGES_PER_CALL;
         foreach ($this->buildCriteria($request, $queuedIndexingContext) as $criteria) {
             $criteria->addFilter(
-                new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('visibilities.salesChannelId', $salesChannelId)])
+                new NotEqualsFilter('visibilities.salesChannelId', $salesChannelId)
             );
             $criteria->setLimit(self::CHUNK_SIZE);
 

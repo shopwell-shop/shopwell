@@ -10,7 +10,7 @@ use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\System\Locale\LanguageLocaleCodeProvider;
@@ -129,9 +129,7 @@ class AppSeoUrlSynchronizer
         $criteria = new Criteria();
         $criteria->setTitle('app-seo-url::static-sync');
         $criteria->addFilter(new EqualsFilter('active', true));
-        $criteria->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [
-            new EqualsFilter('typeId', Defaults::SALES_CHANNEL_TYPE_API),
-        ]));
+        $criteria->addFilter(new NotEqualsFilter('typeId', Defaults::SALES_CHANNEL_TYPE_API));
         $criteria->addAssociation('domains');
 
         return $this->salesChannelRepository->search($criteria, Context::createDefaultContext())->getEntities();

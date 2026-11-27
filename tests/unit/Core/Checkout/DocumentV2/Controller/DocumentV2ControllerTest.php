@@ -54,7 +54,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Script\Execution\ScriptExecutor;
@@ -1313,7 +1313,7 @@ class DocumentV2ControllerTest extends TestCase
         ];
 
         if ($excludesNumberRange) {
-            $expectedFilters[] = new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('id', $numberRangeId)]);
+            $expectedFilters[] = new NotEqualsFilter('id', $numberRangeId);
         }
 
         static::assertInstanceOf(Criteria::class, $capturedCriteria);

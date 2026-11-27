@@ -9,9 +9,8 @@ use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -53,7 +52,7 @@ class VideoCoverCleanupSubscriber implements EventSubscriberInterface
         }
 
         $filters = [
-            new NotFilter(MultiFilter::CONNECTION_AND, [new EqualsFilter('metaData', null)]),
+            new NotEqualsFilter('metaData', null),
             new ContainsFilter('mimeType', 'video/'),
             new MultiFilter(MultiFilter::CONNECTION_OR, $coverIdFilters),
         ];

@@ -27,6 +27,11 @@ Shopwell.Component.register(
 /**
  * @private
  */
+Shopwell.Component.register('sw-settings-webhook-roles-modal', () => import('./component/sw-settings-webhook-roles-modal'));
+
+/**
+ * @private
+ */
 Shopwell.Module.register('sw-settings-webhook', {
     type: 'core',
     name: 'settings-webhook',

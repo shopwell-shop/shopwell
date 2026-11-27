@@ -17,9 +17,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
@@ -758,12 +756,7 @@ class ApiControllerCreateTest extends TestCase
         /** @var EntityRepository<LanguageCollection> $languageRepository */
         $languageRepository = static::getContainer()->get('language.repository');
         $criteria = new Criteria();
-        $criteria->addFilter(new NotFilter(
-            MultiFilter::CONNECTION_AND,
-            [
-                new EqualsFilter('id', Defaults::LANGUAGE_SYSTEM),
-            ]
-        ));
+        $criteria->addFilter(new NotEqualsFilter('id', Defaults::LANGUAGE_SYSTEM));
         $criteria->setLimit(1);
 
         $id = $languageRepository->searchIds($criteria, Context::createDefaultContext())->firstId();

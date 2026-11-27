@@ -16,7 +16,7 @@ use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopwell\Core\Framework\Uuid\Uuid;
@@ -608,10 +608,7 @@ class ProductSearchKeywordAnalyzerTest extends TestCase
     private function getDeSearchConfig(): ProductSearchConfigEntity
     {
         $criteria = new Criteria();
-        $criteria->addFilter(new NotFilter(
-            NotFilter::CONNECTION_AND,
-            [new EqualsFilter('languageId', Defaults::LANGUAGE_SYSTEM)]
-        ));
+        $criteria->addFilter(new NotEqualsFilter('languageId', Defaults::LANGUAGE_SYSTEM));
 
         $productSearchConfig = $this->productSearchConfigRepository->search($criteria, $this->context)->getEntities()->first();
         static::assertNotNull($productSearchConfig);
