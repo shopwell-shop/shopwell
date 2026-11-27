@@ -4,6 +4,7 @@ import type { ApprovalBusinessDescriptor, ApprovalDesignGraph } from '../service
 import type ApprovalDesignerService from './approval-designer.service';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
 import { registerConditionBranchActions } from './approval-condition-branch';
+import { registerConditionBranchOrder } from './approval-condition-branch-order';
 import { registerConditionBranchRemoval } from './approval-condition-branch-removal';
 import { conditionDiagnostics } from './approval-condition-diagnostics';
 import { insertApprovalNode } from './approval-editing.extension';
@@ -138,6 +139,7 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
         name: 'approval:condition',
         setup(context, nodeTypes) {
             registerConditionBranchActions(context, nodeTypes, designer);
+            registerConditionBranchOrder(context);
             registerConditionBranchRemoval(context, designer);
             const { commands } = context;
             commands.register({

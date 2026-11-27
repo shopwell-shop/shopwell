@@ -57,16 +57,17 @@ async function mountSettings(readOnly = false): Promise<VueWrapper> {
 }
 
 describe('approval condition settings', () => {
-    it('selects fields from the business form and preserves port IDs when promoting a branch', async () => {
+    it('selects fields from the business form and opens branch ordering without changing the draft', async () => {
         const wrapper = await mountSettings();
         const field = wrapper.get('[aria-label="sw-approval-flow.condition.field"]');
         expect(field.findAll('option').map((option) => option.element.value)).toEqual(['quantity', 'cost']);
         await wrapper.get('select').setValue('large');
         await wrapper
             .findAll('button')
-            .find((button) => button.text() === 'sw-approval-flow.condition.moveUp')!
+            .find((button) => button.text() === 'sw-approval-flow.condition.orderBranches')!
             .trigger('click');
-        expect(wrapper.emitted('update:configuration')?.at(-1)).toEqual([{ branches: [branches[1], branches[0]] }]);
+        expect(wrapper.emitted('open-dialog')).toEqual([['approval:order-condition-branches', { conditionId: node.id }]]);
+        expect(wrapper.emitted('update:configuration')).toBeUndefined();
         const amount = wrapper.get<HTMLInputElement>('[aria-label="sw-approval-flow.condition.amount"]');
         expect(amount.element.value).toBe('12.50');
         await amount.setValue('12.51');
@@ -81,6 +82,17 @@ describe('approval condition settings', () => {
                 ],
             },
         ]);
+        wrapper.unmount();
+    });
+
+    it('keeps the branch being edited when a different branch becomes first', async () => {
+        const wrapper = await mountSettings();
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'sw-approval-flow.condition.orderBranches')!
+            .trigger('click');
+        await wrapper.setProps({ node: { ...node, config: { branches: [...branches].reverse() } } });
+        expect(wrapper.get<HTMLSelectElement>('select').element.value).toBe('ordinary');
         wrapper.unmount();
     });
 

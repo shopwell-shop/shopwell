@@ -1,6 +1,7 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
 import { ADD_CONDITION_BRANCH } from '../../designer/approval-condition-branch';
+import { ORDER_CONDITION_BRANCHES } from '../../designer/approval-condition-branch-order';
 import { REMOVE_CONDITION_BRANCH } from '../../designer/approval-condition-branch-removal';
 import { conditionProblem } from '../../designer/approval-condition-diagnostics';
 import { fromMinorUnits, parseMinorUnits } from 'src/core/service/utils/currency.utils';
@@ -143,14 +144,9 @@ export default Shopwell.Component.wrapComponentConfig({
                 this.$emit('open-dialog', REMOVE_CONDITION_BRANCH, { conditionId: this.node.id, branchId: this.active.id });
             }
         },
-        moveUp(): void {
-            const index = this.branches.findIndex((branch) => branch === this.active);
-            if (index < 1) {
-                return;
-            }
-            const next = [...this.branches];
-            next.splice(index - 1, 0, ...next.splice(index, 1));
-            this.save(next);
+        orderBranches(): void {
+            this.selectedId = this.active?.id ?? 'fallback';
+            this.$emit('open-dialog', ORDER_CONDITION_BRANCHES, { conditionId: this.node.id });
         },
         setGroup(index: number, rules: ConditionRule[]): void {
             if (!this.active) {

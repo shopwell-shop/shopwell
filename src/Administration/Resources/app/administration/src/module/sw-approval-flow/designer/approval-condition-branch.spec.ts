@@ -1,8 +1,9 @@
 /** @sw-package framework */
 import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
 import { ADD_CONDITION_BRANCH, APPLY_CONDITION_BRANCH, conditionBranchRoutes } from './approval-condition-branch';
+import { ORDER_CONDITION_BRANCHES } from './approval-condition-branch-order';
 import { branchRemovalScope, REMOVE_CONDITION_BRANCH } from './approval-condition-branch-removal';
-import { registerConditionNode } from './approval-condition.extension';
+import { registerConditionNode, type ConditionBranch } from './approval-condition.extension';
 import { createApprovalDesignGraph } from './approval-design-graph';
 import ApprovalDesignerService from './approval-designer.service';
 import { registerApprovalParallelNodes } from './approval-parallel.extension';
@@ -83,6 +84,34 @@ describe('adding a route to a conditional approval', () => {
         expect(session.getState().document).toEqual(before);
         session.redo();
         expect(session.getState().document).toEqual(changed);
+    });
+
+    it('changes only matching priority and restores the complete draft in one undo', () => {
+        const { session, gate, review } = setup();
+        const first = gate.ports.find(({ id, direction }) => direction === 'output' && id !== 'fallback')!.id;
+        session.execute(APPLY_CONDITION_BRANCH, {
+            conditionId: gate.id,
+            branchId: 'express',
+            label: 'Express',
+            destination: { target: review.id, targetPort: 'in' },
+        });
+        const before = session.getState().document;
+        const reorder = (branchIds: string[]) =>
+            session.execute(ORDER_CONDITION_BRANCHES, { conditionId: gate.id, branchIds });
+        expect(reorder([first, 'express'])).toBe(false);
+        expect(reorder(['express', 'express'])).toBe(false);
+        expect(reorder(['fallback', first])).toBe(false);
+        expect(reorder([first])).toBe(false);
+        expect(reorder(['express', first])).toBe(true);
+
+        const expected = structuredClone(before);
+        const condition = expected.nodes.find(({ id }) => id === gate.id)!;
+        (condition.config.branches as ConditionBranch[]).reverse();
+        expect(session.getState().document).toEqual(expected);
+        session.undo();
+        expect(session.getState().document).toEqual(before);
+        session.redo();
+        expect(session.getState().document).toEqual(expected);
     });
 
     it('can add a second review on only the matching route before a shared end', () => {

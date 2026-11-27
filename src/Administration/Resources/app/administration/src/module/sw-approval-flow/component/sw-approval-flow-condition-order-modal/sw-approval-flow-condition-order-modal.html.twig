@@ -1,0 +1,52 @@
+{% block sw_approval_flow_condition_order_modal %}
+<mt-modal-root :is-open="true" @change="!$event && close()">
+    <mt-modal width="s" :title="$t('sw-approval-flow.condition.orderTitle')">
+        <div class="sw-approval-flow-condition-order-modal">
+            <p>{{ $t('sw-approval-flow.condition.firstMatch') }}</p>
+            <ol>
+                <li v-for="(id, index) in branchIds" :key="id" v-droppable="{ data: id, dragGroup: conditionId, onDrop: move }">
+                    <div v-draggable="{ data: id, dragGroup: conditionId }" class="sw-approval-flow-condition-order-modal__handle">
+                        <mt-icon name="regular-grip-vertical-s" size="16px" decorative />
+                        <span class="sw-approval-flow-condition-order-modal__rank">{{ index + 1 }}</span>
+                    </div>
+                    <div class="sw-approval-flow-condition-order-modal__label">
+                        <strong>{{ view?.outputLabels?.[id] }}</strong>
+                        <small>{{ view?.outputDescriptions?.[id] }}</small>
+                    </div>
+                    <div class="sw-approval-flow-condition-order-modal__controls">
+                        <mt-button
+                            square size="small" variant="tertiary"
+                            :aria-label="$t('sw-approval-flow.condition.moveUp', { branch: view?.outputLabels?.[id] })"
+                            :aria-disabled="index === 0"
+                            @click="moveWithButton(id, branchIds[index - 1], $event)"
+                        >
+                            <mt-icon name="regular-chevron-up-s" size="14px" decorative />
+                        </mt-button>
+                        <mt-button
+                            square size="small" variant="tertiary"
+                            :aria-label="$t('sw-approval-flow.condition.moveDown', { branch: view?.outputLabels?.[id] })"
+                            :aria-disabled="index === branchIds.length - 1"
+                            @click="moveWithButton(id, branchIds[index + 1], $event)"
+                        >
+                            <mt-icon name="regular-chevron-down-s" size="14px" decorative />
+                        </mt-button>
+                    </div>
+                </li>
+                <li class="sw-approval-flow-condition-order-modal__fallback">
+                    <mt-icon name="regular-lock" size="16px" decorative />
+                    <div>
+                        <strong>{{ view?.outputLabels?.fallback }}</strong>
+                        <small>{{ view?.outputDescriptions?.fallback }}</small>
+                    </div>
+                </li>
+            </ol>
+        </div>
+        <template #footer>
+            <div class="sw-approval-flow-condition-order-modal__footer">
+                <mt-button variant="secondary" @click="close">{{ $t('global.default.cancel') }}</mt-button>
+                <mt-button variant="primary" :disabled="!canConfirm()" @click="confirm">{{ $t('global.default.apply') }}</mt-button>
+            </div>
+        </template>
+    </mt-modal>
+</mt-modal-root>
+{% endblock %}

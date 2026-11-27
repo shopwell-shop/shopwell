@@ -10,7 +10,7 @@
     />
     <div v-if="!readOnly" class="sw-approval-flow-condition-settings__actions">
         <mt-button size="small" @click="addBranch">{{ $t('sw-approval-flow.condition.addBranch') }}</mt-button>
-        <mt-button v-if="active && active !== branches[0]" size="small" @click="moveUp">{{ $t('sw-approval-flow.condition.moveUp') }}</mt-button>
+        <mt-button v-if="branches.length > 1" size="small" @click="orderBranches">{{ $t('sw-approval-flow.condition.orderBranches') }}</mt-button>
         <mt-button v-if="active" size="small" variant="critical" ghost @click="removeBranch">{{ $t('sw-approval-flow.condition.removeBranch') }}</mt-button>
     </div>
     <p v-if="!active">{{ $t('sw-approval-flow.condition.fallbackDescription') }}</p>
