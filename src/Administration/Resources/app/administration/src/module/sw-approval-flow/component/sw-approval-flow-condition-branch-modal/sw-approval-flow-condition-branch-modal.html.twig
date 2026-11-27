@@ -12,6 +12,13 @@
             :label="$t('sw-approval-flow.condition.name')"
             required
         />
+        <mt-select
+            v-if="priorityOptions.length > 1"
+            v-model="beforeOutput"
+            :label="$t('sw-approval-flow.condition.priority')"
+            :options="priorityOptions"
+            :hide-clearable-button="true"
+        />
         <mt-radio-group-root
             :model-value="mode"
             :label="$t('sw-approval-flow.condition.destinationMode')"

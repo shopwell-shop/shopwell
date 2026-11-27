@@ -1,11 +1,6 @@
 /** @sw-package framework */
 import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
-import {
-    ADD_CONDITION_BRANCH,
-    APPLY_CONDITION_BRANCH,
-    commonBranchContinuation,
-    conditionBranchTargets,
-} from './approval-condition-branch';
+import { ADD_CONDITION_BRANCH, APPLY_CONDITION_BRANCH, conditionBranchRoutes } from './approval-condition-branch';
 import { registerConditionNode } from './approval-condition.extension';
 import { createApprovalDesignGraph } from './approval-design-graph';
 import ApprovalDesignerService from './approval-designer.service';
@@ -18,7 +13,7 @@ function descriptor(type: string, ports: ApprovalNodeDescriptor['ports']): Appro
         version: '1.0.0',
         labelSnippet: type,
         ports,
-        allowedEffects: [],
+        allowedEffects: type === 'core:end' ? ['complete'] : ['advance'],
         configurationSchema: '{}',
         draftConfigurationSchema: '{}',
         configurationSchemaHash: '',
@@ -28,6 +23,9 @@ function descriptor(type: string, ports: ApprovalNodeDescriptor['ports']): Appro
 
 function setup() {
     const designer = new ApprovalDesignerService();
+    for (const key of ['core:approval@1.0.0', 'core:end@1.0.0']) {
+        designer.registerNode(key, { settingsComponent: '', initialConfiguration: () => ({}), sharedBranchInputs: ['in'] });
+    }
     registerConditionNode(designer);
     registerApprovalParallelNodes(designer);
     const approval = descriptor('core:approval', { in: 'input', out: 'output' });
@@ -51,18 +49,20 @@ function setup() {
         node: gate,
         nextConnectionId: 'default',
     });
-    return { designer, session, gate, approval, condition, start, review, end };
+    const routes = (draft: ApprovalDesignGraph, conditionId: string) =>
+        conditionBranchRoutes(draft, { conditionId, branchId: 'new' }, catalog.nodeTypes, designer);
+    return { designer, session, gate, approval, condition, start, review, end, routes, catalog };
 }
 
 describe('adding a route to a conditional approval', () => {
     it('inserts and connects a separate reviewer in a single undoable edit', () => {
-        const { designer, session, gate, approval, end } = setup();
+        const { designer, session, gate, approval, end, routes } = setup();
         const before = session.getState().document;
         expect(session.runAction(ADD_CONDITION_BRANCH, { nodeId: gate.id })).toBe(true);
         const props = session.activeDialog!.props;
         session.context.ui.closeDialog();
         expect(session.getState().document).toEqual(before);
-        const destination = commonBranchContinuation(before, gate.id);
+        const destination = routes(before, gate.id).continuation;
         expect(destination).toEqual({ target: end.id, targetPort: 'in' });
         const review = designer.createNode(approval, { x: 0, y: 0 });
         const edit = { ...props, label: 'Foreign currency', destination, review };
@@ -145,12 +145,12 @@ describe('adding a route to a conditional approval', () => {
     });
 
     it('respects occupied plugin inputs, incomplete routes and read-only sessions', () => {
-        const { designer, session, gate, review, end } = setup();
+        const { designer, session, gate, review, end, routes } = setup();
         const graph = session.getState().document;
         graph.nodes.find(({ id }) => id === review.id)!.type = 'plugin:review';
         graph.connections = graph.connections.filter((edge) => edge.source !== gate.id || edge.sourcePort === 'fallback');
-        expect(commonBranchContinuation(graph, gate.id)).toBeUndefined();
-        const targets = conditionBranchTargets(graph, gate.id, 'new').map(({ target }) => target);
+        expect(routes(graph, gate.id).continuation).toBeUndefined();
+        const targets = routes(graph, gate.id).targets.map(({ target }) => target);
         expect(targets).not.toContain(review.id);
         expect(targets).not.toContain(gate.id);
         expect(targets).toContain(end.id);
@@ -159,7 +159,7 @@ describe('adding a route to a conditional approval', () => {
     });
 
     it('offers the parallel join to a condition within the lane and excludes the opposite lane and downstream end', () => {
-        const { designer, session, gate, review, end } = setup();
+        const { designer, session, gate, review, end, routes } = setup();
         const split = designer.createNode(
             descriptor('core:parallel-split', { in: 'input', left: 'output', right: 'output' }),
             { x: 0, y: 0 },
@@ -185,12 +185,127 @@ describe('adding a route to a conditional approval', () => {
         const graph = session.getState().document;
         const joinId = graph.nodes.find(({ id }) => id === split.id)!.config.joinNodeId;
         const other = graph.connections.find((edge) => edge.source === split.id && edge.sourcePort === 'right')!;
-        const targets = conditionBranchTargets(graph, inner.id, 'extra').map(({ target }) => target);
+        const targets = routes(graph, inner.id).targets.map(({ target }) => target);
         expect(targets).toContain(review.id);
         expect(targets).toContain(joinId);
         expect(targets).not.toContain(other.target);
         expect(targets).not.toContain(end.id);
-        expect(conditionBranchTargets(graph, gate.id, 'extra').map(({ target }) => target)).not.toContain(joinId);
+        expect(routes(graph, gate.id).targets.map(({ target }) => target)).not.toContain(joinId);
+    });
+
+    it('adds a higher-priority leave rule across a serial plugin and a nested decision in one undoable edit', () => {
+        const { designer, gate, approval, condition, review, end, session, catalog } = setup();
+        const plugin = descriptor('leave:check-balance', { request: 'input', checked: 'output' });
+        designer.registerNode(plugin.key, { settingsComponent: 'leave-balance-settings', initialConfiguration: () => ({}) });
+        const types = [...catalog.nodeTypes, plugin];
+        const graph = session.getState().document;
+        graph.meta.formSchemaRef = 'leave:request';
+        const editor = designer.createSession(graph, {}, types);
+        const inner = designer.createNode(condition, review.position);
+        const exit = graph.connections.find((edge) => edge.source === review.id)!;
+        editor.execute('approval:insert-condition', {
+            connectionId: exit.id,
+            node: inner,
+            nextConnectionId: 'nested-default',
+        });
+        editor.execute('approval:insert-node', {
+            connectionId: 'default',
+            node: designer.createNode(plugin, review.position),
+            nextConnectionId: 'after-balance',
+        });
+        const before = editor.getState().document;
+        const edit = { conditionId: gate.id, branchId: 'long-leave', label: 'Long leave', beforeBranchId: gate.ports[2].id };
+        const recommendation = conditionBranchRoutes(before, edit, types, designer).continuation;
+        expect(recommendation).toEqual({ target: end.id, targetPort: 'in' });
+        expect(
+            editor.execute(APPLY_CONDITION_BRANCH, {
+                ...edit,
+                destination: recommendation,
+                review: designer.createNode(approval, review.position),
+            }),
+        ).toBe(true);
+        const changed = editor.getState().document;
+        const branches = changed.nodes.find((node) => node.id === gate.id)!.config.branches;
+        expect(branches).toMatchObject([{ id: 'long-leave' }, { id: edit.beforeBranchId }]);
+        editor.undo();
+        expect(editor.getState().document).toEqual(before);
+        editor.redo();
+        expect(editor.getState().document).toEqual(changed);
+
+        const waiting: ApprovalNodeDescriptor = { ...plugin, allowedEffects: ['wait', 'advance'] };
+        expect(conditionBranchRoutes(before, edit, [...catalog.nodeTypes, waiting], designer).continuation).toBeUndefined();
+        expect(conditionBranchRoutes(before, edit, catalog.nodeTypes, designer).continuation).toBeUndefined();
+        const incomplete = { ...before, connections: before.connections.filter((edge) => edge.id !== 'nested-default') };
+        expect(conditionBranchRoutes(incomplete, edit, types, designer).continuation).toBeUndefined();
+    });
+
+    it('stops at the first shared input and respects a plugin input that forbids extra connections', () => {
+        const { designer, gate, review, end, session, catalog, condition } = setup();
+        const type = descriptor('example:record', { record: 'input', out: 'output' });
+        const types = [...catalog.nodeTypes, type];
+        const graph = session.getState().document;
+        const record = designer.createNode(type, review.position);
+        graph.nodes.push(record);
+        const exit = graph.connections.find((edge) => edge.target === end.id)!;
+        const next = { ...exit, id: 'record-end', source: record.id, sourcePort: 'out' };
+        graph.connections
+            .filter((edge) => edge.target === end.id)
+            .forEach((edge) => {
+                edge.target = record.id;
+                edge.targetPort = 'record';
+            });
+        graph.connections.push(next);
+        record.ports[0].cardinality = 'many';
+        const edit = { conditionId: gate.id, branchId: 'extra' };
+        expect(conditionBranchRoutes(graph, edit, types, designer).continuation).toEqual({
+            target: record.id,
+            targetPort: 'record',
+        });
+
+        const single = designer.createNode(type, review.position);
+        graph.nodes.push(single);
+        next.target = single.id;
+        next.targetPort = 'record';
+        const editor = designer.createSession(graph, {}, types);
+        const nested = designer.createNode(condition, review.position);
+        editor.execute('approval:insert-condition', { connectionId: next.id, node: nested, nextConnectionId: 'to-single' });
+        const after = editor.getState().document;
+        expect(after.nodes.find((node) => node.id === single.id)?.ports[0].cardinality).toBe('one');
+        expect(after.connections.filter((edge) => edge.target === single.id)).toHaveLength(1);
+
+        designer.registerNode(type.key, {
+            sharedBranchInputs: ['record'],
+            settingsComponent: '',
+            initialConfiguration: () => ({}),
+        });
+        const optedIn = designer.createSession(graph, {}, types);
+        optedIn.execute('approval:insert-condition', { connectionId: next.id, node: nested, nextConnectionId: 'to-single' });
+        expect(optedIn.getState().document.connections.filter((edge) => edge.target === single.id)).toHaveLength(2);
+    });
+
+    it('uses a plugin scope declaration to constrain both the picker and the command', () => {
+        const { designer, session, gate, review, end, routes, catalog } = setup();
+        const graph = session.getState().document;
+        const sibling = graph.connections.find((edge) => edge.source === gate.id && edge.target !== review.id)!;
+        const split = descriptor('leave:department-split', { in: 'input', first: 'output', second: 'output' });
+        graph.nodes.push(designer.createNode(split, { x: 0, y: 0 }));
+        designer.registerNode(split.key, {
+            settingsComponent: 'leave-department-settings',
+            initialConfiguration: () => ({}),
+            branchScope: () => ({ joinId: end.id, lanes: [new Set([gate.id, review.id]), new Set([sibling.target])] }),
+        });
+        const targets = routes(graph, gate.id).targets.map((endpoint) => endpoint.target);
+        expect(targets).toContain(end.id);
+        expect(targets).not.toContain(sibling.target);
+        const editor = designer.createSession(graph, {}, [...catalog.nodeTypes, split]);
+        expect(
+            editor.execute(APPLY_CONDITION_BRANCH, {
+                conditionId: gate.id,
+                branchId: 'cross-lane',
+                label: 'Invalid',
+                destination: { target: sibling.target, targetPort: 'in' },
+            }),
+        ).toBe(false);
     });
 
     it('can start a route in an unfinished draft with no downstream nodes', () => {

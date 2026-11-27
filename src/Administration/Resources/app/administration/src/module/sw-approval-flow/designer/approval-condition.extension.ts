@@ -57,14 +57,18 @@ function createConditionBranch(): ConditionBranch {
     return { id: Shopwell.Utils.createId(), label: '', groups: [[{}]] };
 }
 
-function insertConditionBeforeTarget(document: ApprovalDesignGraph, insertion: ApprovalNodeInsertion): void {
+function insertConditionBeforeTarget(
+    document: ApprovalDesignGraph,
+    insertion: ApprovalNodeInsertion,
+    designer: ApprovalDesignerService,
+): void {
     const fallback = insertApprovalNode(document, insertion);
     if (!fallback || document.meta.editingMode !== 'oa') {
         return;
     }
-    const end = document.nodes.find((node) => node.id === fallback.target && node.type === 'core:end');
-    const input = end?.ports.find((port) => port.id === fallback.targetPort);
-    if (!input) {
+    const target = document.nodes.find((node) => node.id === fallback.target);
+    const input = target?.ports.find((port) => port.id === fallback.targetPort);
+    if (!target || !input || !designer.canShareBranchInput(target, input.id)) {
         return;
     }
 
@@ -130,8 +134,8 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
     });
     designer.registerExtension({
         name: 'approval:condition',
-        setup(context) {
-            registerConditionBranchActions(context);
+        setup(context, nodeTypes) {
+            registerConditionBranchActions(context, nodeTypes, designer);
             const { commands } = context;
             commands.register({
                 name: insertCommand,
@@ -139,12 +143,13 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
                     document.connections.some((edge) => edge.id === (payload as ApprovalNodeInsertion).connectionId),
                 execute(document, payload) {
                     const insertion = payload as ApprovalNodeInsertion;
-                    if (!findApprovalBranchPlacement(document, insertion.connectionId)) {
-                        insertConditionBeforeTarget(document, insertion);
+                    const placement = findApprovalBranchPlacement(document, insertion.connectionId, designer);
+                    if (!placement) {
+                        insertConditionBeforeTarget(document, insertion, designer);
                         return document;
                     }
                     const [branch] = insertion.node.config.branches as ConditionBranch[];
-                    return insertApprovalBranch(document, insertion, 'fallback', branch.id);
+                    return insertApprovalBranch(document, insertion, placement, { original: 'fallback', added: branch.id });
                 },
             });
         },

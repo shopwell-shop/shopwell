@@ -171,6 +171,8 @@
             "all": "且",
             "any": "或",
             "priority": "分支优先级",
+            "matchLast": "排在其他条件之后",
+            "matchBefore": "排在「{branch}」之前",
             "addBranch": "添加分支",
             "moveUp": "上移",
             "removeBranch": "删除分支",

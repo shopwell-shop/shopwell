@@ -171,6 +171,8 @@
             "all": "and",
             "any": "or",
             "priority": "Priority (first match wins)",
+            "matchLast": "After the other conditions",
+            "matchBefore": "Before {branch}",
             "addBranch": "Add branch",
             "moveUp": "Move up",
             "removeBranch": "Remove branch",

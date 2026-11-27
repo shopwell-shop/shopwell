@@ -69,6 +69,11 @@ function graph(): ApprovalDesignGraph {
 describe('payment transfer amount approval editor', () => {
     it('adds one exclusive split, retains the existing reviewer and undoes the entire edit', () => {
         const designer = new ApprovalDesignerService();
+        designer.registerNode('core:end@1.0.0', {
+            settingsComponent: '',
+            initialConfiguration: () => ({}),
+            sharedBranchInputs: ['in'],
+        });
         registerPaymentTransferAmountApproval(designer);
         const presentation = designer.getNode('payment:transfer-amount@1.0.0');
         const original = graph();

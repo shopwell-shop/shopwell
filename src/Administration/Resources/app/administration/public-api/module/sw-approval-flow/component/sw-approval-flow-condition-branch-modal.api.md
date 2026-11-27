@@ -22,6 +22,7 @@ props
   nodeViews: Record<string, ApprovalNodeView>  [private]
 
 data
+  beforeOutput: any  [private]
   destination: any  [private]
   label: any  [private]
   mode: any  [private]
@@ -30,7 +31,9 @@ computed
   canConfirm: boolean  [private]
   graph: ApprovalDesignGraph  [private]
   modeOptions: any  [private]
+  priorityOptions: any  [private]
   reviewType: ApprovalNodeDescriptor | undefined  [private]
+  routes: any  [private]
   selectedTarget: any  [private]
   targets: any  [private]
 

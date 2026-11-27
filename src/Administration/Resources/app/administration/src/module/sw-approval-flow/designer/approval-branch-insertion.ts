@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import type ApprovalDesignerService from './approval-designer.service';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
 import type { ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
 import { APPROVAL_NODE_STEP } from './approval-editing.extension';
@@ -6,7 +7,11 @@ import { APPROVAL_NODE_STEP } from './approval-editing.extension';
 const COLUMN_OFFSET = 176;
 
 /** @private */
-export function findApprovalBranchPlacement(document: ApprovalDesignGraph, connectionId: string) {
+export function findApprovalBranchPlacement(
+    document: ApprovalDesignGraph,
+    connectionId: string,
+    designer: ApprovalDesignerService,
+) {
     const incoming = document.connections.find((connection) => connection.id === connectionId);
     if (!incoming) {
         return;
@@ -27,7 +32,7 @@ export function findApprovalBranchPlacement(document: ApprovalDesignGraph, conne
     const source = document.nodes.find((node) => node.id === incoming.source);
     const continuation = document.nodes.find((node) => node.id === outgoing.target);
     const nextInput = continuation?.ports.find((port) => port.id === outgoing.targetPort);
-    if (!source || !nextInput) {
+    if (!source || !continuation || !nextInput || !designer.canShareBranchInput(continuation, nextInput.id)) {
         return;
     }
 
@@ -38,14 +43,9 @@ export function findApprovalBranchPlacement(document: ApprovalDesignGraph, conne
 export function insertApprovalBranch(
     document: ApprovalDesignGraph,
     insertion: ApprovalNodeInsertion,
-    originalOutput: string,
-    newOutput: string,
+    placement: NonNullable<ReturnType<typeof findApprovalBranchPlacement>>,
+    outputs: { original: string; added: string },
 ): ApprovalDesignGraph {
-    const placement = findApprovalBranchPlacement(document, insertion.connectionId);
-    if (!placement) {
-        return document;
-    }
-
     const { incoming, outgoing, source, review, nextInput } = placement;
     const { node, nextConnectionId } = insertion;
     const { x, y } = review.position;
@@ -77,7 +77,7 @@ export function insertApprovalBranch(
     const originalBranch = {
         id: nextConnectionId,
         source: node.id,
-        sourcePort: originalOutput,
+        sourcePort: outputs.original,
         target: review.id,
         targetPort: incoming.targetPort,
         condition: { kind: 'always' },
@@ -85,7 +85,7 @@ export function insertApprovalBranch(
     };
     document.connections.push(
         originalBranch,
-        { ...originalBranch, id: Shopwell.Utils.createId(), sourcePort: newOutput, target: secondReview.id },
+        { ...originalBranch, id: Shopwell.Utils.createId(), sourcePort: outputs.added, target: secondReview.id },
         { ...outgoing, id: Shopwell.Utils.createId(), source: secondReview.id },
     );
     incoming.target = node.id;

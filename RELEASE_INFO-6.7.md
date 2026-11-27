@@ -111,6 +111,10 @@ Administration node presentations can return `configurationIssues` from `view()`
 The designer includes these issues in its live diagnostics and passes `settingsFocus.path` to the settings component when the operator locates an issue.
 Node presentations can return `outputOrder` to display ordered branches with their `outputLabels` and `outputDescriptions`.
 Selecting a branch passes its port ID as `settingsFocus.output` to the settings component.
+Approval designer extensions receive the session's node type catalog as the second argument to `setup`.
+The branch editor follows declared advance and approval effects to recommend a common input across nested routes.
+A node presentation can declare `sharedBranchInputs` to allow its named inputs to accept additional mutually exclusive branches.
+Scoped node extensions can return a join ID and lane membership sets from `branchScope(graph, nodeId)` to constrain branch destinations in the picker and the edit command.
 Node settings components can emit `run-action` with a registered action name to invoke it for the selected node.
 Designer dialogs receive the current `nodeTypes` catalog and `nodeViews` alongside their editor context.
 The development baseline adds condition metadata to the transfer form schema.

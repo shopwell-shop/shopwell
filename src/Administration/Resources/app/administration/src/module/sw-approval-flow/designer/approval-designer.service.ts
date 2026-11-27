@@ -1,6 +1,6 @@
 /** @sw-package framework */
 import { CanvasEditorSession } from 'src/core/canvas-editor/canvas-editor-session';
-import type { CanvasExtension, CanvasSessionOptions } from 'src/core/canvas-editor/canvas-extension.types';
+import type { CanvasExtensionContext, CanvasSessionOptions } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalAssigneeNames } from './approval-assignee-sources';
 import { configuredNodePorts } from './approval-node-ports';
 import { APPROVAL_EDITING, createApprovalEditing } from './approval-editing.extension';
@@ -60,6 +60,13 @@ export interface ApprovalNodePresentation {
     /** Set to false when the node provides its own removal action. */
     removable?: boolean;
     portCardinality?: Record<string, 'one' | 'many'>;
+    /** Inputs the designer may widen when mutually exclusive branches share a destination. */
+    sharedBranchInputs?: readonly string[];
+    /** Enclose branches in their respective lanes until the declared join. */
+    branchScope?: (
+        graph: ApprovalDesignGraph,
+        nodeId: string,
+    ) => { joinId: string; lanes: ReadonlySet<string>[] } | undefined;
 }
 
 /** An approval source with empty options that the designer can enable or disable. @public */
@@ -71,11 +78,20 @@ export interface ApprovalAssigneeToggle {
     summarySnippet?: string;
 }
 
+/** @public */
+export interface ApprovalDesignerExtension {
+    name: string;
+    setup(
+        context: CanvasExtensionContext<ApprovalDesignGraph>,
+        nodeTypes: readonly ApprovalNodeDescriptor[],
+    ): void | (() => void);
+}
+
 /** @private */
 export default class ApprovalDesignerService {
     private readonly presentations = new Map<string, ApprovalNodePresentation>();
 
-    private readonly extensions = new Map<string, CanvasExtension<ApprovalDesignGraph>>();
+    private readonly extensions = new Map<string, ApprovalDesignerExtension>();
 
     private readonly assigneeToggles = new Map<string, ApprovalAssigneeToggle>();
 
@@ -104,7 +120,7 @@ export default class ApprovalDesignerService {
     }
 
     /** Register a contribution for approval designer sessions opened after registration. */
-    registerExtension(extension: CanvasExtension<ApprovalDesignGraph>): void {
+    registerExtension(extension: ApprovalDesignerExtension): void {
         if (extension.name === APPROVAL_EDITING || this.extensions.has(extension.name)) {
             throw new Error(`Approval designer extension already registered: ${extension.name}`);
         }
@@ -127,7 +143,7 @@ export default class ApprovalDesignerService {
         );
 
         for (const extension of this.extensions.values()) {
-            session.install(extension);
+            session.install({ name: extension.name, setup: (context) => extension.setup(context, nodeTypes) });
         }
 
         return session;
@@ -143,6 +159,12 @@ export default class ApprovalDesignerService {
 
     getNode(key: string): ApprovalNodePresentation | undefined {
         return this.presentations.get(key);
+    }
+
+    canShareBranchInput(node: ApprovalDesignGraph['nodes'][number], portId: string): boolean {
+        const input = node.ports.find((port) => port.direction === 'input' && port.id === portId);
+        const presentation = this.getNode(`${node.type}@${node.typeVersion}`);
+        return !!input && (input.cardinality === 'many' || presentation?.sharedBranchInputs?.includes(portId) === true);
     }
 
     nodeViews(

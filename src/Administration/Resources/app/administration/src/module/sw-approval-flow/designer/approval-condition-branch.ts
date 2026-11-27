@@ -1,10 +1,11 @@
 /** @sw-package framework */
 import type { CanvasExtensionContext } from 'src/core/canvas-editor/canvas-extension.types';
-import type { ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
 import type { ApprovalDesignNode } from './approval-editor-session';
 import { canConnect } from './approval-editor-session';
 import { APPROVAL_NODE_STEP } from './approval-editing.extension';
-import { PARALLEL_SPLIT, findParallelRegion } from './approval-parallel-region';
+import type ApprovalDesignerService from './approval-designer.service';
+import { commonBranchContinuation } from './approval-branch-continuation';
 import type { ConditionBranch } from './approval-condition.extension';
 
 /** @private */
@@ -17,6 +18,7 @@ type BranchEdit = {
     conditionId: string;
     branchId: string;
     label: string;
+    beforeBranchId?: string;
     destination?: Destination;
     review?: ApprovalDesignNode;
 };
@@ -32,48 +34,29 @@ function branchOutput(id: string): ApprovalDesignNode['ports'][number] {
 }
 
 /** @private */
-export function commonBranchContinuation(graph: ApprovalDesignGraph, conditionId: string): Destination | undefined {
-    const branches = graph.connections.filter((edge) => edge.source === conditionId);
-    const outputs = conditionNode(graph, conditionId)?.ports.filter(({ direction }) => direction === 'output');
-    if (!outputs?.every((port) => branches.filter((edge) => edge.sourcePort === port.id).length === 1)) {
-        return;
-    }
-    const next = branches.map((branch) => {
-        const node = graph.nodes.find(({ id }) => id === branch.target);
-        if (node?.type !== 'core:approval') {
-            return branch;
-        }
-        const exits = graph.connections.filter((edge) => edge.source === node.id);
-        return exits.length === 1 ? exits[0] : undefined;
-    });
-    const first = next[0];
-    if (first && next.every((edge) => edge?.target === first.target && edge.targetPort === first.targetPort)) {
-        return { target: first.target, targetPort: first.targetPort };
-    }
-    return undefined;
-}
-
-/** @private */
-export function conditionBranchTargets(graph: ApprovalDesignGraph, conditionId: string, branchId: string): Destination[] {
+export function conditionBranchRoutes(
+    graph: ApprovalDesignGraph,
+    edit: { conditionId: string; branchId: string },
+    nodeTypes: readonly ApprovalNodeDescriptor[],
+    designer: ApprovalDesignerService,
+): { targets: Destination[]; continuation?: Destination } {
+    const { conditionId, branchId } = edit;
     const condition = conditionNode(graph, conditionId);
     if (!condition || condition.ports.some(({ id }) => id === branchId)) {
-        return [];
+        return { targets: [] };
     }
 
-    const continuation = commonBranchContinuation(graph, conditionId);
+    const continuation = commonBranchContinuation(graph, conditionId, nodeTypes);
     const siblings = graph.connections.filter((edge) => edge.source === conditionId);
     const shareable = continuation ? [...siblings, continuation] : siblings;
-    // Exclusive branches may reuse an approval or end node belonging to this decision.
     const nodes = graph.nodes.map((node) => {
         if (node === condition) {
             return { ...node, ports: [...node.ports, branchOutput(branchId)] };
         }
-        if (node.type !== 'core:approval' && node.type !== 'core:end') {
-            return node;
-        }
         return {
             ...node,
             ports: node.ports.map((port) =>
+                designer.canShareBranchInput(node, port.id) &&
                 shareable.some(({ target, targetPort }) => target === node.id && targetPort === port.id)
                     ? { ...port, cardinality: 'many' as const }
                     : port,
@@ -81,17 +64,15 @@ export function conditionBranchTargets(graph: ApprovalDesignGraph, conditionId: 
         };
     });
     const prospective = { ...graph, nodes };
-    const regions = graph.nodes
-        .filter(({ type }) => type === PARALLEL_SPLIT)
-        .map(({ id }) => findParallelRegion(graph, id))
-        .filter((region) => region !== undefined);
+    const scopes = graph.nodes.flatMap((node) => {
+        const scope = designer.getNode(`${node.type}@${node.typeVersion}`)?.branchScope?.(graph, node.id);
+        return scope ? [scope] : [];
+    });
     const targets: Destination[] = [];
     for (const node of nodes) {
-        const inSameLane = regions.every((region) => {
-            const lane = region.branches.find((branch) => branch.nodes.has(conditionId));
-            return node.id === region.outgoing.source
-                ? !!lane
-                : region.branches.find((branch) => branch.nodes.has(node.id)) === lane;
+        const inSameLane = scopes.every(({ joinId, lanes }) => {
+            const lane = lanes.find((members) => members.has(conditionId));
+            return node.id === joinId ? !!lane : lanes.find((members) => members.has(node.id)) === lane;
         });
         if (!inSameLane) {
             continue;
@@ -106,7 +87,12 @@ export function conditionBranchTargets(graph: ApprovalDesignGraph, conditionId: 
             }
         }
     }
-    return targets;
+    return {
+        targets,
+        continuation: targets.find(
+            (target) => target.target === continuation?.target && target.targetPort === continuation.targetPort,
+        ),
+    };
 }
 
 function positionReview(graph: ApprovalDesignGraph, source: ApprovalDesignNode, target?: ApprovalDesignNode) {
@@ -130,7 +116,7 @@ function positionReview(graph: ApprovalDesignGraph, source: ApprovalDesignNode, 
             neighbors.every(
                 (node) =>
                     node.position.y === row &&
-                    node.type === 'core:approval' &&
+                    node.ports.filter((port) => port.direction === 'output').length === 1 &&
                     siblings.some((edge) => edge.target === node.id),
             );
         if (aligned) {
@@ -155,7 +141,8 @@ function applyBranch(graph: ApprovalDesignGraph, edit: BranchEdit): ApprovalDesi
         return graph;
     }
     const branches = condition.config.branches as ConditionBranch[];
-    branches.push({ id: edit.branchId, label: edit.label, groups: [[{}]] });
+    const index = edit.beforeBranchId ? branches.findIndex((branch) => branch.id === edit.beforeBranchId) : branches.length;
+    branches.splice(index, 0, { id: edit.branchId, label: edit.label, groups: [[{}]] });
     condition.ports.push(branchOutput(edit.branchId));
 
     let source = condition.id;
@@ -190,7 +177,11 @@ function applyBranch(graph: ApprovalDesignGraph, edit: BranchEdit): ApprovalDesi
 }
 
 /** @private */
-export function registerConditionBranchActions({ commands, ui }: CanvasExtensionContext<ApprovalDesignGraph>): void {
+export function registerConditionBranchActions(
+    { commands, ui }: CanvasExtensionContext<ApprovalDesignGraph>,
+    nodeTypes: readonly ApprovalNodeDescriptor[],
+    designer: ApprovalDesignerService,
+): void {
     ui.registerComponent({
         name: ADD_CONDITION_BRANCH,
         position: 'dialog',
@@ -224,12 +215,14 @@ export function registerConditionBranchActions({ commands, ui }: CanvasExtension
             if (
                 !condition ||
                 !edit.label.trim() ||
+                (edit.beforeBranchId !== undefined &&
+                    !(condition.config.branches as ConditionBranch[]).some(({ id }) => id === edit.beforeBranchId)) ||
                 condition.ports.some(({ id }) => id === edit.branchId) ||
                 (edit.review && document.nodes.some(({ id }) => id === edit.review?.id))
             ) {
                 return false;
             }
-            const targets = conditionBranchTargets(document, edit.conditionId, edit.branchId);
+            const { targets } = conditionBranchRoutes(document, edit, nodeTypes, designer);
             return edit.destination
                 ? targets.some(
                       ({ target, targetPort }) =>

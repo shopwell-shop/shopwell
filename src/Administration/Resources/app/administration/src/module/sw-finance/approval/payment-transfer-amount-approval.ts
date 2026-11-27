@@ -27,7 +27,7 @@ export function registerPaymentTransferAmountApproval(designer: ServiceContainer
             groupSnippet: `${SNIPPET}.group`,
             when: (document, connectionId) =>
                 isTransfer(document) &&
-                (connectionId === undefined || Boolean(findApprovalBranchPlacement(document, connectionId))),
+                (connectionId === undefined || Boolean(findApprovalBranchPlacement(document, connectionId, designer))),
         },
         initialConfiguration: () => ({ currency: 'CNY' }),
         insertCommand: INSERT_COMMAND,
@@ -55,10 +55,15 @@ export function registerPaymentTransferAmountApproval(designer: ServiceContainer
                 canExecute: ({ document }, payload) => {
                     const { connectionId } = payload as ApprovalNodeInsertion;
 
-                    return isTransfer(document) && Boolean(findApprovalBranchPlacement(document, connectionId));
+                    return isTransfer(document) && Boolean(findApprovalBranchPlacement(document, connectionId, designer));
                 },
-                execute: (document, payload) =>
-                    insertApprovalBranch(document, payload as ApprovalNodeInsertion, BELOW, AT_OR_ABOVE),
+                execute(document, payload) {
+                    const insertion = payload as ApprovalNodeInsertion;
+                    const placement = findApprovalBranchPlacement(document, insertion.connectionId, designer);
+                    return placement
+                        ? insertApprovalBranch(document, insertion, placement, { original: BELOW, added: AT_OR_ABOVE })
+                        : document;
+                },
             });
         },
     });

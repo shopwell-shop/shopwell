@@ -3,11 +3,7 @@ import type { PropType } from 'vue';
 import type { CanvasEditorContext } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../../service/approval-flow-design.api.service';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
-import {
-    APPLY_CONDITION_BRANCH,
-    commonBranchContinuation,
-    conditionBranchTargets,
-} from '../../designer/approval-condition-branch';
+import { APPLY_CONDITION_BRANCH, conditionBranchRoutes } from '../../designer/approval-condition-branch';
 import template from './sw-approval-flow-condition-branch-modal.html.twig';
 import './sw-approval-flow-condition-branch-modal.scss';
 
@@ -26,7 +22,7 @@ export default Shopwell.Component.wrapComponentConfig({
         nodeViews: { type: Object as PropType<Record<string, ApprovalNodeView>>, required: true },
     },
     data() {
-        return { label: '', mode: 'review' as RouteMode, destination: null as string | null };
+        return { label: '', beforeOutput: 'fallback', mode: 'review' as RouteMode, destination: null as string | null };
     },
     computed: {
         graph(): ApprovalDesignGraph {
@@ -34,6 +30,16 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         reviewType(): ApprovalNodeDescriptor | undefined {
             return this.nodeTypes.find((descriptor) => descriptor.key === 'core:approval@1.0.0');
+        },
+        priorityOptions() {
+            const view = this.nodeViews[this.conditionId];
+            return (view?.outputOrder ?? []).map((port) => ({
+                value: port,
+                label:
+                    port === 'fallback'
+                        ? this.$t('sw-approval-flow.condition.matchLast')
+                        : this.$t('sw-approval-flow.condition.matchBefore', { branch: view.outputLabels?.[port] ?? port }),
+            }));
         },
         modeOptions() {
             return [
@@ -45,10 +51,18 @@ export default Shopwell.Component.wrapComponentConfig({
                 },
             ];
         },
+        routes() {
+            return conditionBranchRoutes(
+                this.graph,
+                { conditionId: this.conditionId, branchId: this.branchId },
+                this.nodeTypes,
+                this.approvalDesignerService,
+            );
+        },
         targets() {
             const graph = this.graph;
             const branchLabels = this.nodeViews[this.conditionId]?.outputLabels;
-            const options = conditionBranchTargets(graph, this.conditionId, this.branchId).flatMap((endpoint) => {
+            const options = this.routes.targets.flatMap((endpoint) => {
                 const node = graph.nodes.find(({ id }) => id === endpoint.target);
                 if (!node) {
                     return [];
@@ -87,11 +101,12 @@ export default Shopwell.Component.wrapComponentConfig({
     methods: {
         selectMode(mode: RouteMode): void {
             this.mode = mode;
-            const continuation = mode === 'review' ? commonBranchContinuation(this.graph, this.conditionId) : undefined;
+            const continuation = mode === 'review' ? this.routes.continuation : undefined;
             const preferred = this.targets.find(
                 ({ target, targetPort }) => continuation?.target === target && continuation.targetPort === targetPort,
             );
-            this.destination = preferred?.value ?? (this.targets.length === 1 ? this.targets[0].value : null);
+            this.destination =
+                preferred?.value ?? (mode === 'existing' && this.targets.length === 1 ? this.targets[0].value : null);
         },
         close(): void {
             this.context.ui.closeDialog();
@@ -110,6 +125,7 @@ export default Shopwell.Component.wrapComponentConfig({
                     conditionId: this.conditionId,
                     branchId: this.branchId,
                     label: this.label.trim(),
+                    beforeBranchId: this.beforeOutput === 'fallback' ? undefined : this.beforeOutput,
                     destination: target && { target: target.target, targetPort: target.targetPort },
                     review,
                 })

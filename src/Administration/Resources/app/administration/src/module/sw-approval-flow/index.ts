@@ -60,6 +60,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
         }),
     });
     designer.registerNode('core:approval@1.0.0', {
+        sharedBranchInputs: ['in'],
         icon: 'regular-check-circle',
         settingsComponent,
         initialConfiguration: () => ({
@@ -89,6 +90,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
         },
     });
     designer.registerNode('core:end@1.0.0', {
+        sharedBranchInputs: ['in'],
         icon: 'regular-flag',
         settingsComponent,
         initialConfiguration: () => ({ outcome: 'approved' }),

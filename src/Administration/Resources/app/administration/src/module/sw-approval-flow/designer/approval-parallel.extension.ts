@@ -236,6 +236,10 @@ export function registerApprovalParallelNodes(designer: ApprovalDesignerService)
     const settingsComponent = 'sw-approval-flow-node-settings';
 
     designer.registerNode(SPLIT_KEY, {
+        branchScope(graph, nodeId) {
+            const region = findParallelRegion(graph, nodeId);
+            return region && { joinId: region.outgoing.source, lanes: region.branches.map((branch) => branch.nodes) };
+        },
         icon: 'regular-sitemap',
         settingsComponent,
         initialConfiguration: () => ({}),
