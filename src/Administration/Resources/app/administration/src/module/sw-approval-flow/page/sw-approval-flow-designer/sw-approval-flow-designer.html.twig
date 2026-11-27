@@ -257,21 +257,25 @@
                     </div>
                 </div>
                 {% block sw_approval_flow_designer_settings %}
-                <sw-approval-flow-route-preview
-                    v-if="showPreview && previewForm"
-                    :graph="graph"
-                    :views="nodeViews"
-                    :key="businessType"
-                    :form-component="previewForm"
-                    :selected-node-id="selectedNodeId"
-                    :preview="preview"
-                    @trace="preview = $event"
-                    @focus-node="$event ? focusTarget({ kind: 'node', id: $event }) : selectNode(null)"
-                    @focus-diagnostic="focusTarget(diagnosticTarget($event))"
-                    @close="togglePreview"
-                />
+                <keep-alive
+                    v-if="canEdit && previewForm"
+                    :key="JSON.stringify([definitionId, businessType, graph.meta.formSchemaRef])"
+                >
+                    <sw-approval-flow-route-preview
+                        v-if="showPreview"
+                        :graph="graph"
+                        :views="nodeViews"
+                        :form-component="previewForm"
+                        :selected-node-id="selectedNodeId"
+                        :preview="preview"
+                        @trace="preview = $event"
+                        @focus-node="(id, configPath) => id ? focusTarget({ kind: 'node', id, configPath }) : selectNode(null)"
+                        @focus-diagnostic="focusTarget(diagnosticTarget($event))"
+                        @close="togglePreview"
+                    />
+                </keep-alive>
                 <aside
-                    v-else-if="showSettings"
+                    v-if="showSettings && !(canEdit && previewForm && showPreview)"
                     class="sw-approval-flow-designer__settings"
                 >
                     <header class="sw-approval-flow-designer__settings-header">
@@ -292,7 +296,7 @@
                     </header>
                     <div class="sw-approval-flow-designer__settings-content">
                         <mt-text-field
-                            v-if="!definitionId && !settingsFocus?.output && !selectedEdge"
+                            v-if="!definitionId && !settingsFocus && !selectedEdge"
                             :model-value="graph.meta.name"
                             :label="$t('sw-approval-flow.design.name')"
                             :disabled="readOnly"

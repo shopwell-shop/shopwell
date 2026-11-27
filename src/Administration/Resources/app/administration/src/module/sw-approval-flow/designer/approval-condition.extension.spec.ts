@@ -64,13 +64,23 @@ describe('conditional branch presentation', () => {
             view?.explainOutput?.('fallback', '/branches', { budget: 35, unit: 'EUR' }, ['/branches/0/groups/0/0/currency'])
                 ?.comparisons,
         ).toEqual([
-            { heading: '1. Capital expenditure', condition: 'unit = CNY', actual: 'EUR' },
+            {
+                heading: '1. Capital expenditure',
+                configurationPath: '/branches/0/groups/0/0/currency',
+                condition: 'unit = CNY',
+                actual: 'EUR',
+            },
         ]);
         expect(
             view?.explainOutput?.('fallback', '/branches', { budget: 35, unit: 'CNY' }, ['/branches/0/groups/0/0/value'])
                 ?.comparisons,
         ).toEqual([
-            { heading: '1. Capital expenditure', condition: 'Budget ≥ 1,000.05 CNY', actual: '0.35 CNY' },
+            {
+                heading: '1. Capital expenditure',
+                configurationPath: '/branches/0/groups/0/0/value',
+                condition: 'Budget ≥ 1,000.05 CNY',
+                actual: '0.35 CNY',
+            },
         ]);
         expect(view?.configurationIssues).toEqual([]);
         const changed = designer.getNode(descriptor.key)?.view?.(node, (key) => key, {

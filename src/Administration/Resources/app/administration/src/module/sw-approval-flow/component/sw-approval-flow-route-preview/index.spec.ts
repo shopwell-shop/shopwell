@@ -85,7 +85,10 @@ describe('approval route preview', () => {
         const { wrapper } = await createWrapper();
         const explainOutput = jest.fn(() => ({
             summary: 'First eligible supplier',
-            comparisons: [{ condition: 'Minimum order ≥ 20', actual: '25' }],
+            comparisons: [
+                { condition: 'Minimum order ≥ 20', actual: '25', configurationPath: '/suppliers/0/minimum' },
+                { condition: 'In stock', actual: 'Yes' },
+            ],
         }));
         const branch = { id: 'chosen', source: 'gate', sourcePort: 'express', target: 'review', targetPort: 'in' };
         await wrapper.setProps({
@@ -111,6 +114,9 @@ describe('approval route preview', () => {
         expect(wrapper.emitted('focus-node')?.at(-1)).toEqual(['gate']);
         await wrapper.setProps({ selectedNodeId: 'gate' });
         expect(wrapper.get('dt').text()).toBe('Minimum order ≥ 20');
+        expect(wrapper.findAll('dt button')).toHaveLength(1);
+        await wrapper.get('dt button').trigger('click');
+        expect(wrapper.emitted('focus-node')?.at(-1)).toEqual(['gate', '/suppliers/0/minimum']);
         expect(button.attributes('aria-expanded')).toBe('true');
         await button.trigger('click');
         expect(wrapper.emitted('focus-node')?.at(-1)).toEqual([null]);

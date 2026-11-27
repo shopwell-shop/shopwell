@@ -103,6 +103,10 @@
     }
 
     dt {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--scale-size-8);
         font-size: var(--font-size-xs);
     }
 

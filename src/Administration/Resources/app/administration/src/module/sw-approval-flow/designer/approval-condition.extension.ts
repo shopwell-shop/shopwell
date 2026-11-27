@@ -117,7 +117,7 @@ function unmatchedComparisons(
         const label = branch.label || translate('sw-approval-flow.node.condition');
         const heading =
             branch.groups.length > 1 ? `${label} · ${translate('sw-approval-flow.preview.ruleGroup', group + 1)}` : label;
-        return [{ heading: `${priority + 1}. ${heading}`, ...describeComparison(comparison) }];
+        return [{ heading: `${priority + 1}. ${heading}`, configurationPath: path, ...describeComparison(comparison) }];
     });
 }
 

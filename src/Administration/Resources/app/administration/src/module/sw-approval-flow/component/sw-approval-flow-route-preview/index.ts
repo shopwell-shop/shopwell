@@ -80,6 +80,9 @@ export default Shopwell.Component.wrapComponentConfig({
         form: { deep: true, handler: 'reset' },
         initiatorId: 'reset',
     },
+    deactivated() {
+        this.reset();
+    },
     beforeUnmount() {
         this.sequence += 1;
     },

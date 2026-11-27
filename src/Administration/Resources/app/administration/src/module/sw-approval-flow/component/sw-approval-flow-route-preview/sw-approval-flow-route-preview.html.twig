@@ -56,8 +56,21 @@
                     <dl v-else-if="row.comparisons.length && selectedNodeId === row.step.nodeId">
                         <template v-for="(comparison, index) in row.comparisons" :key="index">
                             <dt>
-                                <strong v-if="comparison.heading">{{ comparison.heading }}</strong>
-                                {{ comparison.condition }}
+                                <span>
+                                    <strong v-if="comparison.heading">{{ comparison.heading }}</strong>
+                                    {{ comparison.condition }}
+                                </span>
+                                <mt-button
+                                    v-if="comparison.configurationPath"
+                                    variant="tertiary"
+                                    size="small"
+                                    square
+                                    :aria-label="$t('sw-approval-flow.preview.editRule', { rule: [comparison.heading, comparison.condition].filter(Boolean).join(' · ') })"
+                                    :title="$t('global.default.edit')"
+                                    @click="$emit('focus-node', row.step.nodeId, comparison.configurationPath)"
+                                >
+                                    <mt-icon name="regular-pencil-s" size="16px" decorative />
+                                </mt-button>
                             </dt>
                             <dd>{{ $t('sw-approval-flow.preview.sampleValue', { value: comparison.actual }) }}</dd>
                         </template>

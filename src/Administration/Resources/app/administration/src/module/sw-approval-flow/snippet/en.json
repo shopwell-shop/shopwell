@@ -213,6 +213,7 @@
             "matchedPriority": "Priority {count} · first match",
             "ruleGroup": "Group {count}",
             "noMatch": "No match in {count} branch | No match in {count} branches",
+            "editRule": "Edit rule: {rule}",
             "sampleValue": "Sample input: {value}",
             "title": "Test flow",
             "requester": "Requester",
