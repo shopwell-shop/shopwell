@@ -22,6 +22,16 @@
             class="sw-page__smart-bar-amount"
         >({{ total }})</span></h2>
     </template>
+    <template #smart-bar-actions>
+        <mt-button
+            is="router-link"
+            v-if="acl.can('approval_flow.creator')"
+            variant="primary"
+            :to="{ name: 'sw.approval.flow.submit' }"
+        >
+            {{ $t('sw-approval-flow.submit.title') }}
+        </mt-button>
+    </template>
     <template #content>
         {% block sw_approval_flow_list_content %}
         <div

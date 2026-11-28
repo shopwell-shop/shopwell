@@ -28,6 +28,12 @@ class ApprovalFormController
     {
     }
 
+    #[Route(path: '/api/_action/approval-flow/forms', name: 'api.action.approval_flow.form.list', methods: [Request::METHOD_GET])]
+    public function list(): JsonResponse
+    {
+        return new JsonResponse(['data' => $this->forms->available()]);
+    }
+
     #[Route(path: '/api/_action/approval-flow/forms/{type}/{version}', name: 'api.action.approval_flow.form.active', methods: [Request::METHOD_GET])]
     public function active(string $type, string $version, Context $context): JsonResponse
     {

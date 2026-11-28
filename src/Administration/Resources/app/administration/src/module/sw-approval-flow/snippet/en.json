@@ -24,6 +24,20 @@
             "deletedUser": "Unavailable user",
             "notAvailable": "Not available"
         },
+        "submit": {
+            "title": "Start approval",
+            "type": "Request type",
+            "choose": "Select a request type",
+            "send": "Submit request",
+            "empty": "No approval forms available",
+            "loadError": "Could not load the available forms.",
+            "changed": "This form has changed. Select the request type again.",
+            "reload": "Choose again",
+            "retrySubmission": "The submission could not be confirmed. Retry to check its result.",
+            "required": "Complete the required fields.",
+            "unsupported": "The input for “{field}” is unavailable. Contact your administrator.",
+            "invalid": "Could not submit the request. Review the form and try again."
+        },
         "views": {
             "todo": "Pending",
             "done": "Reviewed",

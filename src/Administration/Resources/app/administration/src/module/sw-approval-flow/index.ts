@@ -173,6 +173,8 @@ Shopwell.Component.register(
 );
 
 /** @private */
+Shopwell.Component.register('sw-approval-flow-submit', () => import('./page/sw-approval-flow-submit'));
+/** @private */
 Shopwell.Component.register('sw-approval-flow-list', () => import('./page/sw-approval-flow-list'));
 /** @private */
 Shopwell.Component.register('sw-approval-flow-detail', () => import('./page/sw-approval-flow-detail'));
@@ -224,6 +226,11 @@ Shopwell.Module.register('sw-approval-flow', {
             path: 'done',
             props: { default: { view: 'done' } },
             meta: { privilege: 'approval_flow.viewer', parentPath: 'sw.approval.flow.todo' },
+        },
+        submit: {
+            component: 'sw-approval-flow-submit',
+            path: 'submit',
+            meta: { privilege: 'approval_flow.creator', parentPath: 'sw.approval.flow.todo' },
         },
         started: {
             component: 'sw-approval-flow-list',

@@ -142,6 +142,18 @@ class ApprovalBindingStore
         return $this->read($type, $revision, $context);
     }
 
+    /**
+     * @return array<string, string> Schema hashes indexed by the active business type and version.
+     */
+    public function activeSchemaHashes(): array
+    {
+        return $this->connection->fetchAllKeyValue(
+            'SELECT CONCAT(b.business_type, \'@\', b.business_version), b.form_schema_hash
+             FROM approval_flow_binding_head h
+             INNER JOIN approval_flow_binding b ON b.business_type = h.business_type AND b.revision = h.active_revision',
+        );
+    }
+
     public function activeForSubmission(string $type): ApprovalBindingEntity
     {
         if (!$this->connection->isTransactionActive()) {

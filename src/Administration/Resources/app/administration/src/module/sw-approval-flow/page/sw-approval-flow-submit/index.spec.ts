@@ -1,0 +1,111 @@
+/** @sw-package framework */
+import { flushPromises, mount } from '@vue/test-utils';
+import FormControlRegistry, { type PublishedSchema } from 'src/app/service/form-control-registry';
+
+const entry = { type: 'form:leave', version: '2.0.0', label: 'Leave', labelSnippet: '' };
+const schema: PublishedSchema = {
+    properties: { reason: { type: 'string', title: 'Reason' }, paid: { type: 'boolean', title: 'Paid' } },
+    required: ['reason', 'paid'],
+};
+
+async function openForm(publishedSchema = schema, entries = [entry]) {
+    const service = {
+        availableForms: jest.fn().mockResolvedValue(entries),
+        activeForm: jest.fn().mockResolvedValue({ bindingId: 'binding', schema: publishedSchema }),
+        submitForm: jest.fn().mockResolvedValue({ requestId: 'request' }),
+    };
+    const replace = jest.fn();
+    const wrapper = mount(await wrapTestComponent('sw-approval-flow-submit', { sync: true }), {
+        global: {
+            provide: { approvalFlowApiService: service, formControlRegistry: new FormControlRegistry() },
+            mocks: { $router: { replace } },
+            stubs: {
+                'sw-page': { template: '<main><slot name="smart-bar-actions"/><slot name="content"/></main>' },
+                'mt-select': {
+                    props: ['options', 'modelValue'],
+                    template: `<select @change="$emit('update:modelValue', $event.target.value)">
+                        <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+                    </select>`,
+                },
+                'sw-card-view': { template: '<section><slot/></section>' },
+                'mt-card': { template: '<article><slot/></article>' },
+                'mt-button': { template: '<button><slot/></button>' },
+                'mt-banner': { template: '<aside><slot/></aside>' },
+                'mt-loader': true,
+                'mt-empty-state': true,
+                'mt-text-field': {
+                    props: ['label', 'modelValue'],
+                    template:
+                        '<input :value="modelValue" :aria-label="label" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+                },
+                'mt-checkbox': true,
+            },
+        },
+    });
+    await flushPromises();
+    return { wrapper, service, replace };
+}
+
+describe('employee form submission', () => {
+    it('requires published fields and retries an unconfirmed submission with its original id and values', async () => {
+        const { wrapper, service, replace } = await openForm();
+        const submit = wrapper.get('button');
+        await submit.trigger('click');
+        expect(service.submitForm).not.toHaveBeenCalled();
+        expect(wrapper.get('[role="alert"]').text()).toContain('Reason');
+
+        service.submitForm.mockRejectedValueOnce(new Error('Connection lost'));
+        await wrapper.get('input').setValue('Annual leave');
+        await submit.trigger('click');
+        await flushPromises();
+        expect(wrapper.get('input').attributes('disabled')).toBeDefined();
+        await submit.trigger('click');
+        await flushPromises();
+
+        const first: unknown = service.submitForm.mock.calls[0];
+        expect(first).toEqual([
+            entry,
+            expect.any(String),
+            'binding',
+            { reason: 'Annual leave', paid: false },
+        ]);
+        expect(service.submitForm.mock.calls[1]).toEqual(first);
+        expect(replace).toHaveBeenCalledWith({ name: 'sw.approval.flow.detail', params: { id: 'request' } });
+    });
+
+    it('requires an explicit reload when the flow binding changes', async () => {
+        const { wrapper, service } = await openForm();
+        service.submitForm.mockRejectedValueOnce({ isAxiosError: true, response: { status: 409 } });
+        await wrapper.get('input').setValue('Leave');
+        await wrapper.get('button').trigger('click');
+        await flushPromises();
+        expect(wrapper.get('button').attributes('disabled')).toBeDefined();
+        expect(service.activeForm).toHaveBeenCalledTimes(1);
+        await wrapper.get('[role="alert"] button').trigger('click');
+        await flushPromises();
+        expect(service.activeForm).toHaveBeenCalledTimes(2);
+        expect(service.submitForm).toHaveBeenCalledTimes(1);
+    });
+
+    it('blocks submission if a published field needs an unavailable plugin input', async () => {
+        const { wrapper } = await openForm({ properties: { team: { type: 'object', 'x-shopwell-control': 'org:team' } } });
+        expect(wrapper.find('aside').exists()).toBe(true);
+        expect(wrapper.get('button').attributes('disabled')).toBeDefined();
+    });
+
+    it('waits for a selection when several request types are available', async () => {
+        const other = { ...entry, type: 'approval:transfer', label: 'Transfer' };
+        const { wrapper, service } = await openForm(schema, [entry, other]);
+        expect(service.activeForm).not.toHaveBeenCalled();
+        await wrapper.get('select').setValue(other.type);
+        await flushPromises();
+        expect(service.activeForm).toHaveBeenCalledWith(other);
+        expect(wrapper.get('input').attributes('aria-label')).toBe('Reason');
+    });
+
+    it('shows an empty state when no flow is active', async () => {
+        const { wrapper, service } = await openForm(schema, []);
+        expect(wrapper.find('mt-empty-state-stub').exists()).toBe(true);
+        expect(service.activeForm).not.toHaveBeenCalled();
+    });
+});

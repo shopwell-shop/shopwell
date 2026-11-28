@@ -34,6 +34,26 @@ class ApprovalFormSubmissionService
     ) {
     }
 
+    /**
+     * @return list<array{type: string, version: string, label: ?string, labelSnippet: string}>
+     */
+    public function available(): array
+    {
+        $active = $this->bindings->activeSchemaHashes();
+        if ($active === []) {
+            return [];
+        }
+
+        $forms = [];
+        foreach ($this->formEntries->all() as $key => $entry) {
+            if (($active[$key] ?? null) === $entry->formSchemaHash) {
+                $forms[] = ['type' => $entry->type, 'version' => $entry->version, 'label' => $entry->label, 'labelSnippet' => $entry->labelSnippet];
+            }
+        }
+
+        return $forms;
+    }
+
     public function active(string $type, string $version, Context $context): ApprovalBindingEntity
     {
         $entry = $this->formEntries->get($type, $version);

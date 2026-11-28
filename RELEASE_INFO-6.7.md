@@ -170,6 +170,9 @@ Open **Approvals → Form design** to copy a template, edit fields and publish t
 The editor reads drafts through the `form_draft` repository and uses separate `form_design:edit` and `form_design:publish` privileges.
 Each published form revision is selectable by name and version on an approval start node.
 Activate the flow release to enable employee submissions through the form’s default entry.
+Employees with the approval creator role can start an active form from **My approvals**.
+Plugins can register an input for a published field with `Shopwell.Service('formControlRegistry').registerInput(kind, field => ({ component, props }))`.
+The component receives its label, required state, disabled state and model value and emits `update:modelValue`.
 Consumers can pass the published ID to `PublishedFormRegistry::get()` or pin it in an approval form entry.
 Register a `FormControl` with `shopwell.form.control` to add a field blueprint to the palette.
 A control can supply Administration preview and settings component names and implement `getConstraints()` to validate its settings and contribute JSON Schema keywords at save and publication.

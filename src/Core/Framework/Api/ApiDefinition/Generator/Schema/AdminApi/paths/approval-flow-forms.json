@@ -5,6 +5,65 @@
         "version": "1.0.0"
     },
     "paths": {
+        "/_action/approval-flow/forms": {
+            "get": {
+                "operationId": "listActiveApprovalForms",
+                "tags": [
+                    "Approval Flow"
+                ],
+                "summary": "List employee form entries with an active flow binding",
+                "description": "Requires approval_flow:submit.",
+                "responses": {
+                    "200": {
+                        "description": "Available employee forms.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": [
+                                                    "type",
+                                                    "version",
+                                                    "label",
+                                                    "labelSnippet"
+                                                ],
+                                                "properties": {
+                                                    "type": {
+                                                        "type": "string"
+                                                    },
+                                                    "version": {
+                                                        "type": "string"
+                                                    },
+                                                    "label": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "labelSnippet": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing submission privilege."
+                    }
+                }
+            }
+        },
         "/_action/approval-flow/forms/{type}/{version}": {
             "get": {
                 "operationId": "getActiveApprovalForm",

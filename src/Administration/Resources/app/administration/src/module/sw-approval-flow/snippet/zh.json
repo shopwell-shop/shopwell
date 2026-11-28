@@ -24,6 +24,20 @@
             "deletedUser": "用户不可用",
             "notAvailable": "暂无"
         },
+        "submit": {
+            "title": "发起审批",
+            "type": "申请类型",
+            "choose": "选择申请类型",
+            "send": "提交申请",
+            "empty": "暂无可发起的审批",
+            "loadError": "申请类型加载失败。",
+            "changed": "表单已变更，请重新选择申请类型。",
+            "reload": "重新选择",
+            "retrySubmission": "暂未收到提交结果，请重试以确认。",
+            "required": "请检查必填字段。",
+            "unsupported": "当前无法填写「{field}」，请联系管理员。",
+            "invalid": "提交失败，请检查表单后重试。"
+        },
         "views": {
             "todo": "待我审批",
             "done": "我已审批",

@@ -3,6 +3,26 @@ import ApiService from 'src/core/service/api.service';
 import type { HttpClient } from 'src/core/factory/http-client.types';
 import type { LoginService } from 'src/core/service/login.service';
 
+import type { PublishedSchema } from 'src/app/service/form-control-registry';
+
+/** @private */
+export interface ApprovalFormEntry {
+    type: string;
+    version: string;
+    label: string | null;
+    labelSnippet: string;
+}
+
+/** @private */
+export interface ActiveApprovalForm {
+    bindingId: string;
+    schema: PublishedSchema;
+}
+
+function formPath(entry: ApprovalFormEntry): string {
+    return `/_action/approval-flow/forms/${encodeURIComponent(entry.type)}/${encodeURIComponent(entry.version)}`;
+}
+
 /** @private */
 export type ApprovalView = 'todo' | 'done' | 'started';
 /** @private */
@@ -149,6 +169,31 @@ export interface ApprovalPage {
 export default class ApprovalFlowApiService extends ApiService {
     constructor(httpClient: HttpClient, loginService: LoginService) {
         super(httpClient, loginService, 'approval-flow', 'application/json');
+    }
+
+    availableForms(): Promise<ApprovalFormEntry[]> {
+        return this.httpClient
+            .get<{ data: ApprovalFormEntry[] }>('/_action/approval-flow/forms', { headers: this.getBasicHeaders() })
+            .then((response) => response.data.data);
+    }
+
+    activeForm(entry: ApprovalFormEntry): Promise<ActiveApprovalForm> {
+        return this.httpClient
+            .get<ActiveApprovalForm>(formPath(entry), { headers: this.getBasicHeaders() })
+            .then((response) => response.data);
+    }
+
+    submitForm(
+        entry: ApprovalFormEntry,
+        submissionId: string,
+        bindingId: string,
+        values: Record<string, unknown>,
+    ): Promise<{ requestId: string }> {
+        return this.httpClient
+            .put<{
+                requestId: string;
+            }>(`${formPath(entry)}/submissions/${submissionId}`, { bindingId, values }, { headers: this.getBasicHeaders() })
+            .then((response) => response.data);
     }
 
     search(params: ApprovalSearch): Promise<ApprovalPage> {

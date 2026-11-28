@@ -1,0 +1,97 @@
+{% block sw_approval_flow_submit %}
+<sw-page
+    class="sw-approval-flow-submit"
+    :show-search-bar="false"
+>
+    <template #smart-bar-header>
+        <h2>{{ $t('sw-approval-flow.submit.title') }}</h2>
+    </template>
+    <template #smart-bar-actions>
+        <mt-button
+            variant="primary"
+            :is-loading="saving"
+            :disabled="!form || saving || !!unsupported || error === 'changed'"
+            @click="submit"
+        >
+            {{ $t(uncertain ? 'sw-approval-flow.general.retry' : 'sw-approval-flow.submit.send') }}
+        </mt-button>
+    </template>
+    <template #content>
+        <sw-card-view>
+            <mt-banner
+                v-if="error"
+                variant="critical"
+                role="alert"
+            >
+                {{ $t('sw-approval-flow.submit.' + error) }} {{ detail }}
+                <mt-button
+                    v-if="error === 'changed' || error === 'loadError'"
+                    size="small"
+                    variant="secondary"
+                    @click="loadEntries"
+                >
+                    {{ $t(error === 'changed' ? 'sw-approval-flow.submit.reload' : 'sw-approval-flow.general.retry') }}
+                </mt-button>
+            </mt-banner>
+            <mt-loader v-if="loading" />
+            <mt-card
+                v-else-if="entries.length"
+                :title="options.length === 1 ? options[0].label : undefined"
+                position-identifier="sw-approval-flow-submit-form"
+            >
+                <mt-select
+                    v-if="options.length > 1"
+                    :model-value="entry?.type"
+                    :options="options"
+                    :label="$t('sw-approval-flow.submit.type')"
+                    :placeholder="$t('sw-approval-flow.submit.choose')"
+                    :disabled="saving || uncertain"
+                    @update:model-value="selectForm"
+                />
+                <div
+                    v-if="form"
+                    class="sw-approval-flow-submit__fields"
+                    :class="{ 'sw-approval-flow-submit__fields--with-picker': options.length > 1 }"
+                >
+                    {% block sw_approval_flow_submit_fields %}
+                    <div
+                        v-for="row in rows"
+                        :key="row[0].key"
+                        class="sw-approval-flow-submit__row"
+                    >
+                        <template
+                            v-for="field in row"
+                            :key="field.key"
+                        >
+                            <component
+                                :is="field.input.component"
+                                v-if="field.input"
+                                v-bind="field.input.props"
+                                :label="field.label"
+                                :required="field.required"
+                                :placeholder="field.placeholder"
+                                :model-value="values[field.key]"
+                                :disabled="saving || uncertain || error === 'changed'"
+                                @update:model-value="updateValue(field.key, field.input.normalize ? field.input.normalize($event) : $event)"
+                            />
+                            <mt-banner
+                                v-else
+                                variant="attention"
+                            >
+                                {{ $t('sw-approval-flow.submit.unsupported', { field: field.label }) }}
+                            </mt-banner>
+                        </template>
+                    </div>
+                    {% endblock %}
+                </div>
+            </mt-card>
+            <mt-empty-state
+                v-else-if="!error"
+                centered
+                icon="regular-file-text"
+                :headline="$t('sw-approval-flow.submit.empty')"
+            />
+        </sw-card-view>
+    </template>
+</sw-page>
+{% endblock %}

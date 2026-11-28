@@ -1,8 +1,82 @@
 /** @sw-package framework */
 
 /** @public */
+export interface PublishedField {
+    type?: string;
+    title?: string;
+    format?: string;
+    minimum?: number;
+    maximum?: number;
+    maxLength?: number;
+    enum?: unknown[];
+    'x-shopwell-control'?: string;
+    'x-shopwell-label-snippet'?: string;
+    'x-shopwell-placeholder'?: string;
+    'x-shopwell-settings'?: Record<string, unknown>;
+}
+
+/** @private */
+export interface PublishedSchema {
+    properties?: Record<string, PublishedField>;
+    required?: string[];
+    'x-shopwell-layout'?: string[][];
+}
+
+interface FormInput {
+    component: string;
+    props?: Record<string, unknown>;
+    normalize?: (value: unknown) => unknown;
+}
+
+type InputFactory = (field: PublishedField) => FormInput;
+
+function scalarInput(field: PublishedField): FormInput {
+    const options = field.enum;
+    if (options?.every((value) => typeof value === 'string' || typeof value === 'number')) {
+        return {
+            component: 'mt-select',
+            props: { options: options.map((value) => ({ label: String(value), value })) },
+        };
+    }
+
+    if (field.type === 'number' || field.type === 'integer') {
+        return {
+            component: 'mt-number-field',
+            props: {
+                numberType: field.type === 'integer' ? 'int' : 'float',
+                digits: field.type === 'integer' ? 0 : 15,
+                min: field.minimum,
+                max: field.maximum,
+                allowEmpty: true,
+            },
+        };
+    }
+
+    return {
+        component: 'mt-text-field',
+        props: { maxLength: field.maxLength, autocomplete: field.format === 'email' ? 'email' : undefined },
+    };
+}
+
+/** @public */
 export default class FormControlRegistry {
     private readonly readers = new Map<string, string>();
+
+    private readonly inputs = new Map<string, InputFactory>([
+        ['string', scalarInput],
+        ['email', scalarInput],
+        ['number', scalarInput],
+        ['integer', scalarInput],
+        ['boolean', () => ({ component: 'mt-checkbox' })],
+        [
+            'date',
+            () => ({
+                component: 'mt-datepicker',
+                props: { dateType: 'date', timeZone: 'UTC' },
+                normalize: (value) => (typeof value === 'string' ? value.slice(0, 10) : value),
+            }),
+        ],
+    ]);
 
     registerReader(control: string, component: string): void {
         if (this.readers.has(control)) {
@@ -15,4 +89,33 @@ export default class FormControlRegistry {
     getReader(control: string): string | undefined {
         return this.readers.get(control);
     }
+
+    registerInput(control: string, factory: InputFactory): void {
+        if (this.inputs.has(control)) {
+            throw new Error(`Form control input already registered: ${control}`);
+        }
+
+        this.inputs.set(control, factory);
+    }
+
+    getInput(field: PublishedField): FormInput | undefined {
+        const kind = field['x-shopwell-control'];
+        if (kind) {
+            return this.inputs.get(kind)?.(field);
+        }
+
+        const factory = this.inputs.get(field.format ?? '') ?? this.inputs.get(field.type ?? '');
+
+        return factory?.(field);
+    }
+}
+
+/** @private */
+export function formRows(schema: PublishedSchema): string[][] {
+    const remaining = new Set(Object.keys(schema.properties ?? {}));
+    const rows = (schema['x-shopwell-layout'] ?? [])
+        .map((row) => row.filter((key) => remaining.delete(key)))
+        .filter((row) => row.length > 0);
+
+    return [...rows, ...Array.from(remaining, (key) => [key])];
 }

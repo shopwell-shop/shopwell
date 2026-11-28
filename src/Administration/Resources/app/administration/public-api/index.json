@@ -442,6 +442,15 @@
                 "sw_approval_flow_subflow_settings"
             ]
         },
+        "sw-approval-flow-submit": {
+            "file": "module/sw-approval-flow/page/sw-approval-flow-submit",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_approval_flow_submit",
+                "sw_approval_flow_submit_fields"
+            ]
+        },
         "sw-arrow-field": {
             "file": "app/component/rule/sw-arrow-field",
             "visibility": "private",

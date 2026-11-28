@@ -34,6 +34,33 @@ describe('approval flow queries', () => {
         });
     });
 
+    it('loads employee forms and puts the submission against the selected version and binding', async () => {
+        const entry = { type: 'approval:transfer', version: '1.0.0', label: null, labelSnippet: 'transfer' };
+        const active = { bindingId: 'binding', schema: { properties: {} } };
+        const receipt = { requestId: 'request', instanceId: 'instance' };
+        const get = jest
+            .fn()
+            .mockResolvedValueOnce({ data: { data: [entry] } })
+            .mockResolvedValueOnce({ data: active });
+        const put = jest.fn().mockResolvedValue({ data: receipt });
+        const service = new ApprovalFlowApiService(
+            { get, put } as unknown as HttpClient,
+            { getToken: () => 'approval-token' } as LoginService,
+        );
+
+        expect(await service.availableForms()).toEqual([entry]);
+        expect(await service.activeForm(entry)).toEqual(active);
+        expect(await service.submitForm(entry, 'submission', active.bindingId, { amount: 1250 })).toEqual(receipt);
+        const path = '/_action/approval-flow/forms/approval%3Atransfer/1.0.0';
+        const config = { headers: service.getBasicHeaders() };
+        expect(get).toHaveBeenLastCalledWith(path, config);
+        expect(put).toHaveBeenCalledWith(
+            path + '/submissions/submission',
+            { bindingId: 'binding', values: { amount: 1250 } },
+            config,
+        );
+    });
+
     it('preserves authorization and load failures for the page to present', async () => {
         const failure = new Error('Forbidden');
         const service = new ApprovalFlowApiService(

@@ -37,6 +37,8 @@ class ApprovalFormControllerTest extends TestCase
     use AdminFunctionalTestBehaviour;
     use EnvTestBehaviour;
 
+    private const FORMS = '/api/_action/approval-flow/forms';
+
     private const PATH = '/api/_action/approval-flow/forms/approval:transfer/1.0.0';
 
     private string $directory;
@@ -56,6 +58,9 @@ class ApprovalFormControllerTest extends TestCase
     {
         $browser = $this->getBrowser(permissions: ['approval_flow:access']);
         $browser->request('GET', self::PATH);
+        static::assertSame(403, $browser->getResponse()->getStatusCode());
+
+        $browser->request('GET', self::FORMS);
         static::assertSame(403, $browser->getResponse()->getStatusCode());
 
         $this->resetBrowser();
@@ -86,6 +91,10 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame('Leave request', $entries[$key]['label']);
         static::assertSame($original->id, $entries[$key]['formSchemaId']);
 
+        $employee = $this->getBrowser(permissions: ['approval_flow:submit']);
+        $employee->request('GET', self::FORMS);
+        static::assertJsonStringEqualsJsonString('{"data":[]}', (string) $employee->getResponse()->getContent());
+
         $reviewer = TestUser::createNewTestUser($container->get(Connection::class), [ApprovalInstanceService::DECIDE_PRIVILEGE]);
         $graph = str_replace(
             ['"formSchemaRef": "payment:transfer"', 'payment:transfer', 'finance-user'],
@@ -104,7 +113,11 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame($updated->id, $entries[$type . '@2.0.0']['formSchemaId']);
         static::assertSame($original->id, $entries[$key]['formSchemaId']);
 
-        $employee = $this->getBrowser(permissions: ['approval_flow:submit']);
+        $employee->request('GET', self::FORMS);
+        static::assertJsonStringEqualsJsonString(
+            json_encode(['data' => [['type' => $type, 'version' => '1.0.0', 'label' => 'Leave request', 'labelSnippet' => '']]], \JSON_THROW_ON_ERROR),
+            (string) $employee->getResponse()->getContent(),
+        );
         $path = '/api/_action/approval-flow/forms/' . $type . '/1.0.0';
         $employee->request('GET', $path);
         static::assertSame(200, $employee->getResponse()->getStatusCode());
