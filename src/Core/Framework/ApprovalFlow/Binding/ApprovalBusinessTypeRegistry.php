@@ -20,8 +20,9 @@ class ApprovalBusinessTypeRegistry
      * @internal
      *
      * @param iterable<ApprovalBusinessTypeLoader> $loaders
+     * @param iterable<ApprovalBusinessTypeProvider> $providers
      */
-    public function __construct(private readonly iterable $loaders)
+    public function __construct(private readonly iterable $loaders, private readonly iterable $providers = [])
     {
     }
 
@@ -30,22 +31,41 @@ class ApprovalBusinessTypeRegistry
      */
     public function all(): array
     {
+        $types = $this->registeredTypes();
+        foreach ($this->providers as $provider) {
+            foreach ($provider->load() as $specification) {
+                $this->add($types, $specification);
+            }
+        }
+
+        return $types;
+    }
+
+    public function get(string $type, string $version): ApprovalBusinessTypeSpecification
+    {
+        $types = $this->registeredTypes();
+        foreach ($this->providers as $provider) {
+            $specification = $provider->findType($type, $version);
+            if ($specification !== null) {
+                $this->add($types, $specification);
+            }
+        }
+
+        return $types[$type . '@' . $version] ?? throw ApprovalFlowException::businessTypeNotFound($type, $version);
+    }
+
+    /**
+     * @return array<string, ApprovalBusinessTypeSpecification>
+     */
+    private function registeredTypes(): array
+    {
         if ($this->types !== null) {
             return $this->types;
         }
         $types = [];
         foreach ($this->loaders as $loader) {
             foreach ($loader->load() as $specification) {
-                $key = $specification->type . '@' . $specification->version;
-                if (isset($types[$key])) {
-                    throw ApprovalFlowException::duplicateBusinessType(
-                        $specification->type,
-                        $specification->version,
-                        $types[$key]->source,
-                        $specification->source,
-                    );
-                }
-                $types[$key] = $specification;
+                $this->add($types, $specification);
             }
         }
 
@@ -55,8 +75,15 @@ class ApprovalBusinessTypeRegistry
         return $types;
     }
 
-    public function get(string $type, string $version): ApprovalBusinessTypeSpecification
+    /**
+     * @param array<string, ApprovalBusinessTypeSpecification> $types
+     */
+    private function add(array &$types, ApprovalBusinessTypeSpecification $specification): void
     {
-        return $this->all()[$type . '@' . $version] ?? throw ApprovalFlowException::businessTypeNotFound($type, $version);
+        $key = $specification->type . '@' . $specification->version;
+        if (isset($types[$key])) {
+            throw ApprovalFlowException::duplicateBusinessType($specification->type, $specification->version, $types[$key]->source, $specification->source);
+        }
+        $types[$key] = $specification;
     }
 }

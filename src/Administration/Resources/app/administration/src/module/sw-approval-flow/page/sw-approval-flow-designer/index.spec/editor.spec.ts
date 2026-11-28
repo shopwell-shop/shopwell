@@ -203,6 +203,31 @@ describe('locating approval graph diagnostics', () => {
         { category: 'draft', code: 'parallel_split_output', path: '/nodes/1/ports/0', message: 'Connect the outlet.' },
     ];
 
+    it('saves the selected form edition when two editions share a submission entry', async () => {
+        const doc = connectedGraph();
+        const type = 'form:leave';
+        const businessTypes = ['1.0.0', '2.0.0'].map((version) => ({
+            key: `${type}@${version}`,
+            type,
+            version,
+            labelSnippet: '',
+            label: 'Leave request',
+            formSchemaId: `urn:leave:${version}`,
+            formSchemaHash: '',
+            formSchema: '{"type":"object","properties":{}}',
+        }));
+        doc.nodes[0].config = { businessType: type };
+        doc.meta.formSchemaRef = businessTypes[0].formSchemaId;
+        const start = { ...subflow, type: 'core:start', key: 'core:start@1.0.0' };
+        const { wrapper, saveDraft } = await createWrapper(true, doc, [start], undefined, { businessTypes });
+        await wrapper.get('.select-start').trigger('click');
+        await wrapper.get('[data-version="2.0.0"]').trigger('click');
+        await buttonWithLabel(wrapper, 'save').trigger('click');
+        const saved = JSON.parse(saveDraft.mock.calls[0][2]) as ApprovalDesignGraph;
+        expect(saved.meta.formSchemaRef).toBe(businessTypes[1].formSchemaId);
+        wrapper.unmount();
+    });
+
     it('locates an incompatible branch immediately after a business change and clears it on undo', async () => {
         const doc = connectedGraph();
         doc.nodes[0].config.businessType = 'payment:transfer';

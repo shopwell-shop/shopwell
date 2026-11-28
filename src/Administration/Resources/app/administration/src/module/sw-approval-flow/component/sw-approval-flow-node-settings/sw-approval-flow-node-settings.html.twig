@@ -2,12 +2,12 @@
 <div class="sw-approval-flow-designer__fields">
     <mt-select
         v-if="node.type === 'core:start'"
-        :model-value="node.config.businessType"
+        :model-value="selectedBusinessKey"
         :label="$t('sw-approval-flow.designer.businessType')"
         :options="businessOptions"
         :hide-clearable-button="true"
         :disabled="readOnly"
-        @update:model-value="$emit('select-business', $event)"
+        @update:model-value="selectBusinessVersion"
     />
     <template v-else-if="node.type === 'core:approval'">
         <sw-entity-multi-id-select

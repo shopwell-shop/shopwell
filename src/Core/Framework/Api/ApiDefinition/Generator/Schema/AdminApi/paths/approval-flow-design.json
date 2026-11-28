@@ -312,6 +312,10 @@
                     },
                     "formSchemaHash": {
                         "type": "string"
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "Display name of an independently published form."
                     }
                 }
             },

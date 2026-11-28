@@ -268,7 +268,7 @@
             "connectionSource": "From",
             "nextNode": "Next step",
             "removeConnection": "Remove connection",
-            "businessType": "Business type",
+            "businessType": "Submission entry and form version",
             "reviewerRoles": "Approver roles",
             "includeInitiator": "Include the requester",
             "initiator": "Requester",

@@ -164,8 +164,14 @@ export async function createWrapper(
                 },
                 'sw-approval-flow-node-settings': {
                     name: 'sw-approval-flow-node-settings',
-                    props: ['settingsFocus'],
+                    props: ['settingsFocus', 'businessTypes'],
                     template: `<div>
+                        <button
+                            v-for="business in businessTypes"
+                            :key="business.key"
+                            :data-version="business.version"
+                            @click="$emit('select-business', business.type, business.formSchemaId)"
+                        >{{ business.version }}</button>
                         <button class="change-business" @click="$emit('select-business', 'purchase:order')">Purchase</button>
                         <output class="focused-rule">{{ settingsFocus?.path }}</output>
                     </div>`,

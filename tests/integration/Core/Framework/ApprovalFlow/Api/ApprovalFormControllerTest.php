@@ -8,6 +8,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormCompletedEvent;
+use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDesignCatalog;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
 use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResult;
@@ -16,6 +17,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultHandlerRegistry;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopwell\Core\Framework\Form\Design\FormDesignStore;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
@@ -64,6 +66,58 @@ class ApprovalFormControllerTest extends TestCase
             'bindingId' => Uuid::randomHex(), 'values' => ['amount' => 1200],
         ]);
         static::assertSame(422, $browser->getResponse()->getStatusCode());
+    }
+
+    public function testDesignedFormKeepsTheActivatedVersionWhenANewerVersionIsPublished(): void
+    {
+        $container = static::getContainer();
+        $context = Context::createDefaultContext();
+        $forms = $container->get(FormDesignStore::class);
+        $catalog = $container->get(ApprovalDesignCatalog::class);
+        $id = Uuid::randomHex();
+        $type = 'form:design-' . $id;
+        $key = $type . '@1.0.0';
+        $design = ['name' => 'Leave request', 'rows' => [[['key' => 'days', 'kind' => 'integer', 'label' => 'Days', 'required' => true]]]];
+        $forms->save($id, 0, $design);
+        static::assertNotContains($key, array_column($catalog->read()['businessTypes'], 'key'));
+        $original = $forms->publish($id, 1);
+        $entries = array_column($catalog->read()['businessTypes'], null, 'key');
+        static::assertArrayHasKey('label', $entries[$key]);
+        static::assertSame('Leave request', $entries[$key]['label']);
+        static::assertSame($original->id, $entries[$key]['formSchemaId']);
+
+        $reviewer = TestUser::createNewTestUser($container->get(Connection::class), [ApprovalInstanceService::DECIDE_PRIVILEGE]);
+        $graph = str_replace(
+            ['"formSchemaRef": "payment:transfer"', 'payment:transfer', 'finance-user'],
+            ['"formSchemaRef": "' . $original->id . '"', $type, $reviewer->getUserId()],
+            GraphFixture::json(),
+        );
+        $draft = $container->get(ApprovalDraftService::class)->create('Leave', $graph, $context);
+        $releases = $container->get(ApprovalReleaseService::class);
+        $flow = $releases->publish($draft->definitionId, 1, $releases->preview($draft, 1), $context);
+        $container->get(ApprovalBindingService::class)->activateRelease($type, '1.0.0', $flow->id, 0, 0, $context);
+
+        $design['rows'][0][0]['label'] = 'Working days';
+        $forms->save($id, 1, $design);
+        $updated = $forms->publish($id, 2);
+        $entries = array_column($catalog->read()['businessTypes'], null, 'key');
+        static::assertSame($updated->id, $entries[$type . '@2.0.0']['formSchemaId']);
+        static::assertSame($original->id, $entries[$key]['formSchemaId']);
+
+        $employee = $this->getBrowser(permissions: ['approval_flow:submit']);
+        $path = '/api/_action/approval-flow/forms/' . $type . '/1.0.0';
+        $employee->request('GET', $path);
+        static::assertSame(200, $employee->getResponse()->getStatusCode());
+        $active = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame($original->id, $active['schema']['$id']);
+        $employee->jsonRequest('PUT', $path . '/submissions/' . Uuid::randomHex(), ['bindingId' => $active['bindingId'], 'values' => ['days' => 3]]);
+        static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
+        $handler = $container->get(ApprovalResultHandlerRegistry::class)->get($type, '1.0.0');
+        static::assertSame($type, $handler->getType());
+        static::assertSame('1.0.0', $handler->getVersion());
+
+        $employee->request('GET', '/api/_action/approval-flow/forms/' . $type . '/2.0.0');
+        static::assertSame(409, $employee->getResponse()->getStatusCode());
     }
 
     public function testEmployeeSubmitsOnceAndTheAssignedReviewerCompletesTheForm(): void

@@ -181,7 +181,7 @@ return static function (ContainerConfigurator $container): void {
     ]);
 
     $services->set(ApprovalBusinessTypeRegistry::class)
-        ->args([tagged_iterator('approval_flow.business_type_loader')]);
+        ->args([tagged_iterator('approval_flow.business_type_loader'), tagged_iterator('approval_flow.business_type_provider')]);
     $services->set(ApprovalBusinessTypeListCommand::class)
         ->args([service(ApprovalBusinessTypeRegistry::class)])
         ->tag('console.command');
@@ -196,7 +196,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(DeliverApprovalResultsTaskHandler::class)
         ->args([service('scheduled_task.repository'), service('logger'), service(ApprovalResultDispatcher::class)])
         ->tag('messenger.message_handler');
-    $services->set(ApprovalResultHandlerRegistry::class)->args([tagged_iterator('approval_flow.result_handler')]);
+    $services->set(ApprovalResultHandlerRegistry::class)->args([tagged_iterator('approval_flow.result_handler'), tagged_iterator('approval_flow.result_handler_provider')]);
     $services->set(ApprovalResultDispatcher::class)->args([
         service(ApprovalResultOutbox::class), service('approval_flow_request.repository'), service('approval_flow_binding.repository'),
         service(ApprovalResultHandlerRegistry::class), service('logger'), service(Meter::class)->nullOnInvalid(),

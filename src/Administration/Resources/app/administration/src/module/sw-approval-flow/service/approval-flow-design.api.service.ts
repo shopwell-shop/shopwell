@@ -27,6 +27,7 @@ export interface ApprovalBusinessDescriptor {
     formSchema: string;
     formSchemaId: string;
     formSchemaHash: string;
+    label?: string;
 }
 
 /** @private */

@@ -11,7 +11,7 @@ use Shopwell\Core\Framework\Log\Package;
  * Projects registered declarations for design tools, without asserting executor or publication availability.
  *
  * @phpstan-type NodeDescriptor array{key: string, type: string, version: string, labelSnippet: string, configurationSchema: string, configurationSchemaId: string, configurationSchemaHash: string, draftConfigurationSchema: string, outputPortsFrom?: string, ports: \stdClass, allowedEffects: list<string>}
- * @phpstan-type BusinessDescriptor array{key: string, type: string, version: string, labelSnippet: string, formSchema: string, formSchemaId: string, formSchemaHash: string}
+ * @phpstan-type BusinessDescriptor array{key: string, type: string, version: string, labelSnippet: string, formSchema: string, formSchemaId: string, formSchemaHash: string, label?: string}
  *
  * @internal
  */
@@ -59,6 +59,7 @@ class ApprovalDesignCatalog
                 'labelSnippet' => $type->labelSnippet,
                 'formSchema' => $type->formSchema,
                 'formSchemaId' => $type->formSchemaId,
+                ...($type->label === null ? [] : ['label' => $type->label]),
                 'formSchemaHash' => $type->formSchemaHash,
             ];
         }

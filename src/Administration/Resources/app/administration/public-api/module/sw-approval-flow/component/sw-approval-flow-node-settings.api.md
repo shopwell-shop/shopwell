@@ -40,11 +40,13 @@ computed
   roleCriteria: any  [private]
   roleIds: string[]  [private]
   roleRepository: Repository<'acl_role'>  [private]
+  selectedBusinessKey: string | undefined  [private]
   timeout: ApprovalTimeout | undefined  [private]
   users: Repository<'user'>  [private]
 
 methods
   hasAssigneeSource(arg0: ApprovalAssigneeToggle): boolean  [private]
+  selectBusinessVersion(key: string): any  [private]
   setFieldAccess(path: string, access: 'default' | 'readOnly' | 'hidden'): void  [private]
   toggleAssigneeSource(arg0: ApprovalAssigneeToggle, enabled: boolean): void  [private]
   update(key: string, value: ApprovalJsonValue): void  [private]

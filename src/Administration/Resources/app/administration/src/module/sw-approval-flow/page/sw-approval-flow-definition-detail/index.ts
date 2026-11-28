@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import { approvalEntryLabel } from '../../designer/approval-design-graph';
 import type Repository from 'src/core/data/repository.data';
 import type { HttpError } from 'src/core/factory/http-client.types';
 import type {
@@ -58,6 +59,16 @@ export default Shopwell.Component.wrapComponentConfig({
         graph(): ApprovalDesignGraph | null {
             // The server's draft codec has already admitted the versioned graph wire shape.
             return this.detail ? (JSON.parse(this.detail.draft.graphJson) as ApprovalDesignGraph) : null;
+        },
+        formVersionLabel(): string | undefined {
+            const graph = this.graph;
+            const type = graph?.nodes.find((node) => node.type === 'core:start')?.config.businessType;
+            const entry = this.catalog?.businessTypes.find(
+                (business) => business.type === type && business.formSchemaId === graph?.meta.formSchemaRef,
+            );
+            return entry
+                ? approvalEntryLabel(entry, (key) => (this.$te(key) ? this.$t(key) : undefined))
+                : graph?.meta.formSchemaRef;
         },
         nodes() {
             const descriptors = new Map(this.catalog?.nodeTypes.map((type) => [type.key, type]));

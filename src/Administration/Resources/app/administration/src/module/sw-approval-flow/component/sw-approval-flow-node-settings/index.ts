@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import { approvalEntryLabel } from '../../designer/approval-design-graph';
 import type { PropType } from 'vue';
 import type Repository from 'src/core/data/repository.data';
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
@@ -125,22 +126,27 @@ export default Shopwell.Component.wrapComponentConfig({
 
             return options;
         },
+        selectedBusinessKey(): string | undefined {
+            return this.businessTypes.find(
+                (business) =>
+                    business.type === this.node.config.businessType && business.formSchemaId === this.formSchemaRef,
+            )?.key;
+        },
         businessOptions() {
-            return Array.from(
-                new Map(
-                    this.businessTypes.map((business) => [
-                        business.type,
-                        {
-                            value: business.type,
-                            label: this.$te(business.labelSnippet) ? this.$t(business.labelSnippet) : business.type,
-                        },
-                    ]),
-                ).values(),
-            );
+            return this.businessTypes.map((business) => ({
+                value: business.key,
+                label: approvalEntryLabel(business, (key) => (this.$te(key) ? this.$t(key) : undefined)),
+            }));
         },
     },
 
     methods: {
+        selectBusinessVersion(key: string) {
+            const business = this.businessTypes.find((item) => item.key === key);
+            if (business) {
+                this.$emit('select-business', business.type, business.formSchemaId);
+            }
+        },
         update(key: string, value: ApprovalJsonValue): void {
             this.$emit('update:configuration', { ...this.node.config, [key]: value });
         },

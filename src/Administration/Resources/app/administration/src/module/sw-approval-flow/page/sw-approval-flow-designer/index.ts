@@ -485,8 +485,10 @@ export default Shopwell.Component.wrapComponentConfig({
             }
         },
 
-        selectBusiness(type: string): void {
-            const business = this.catalog?.businessTypes.find((item) => item.type === type);
+        selectBusiness(type: string, schemaId?: string): void {
+            const business = this.catalog?.businessTypes.find(
+                (item) => item.type === type && (schemaId === undefined || item.formSchemaId === schemaId),
+            );
             if (business) {
                 this.execute('approval:set-business', { type, formSchemaId: business.formSchemaId });
             }

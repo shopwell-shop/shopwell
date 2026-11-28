@@ -22,6 +22,7 @@ final readonly class ApprovalBusinessTypeSpecification
         public string $labelSnippet,
         public string $source,
         public string $formSchema,
+        public ?string $label = null,
     ) {
         if (!preg_match('/^[a-z][a-z0-9_-]*:[a-z][a-zA-Z0-9_-]*$/D', $type)) {
             throw ApprovalFlowException::invalidBusinessType($source, 'type must be a namespaced identifier');

@@ -18,8 +18,9 @@ class ApprovalResultHandlerRegistry
 
     /**
      * @param iterable<ApprovalResultHandler> $registeredHandlers
+     * @param iterable<ApprovalResultHandlerProvider> $providers
      */
-    public function __construct(private readonly iterable $registeredHandlers)
+    public function __construct(private readonly iterable $registeredHandlers, private readonly iterable $providers = [])
     {
     }
 
@@ -29,7 +30,19 @@ class ApprovalResultHandlerRegistry
             $this->handlers = $this->load();
         }
 
-        return $this->handlers[$type . '@' . $version] ?? throw ApprovalFlowException::resultHandlerNotFound($type, $version);
+        $handler = $this->handlers[$type . '@' . $version] ?? null;
+        foreach ($this->providers as $provider) {
+            $candidate = $provider->findHandler($type, $version);
+            if ($candidate === null) {
+                continue;
+            }
+            if ($handler !== null) {
+                throw ApprovalFlowException::duplicateResultHandler($type, $version, $handler::class, $candidate::class);
+            }
+            $handler = $candidate;
+        }
+
+        return $handler ?? throw ApprovalFlowException::resultHandlerNotFound($type, $version);
     }
 
     /**

@@ -1,7 +1,20 @@
 /** @sw-package framework */
-import type { ApprovalDesignCatalog, ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import type {
+    ApprovalBusinessDescriptor,
+    ApprovalDesignCatalog,
+    ApprovalDesignGraph,
+} from '../service/approval-flow-design.api.service';
 import type ApprovalDesignerService from './approval-designer.service';
 import { APPROVAL_NODE_STEP } from './approval-editing.extension';
+
+/** @private */
+export function approvalEntryLabel(
+    business: ApprovalBusinessDescriptor,
+    translate: (key: string) => string | undefined,
+): string {
+    const name = business.label ?? translate(business.labelSnippet) ?? business.type;
+    return `${name} · ${business.version}`;
+}
 
 /** @private */
 export function createApprovalDesignGraph(

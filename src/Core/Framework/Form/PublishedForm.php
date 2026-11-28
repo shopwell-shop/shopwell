@@ -12,6 +12,8 @@ final readonly class PublishedForm
 {
     public string $id;
 
+    public ?string $title;
+
     public function __construct(public string $schema)
     {
         try {
@@ -24,5 +26,6 @@ final readonly class PublishedForm
         }
 
         $this->id = $document->{'$id'};
+        $this->title = \is_string($document->title ?? null) ? $document->title : null;
     }
 }

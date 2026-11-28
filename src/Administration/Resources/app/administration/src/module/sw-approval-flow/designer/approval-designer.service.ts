@@ -165,7 +165,6 @@ export default class ApprovalDesignerService {
         translate: (key: string, count?: number) => string | undefined,
     ): Record<string, ApprovalNodeView> {
         const types = new Map(catalog.nodeTypes.map((node) => [node.key, node]));
-        const labels = new Map(catalog.businessTypes.map((item) => [item.type, item.labelSnippet]));
         const business = catalog.businessTypes.find(
             (item) => item.type === businessType && item.formSchemaId === graph.meta.formSchemaRef,
         );
@@ -175,7 +174,12 @@ export default class ApprovalDesignerService {
             const presentation = this.getNode(key);
             const view = presentation?.view?.(
                 node,
-                (name, count) => translate(labels.get(name) ?? name, count) ?? name,
+                (name, count) => {
+                    if (business && name === business.type) {
+                        return business.label ?? translate(business.labelSnippet, count) ?? name;
+                    }
+                    return translate(name, count) ?? name;
+                },
                 business,
                 assigneeNames,
             );

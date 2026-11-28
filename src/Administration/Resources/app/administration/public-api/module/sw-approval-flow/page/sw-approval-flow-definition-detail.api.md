@@ -34,6 +34,7 @@ data
 computed
   backRoute: any  [private]
   definitionRepository: Repository<'approval_flow_definition'>  [private]
+  formVersionLabel: string | undefined  [private]
   graph: ApprovalDesignGraph | null  [private]
   nodes: any  [private]
 

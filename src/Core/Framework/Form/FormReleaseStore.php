@@ -23,6 +23,16 @@ class FormReleaseStore
         return self::RELEASE_PREFIX . $id . ':' . $revision;
     }
 
+    /**
+     * @return \Generator<int, array{id: string, revision: int, form: PublishedForm}>
+     */
+    public function releases(): \Generator
+    {
+        foreach ($this->connection->iterateAssociative('SELECT draft_id, revision, schema_json FROM form_release ORDER BY draft_id, revision DESC') as $row) {
+            yield ['id' => Uuid::fromBytesToHex($row['draft_id']), 'revision' => (int) $row['revision'], 'form' => new PublishedForm($row['schema_json'])];
+        }
+    }
+
     public function findRelease(string $id): ?PublishedForm
     {
         if (!preg_match('/^' . self::RELEASE_PREFIX . '([0-9a-f]{32}):([1-9][0-9]*)$/D', $id, $match)) {

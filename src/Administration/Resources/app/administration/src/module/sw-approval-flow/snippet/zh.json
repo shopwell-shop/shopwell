@@ -268,7 +268,7 @@
             "connectionSource": "起点",
             "nextNode": "下一步",
             "removeConnection": "删除连线",
-            "businessType": "审批业务",
+            "businessType": "发起入口与表单版本",
             "reviewerRoles": "审批角色",
             "includeInitiator": "发起人参与审批",
             "initiator": "流程发起人",

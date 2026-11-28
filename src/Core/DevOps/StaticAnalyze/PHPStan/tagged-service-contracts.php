@@ -43,6 +43,7 @@ use Shopwell\Core\Framework\Adapter\Twig\NamespaceHierarchy\TemplateNamespaceHie
 use Shopwell\Core\Framework\Api\Cors\CorsHeaderProviderInterface;
 use Shopwell\Core\Framework\Api\Sync\AbstractFkResolver;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBusinessTypeLoader;
+use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBusinessTypeProvider;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\NodeExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyHandler;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\ApprovalAssigneeSource;
@@ -50,6 +51,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultHandler;
+use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultHandlerProvider;
 use Shopwell\Core\Framework\ContentSystem\Adapter\AbstractSpecificationSource;
 use Shopwell\Core\Framework\ContentSystem\Binding\Loader\AbstractContentSystemBindingSpecificationLoader;
 use Shopwell\Core\Framework\ContentSystem\Hydration\DataLoader\AbstractContentDataLoader;
@@ -100,6 +102,9 @@ return [
             'shopwell.form.release' => PublishedForm::class,
             'shopwell.form.template' => PublishedForm::class,
             'shopwell.form.control' => FormControl::class,
+            'approval_flow.form_entry_provider' => ApprovalBusinessTypeProvider::class,
+            'approval_flow.business_type_provider' => ApprovalBusinessTypeProvider::class,
+            'approval_flow.result_handler_provider' => ApprovalResultHandlerProvider::class,
             'approval_flow.form_loader' => ApprovalBusinessTypeLoader::class,
             'approval_flow.business_type_loader' => ApprovalBusinessTypeLoader::class,
             'approval_flow.node_compiler' => NodeCompiler::class,

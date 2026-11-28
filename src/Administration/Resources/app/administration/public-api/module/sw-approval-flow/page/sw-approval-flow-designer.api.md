@@ -75,7 +75,7 @@ methods
   removeConnection(): void  [private]
   runNodeAction(name: string): void  [private]
   saveDraft(): Promise<void>  [private]
-  selectBusiness(type: string): void  [private]
+  selectBusiness(type: string, schemaId?: string): void  [private]
   selectConnection(id: string): void  [private]
   selectNode(id: string | null): void  [private]
   selectOutput(owner: string, output: string): void  [private]

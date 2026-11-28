@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import { approvalEntryLabel } from '../../designer/approval-design-graph';
 import type { PropType } from 'vue';
 import type { HttpError } from 'src/core/factory/http-client.types';
 import type { ApprovalBusinessDescriptor } from '../../service/approval-flow-design.api.service';
@@ -34,7 +35,7 @@ export default Shopwell.Component.wrapComponentConfig({
         businessOptions() {
             return this.businessTypes.map((business) => ({
                 value: business.key,
-                label: `${this.$te(business.labelSnippet) ? this.$t(business.labelSnippet) : business.type} · ${business.version}`,
+                label: approvalEntryLabel(business, (key) => (this.$te(key) ? this.$t(key) : undefined)),
             }));
         },
         isActive(): boolean {

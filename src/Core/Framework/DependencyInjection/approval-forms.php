@@ -8,8 +8,10 @@ use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBusinessTypeRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormEntryLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormResultHandler;
 use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormSubmissionService;
+use Shopwell\Core\Framework\ApprovalFlow\Form\PublishedFormEntryProvider;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
+use Shopwell\Core\Framework\Form\FormReleaseStore;
 use Shopwell\Core\Framework\Form\PublishedForm;
 use Shopwell\Core\Framework\Form\PublishedFormRegistry;
 use Symfony\Component\Config\Resource\FileResource;
@@ -29,7 +31,10 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $services->set('approval_flow.transfer_form_entry', ApprovalFormEntryLoader::class)
         ->args([service(PublishedFormRegistry::class), 'urn:shopwell:form:transfer:1.0.0', 'approval:transfer', '1.0.0', 'sw-approval-flow.transferForm.title'])
         ->tag('approval_flow.business_type_loader')->tag('approval_flow.form_loader');
-    $services->set('approval_flow.form_entries', ApprovalBusinessTypeRegistry::class)->args([tagged_iterator('approval_flow.form_loader')]);
+    $services->set(PublishedFormEntryProvider::class)
+        ->args([service(FormReleaseStore::class), service('event_dispatcher')])
+        ->tag('approval_flow.business_type_provider')->tag('approval_flow.form_entry_provider')->tag('approval_flow.result_handler_provider');
+    $services->set('approval_flow.form_entries', ApprovalBusinessTypeRegistry::class)->args([tagged_iterator('approval_flow.form_loader'), tagged_iterator('approval_flow.form_entry_provider')]);
     $services->set(ApprovalFormSubmissionService::class)->args([
         service('approval_flow.form_entries'), service(ApprovalBindingStore::class), service(ApprovalRequestService::class),
         service(ApprovalRequestStore::class), service('lock.factory'),
