@@ -1,0 +1,34 @@
+{% block sw_approval_flow_column_sum %}
+<mt-select
+    size="small"
+    :model-value="modelValue.column"
+    :options="columns"
+    :error="hasColumn ? undefined : error"
+    :label="$t('sw-approval-flow.condition.sumColumn')"
+    :disabled="disabled"
+    :hide-clearable-button="true"
+    @update:model-value="update({ column: $event })"
+/>
+<div class="sw-approval-flow-column-sum__threshold">
+    <mt-select
+        size="small"
+        :model-value="modelValue.comparison ?? '>='"
+        :options="comparisons"
+        :label="$t('sw-approval-flow.condition.compareTotal')"
+        :disabled="disabled"
+        :hide-clearable-button="true"
+        @update:model-value="update({ comparison: $event })"
+    />
+    <mt-number-field
+        size="small"
+        number-type="float"
+        :digits="15"
+        allow-empty
+        :model-value="modelValue.threshold"
+        :error="hasColumn ? error : undefined"
+        :label="$t('sw-approval-flow.condition.threshold')"
+        :disabled="disabled"
+        @update:model-value="update({ threshold: $event ?? undefined })"
+    />
+</div>
+{% endblock %}

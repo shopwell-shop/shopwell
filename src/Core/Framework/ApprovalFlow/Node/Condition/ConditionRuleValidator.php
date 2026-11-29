@@ -12,7 +12,7 @@ use Shopwell\Core\Framework\Log\Package;
 /**
  * @phpstan-import-type GraphPayload from GraphDiagnostics
  *
- * @phpstan-type DraftOperand object{operator?: string, value?: string|int|float|bool|list<string>, currencyField?: string}
+ * @phpstan-type DraftOperand object{operator?: string, value?: string|int|float|bool|list<string>|\stdClass, currencyField?: string}
  *
  * @internal
  */

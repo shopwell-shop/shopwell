@@ -1,6 +1,10 @@
 /** @sw-package framework */
 import { fromMinorUnits } from 'src/core/service/utils/currency.utils';
-import type { ApprovalBusinessDescriptor, ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import type {
+    ApprovalBusinessDescriptor,
+    ApprovalDesignGraph,
+    ApprovalJsonValue,
+} from '../service/approval-flow-design.api.service';
 import type ApprovalConditionRegistry from './approval-condition-registry';
 import type ApprovalDesignerService from './approval-designer.service';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
@@ -15,7 +19,7 @@ import { findApprovalBranchPlacement, insertApprovalBranch } from './approval-br
 export type ConditionRule = {
     field?: string;
     operator?: string;
-    value?: number | string | boolean | string[];
+    value?: number | string | boolean | string[] | Record<string, ApprovalJsonValue>;
     currencyField?: string;
     currency?: string;
 };
@@ -27,6 +31,11 @@ export type ConditionBranch = { id: string; label: string; groups: ConditionRule
 export type ConditionField = {
     type: 'integer' | 'number' | 'string' | 'array' | 'boolean';
     format?: string;
+    items?: {
+        type?: string;
+        properties?: Record<string, { type?: string; title?: string }>;
+        'x-shopwell-columns'?: string[];
+    };
     options?: { value: string; label: string }[];
     title?: string;
     'x-shopwell-label-snippet'?: string;
@@ -118,6 +127,9 @@ function comparisonValue(rule: ConditionRule, field: ConditionField | undefined,
             rule.value.map((id) => labels.get(id) ?? id),
         );
     }
+    if (typeof rule.value === 'object') {
+        return '';
+    }
     if (typeof rule.value === 'boolean') {
         return translate(rule.value ? 'global.default.yes' : 'global.default.no');
     }
@@ -145,10 +157,12 @@ function describeRule(
     if (operator?.requiresValue === false) {
         return `${name} ${label}`;
     }
-    if (rule.value === undefined || (Array.isArray(rule.value) && rule.value.length === 0)) {
-        return '';
+    if (operator?.describeValue && fields[rule.field]) {
+        const description = operator.describeValue(rule.value, fields[rule.field]);
+        return description ? `${name} · ${label} · ${description}` : '';
     }
-    return `${name} ${label} ${comparisonValue(rule, fields[rule.field], translate)}`;
+    const value = comparisonValue(rule, fields[rule.field], translate);
+    return value === undefined || value === '' ? '' : `${name} ${label} ${value}`;
 }
 
 /** @private */

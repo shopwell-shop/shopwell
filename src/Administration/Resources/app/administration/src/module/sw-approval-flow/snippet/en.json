@@ -232,7 +232,13 @@
             "incompleteRule": "Set conditions",
             "fallbackDescription": "When no condition matches",
             "fallback": "Default branch",
-            "branchCount": "{count} branch | {count} branches"
+            "branchCount": "{count} branch | {count} branches",
+            "columnSum": "Column total",
+            "sumColumn": "Column to sum",
+            "threshold": "Threshold",
+            "chooseNumericColumn": "Select an available numeric column.",
+            "chooseThreshold": "Choose a comparison and enter a valid threshold.",
+            "compareTotal": "Compare total"
         },
         "node": {
             "condition": "Conditional branch",

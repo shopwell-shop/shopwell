@@ -10,6 +10,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceServ
 use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormCompletedEvent;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionChoice;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionChoiceSet;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionColumnSum;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionDate;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeExecutor;
@@ -58,6 +59,7 @@ class ApprovalFormControllerTest extends TestCase
             ConditionNodeExecutor::class,
             ConditionChoice::class,
             ConditionChoiceSet::class,
+            ConditionColumnSum::class,
             ConditionDate::class,
             ConditionPresence::class,
             ConditionScalar::class,
@@ -193,6 +195,8 @@ class ApprovalFormControllerTest extends TestCase
             [['category' => 'medical', 'medicalNotes' => 'Clinic appointment'], 'missing-review'],
             [['categories' => ['medical']], 'seal-review'],
             [['categories' => ['unpaid']], 'missing-review'],
+            [['expenses' => [['date' => '2028-03-01', 'amount' => 0.1], ['date' => '2028-03-02', 'amount' => 0.2]]], 'review'],
+            [['expenses' => [['date' => '2028-03-01', 'amount' => 0.29]]], 'missing-review'],
             [['days' => 0], 'provided-review'],
             [['requiresSeal' => true, 'sealNotes' => 'Original needed'], 'seal-review'],
             [['requiresSeal' => false], 'standard-review'],
@@ -339,6 +343,7 @@ class ApprovalFormControllerTest extends TestCase
                         [['field' => 'categories', 'operator' => 'containsAll', 'value' => ['annual', 'medical']]],
                         [['field' => 'departure', 'operator' => 'before', 'value' => '2028-03-01']],
                         [['field' => 'days', 'operator' => '>=', 'value' => 2.5]],
+                        [['field' => 'expenses', 'operator' => 'columnSum', 'value' => (object) ['column' => 'amount', 'comparison' => '>=', 'threshold' => 0.3]]],
                     ],
                 ],
                 ['id' => 'sealed', 'label' => 'Additional review', 'groups' => [

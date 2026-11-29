@@ -62,6 +62,8 @@ class ConditionNodeCompilerTest extends TestCase
 
     public static function invalidRules(): iterable
     {
+        yield 'sum comparison without a threshold' => ['{"field":"lines","operator":"columnSum","value":{"column":"amount","comparison":">"}}', '/value'];
+        yield 'sum with a text threshold' => ['{"field":"lines","operator":"columnSum","value":{"column":"amount","comparison":">","threshold":"100"}}', '/value/threshold'];
         yield 'multiple choice needs a comparison set' => ['{"field":"category","operator":"containsAll","value":[]}', '/value'];
         yield 'duplicate choice IDs' => ['{"field":"category","operator":"containsAny","value":["a","a"]}', '/value'];
         yield 'scalar on set comparison' => ['{"field":"category","operator":"containsAll","value":"a"}', '/value'];

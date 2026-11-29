@@ -126,6 +126,9 @@ Shopwell.Component.register(
     () => import('./component/sw-approval-flow-connection-settings'),
 );
 /** @private */
+Shopwell.Component.register('sw-approval-flow-column-sum', () => import('./component/sw-approval-flow-column-sum'));
+
+/** @private */
 Shopwell.Component.register(
     'sw-approval-flow-condition-settings',
     () => import('./component/sw-approval-flow-condition-settings'),

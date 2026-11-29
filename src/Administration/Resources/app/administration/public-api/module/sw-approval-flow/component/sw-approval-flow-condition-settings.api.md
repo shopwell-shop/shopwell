@@ -62,6 +62,7 @@ methods
   setRule(group: number, row: number, rule: ConditionRule): void  [private]
   setValue(group: number, row: number, rule: ConditionRule, input: unknown): void  [private]
   updateBranch(update: Partial<ConditionBranch>): void  [private]
+  valueComponent(operator?: string): any  [private]
 
 blocks
   sw_approval_flow_condition_settings  [private]

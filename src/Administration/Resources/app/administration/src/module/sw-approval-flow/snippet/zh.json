@@ -232,7 +232,13 @@
             "incompleteRule": "待设置条件",
             "fallbackDescription": "其他条件均不满足时",
             "fallback": "默认分支",
-            "branchCount": "{count} 个分支"
+            "branchCount": "{count} 个分支",
+            "columnSum": "列合计",
+            "sumColumn": "求和列",
+            "threshold": "比较值",
+            "chooseNumericColumn": "请选择有效的数字列。",
+            "chooseThreshold": "请选择比较方式并填写有效数值。",
+            "compareTotal": "合计值满足"
         },
         "node": {
             "condition": "条件分支",

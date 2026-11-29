@@ -134,10 +134,16 @@ export default Shopwell.Component.wrapComponentConfig({
             const problem = this.business
                 ? conditionProblem(rule, this.fields, this.approvalDesignerService.conditionOperators)
                 : undefined;
-            if (
-                !problem ||
-                (target === 'value') !== ['optionUnavailable', 'invalidDate', 'chooseOptions'].includes(problem)
-            ) {
+            if (!problem) {
+                return undefined;
+            }
+            const presentation = this.approvalDesignerService.conditionOperators.get(rule.operator);
+            const field = this.fields[rule.field ?? ''];
+            const customValueProblem =
+                presentation?.valueComponent && field && presentation.valueProblem?.(rule.value, field) === problem;
+            const valueError =
+                !!customValueProblem || ['optionUnavailable', 'invalidDate', 'chooseOptions'].includes(problem);
+            if ((target === 'value') !== valueError) {
                 return undefined;
             }
             return {
@@ -187,6 +193,9 @@ export default Shopwell.Component.wrapComponentConfig({
             const config = this.fields[field]['x-shopwell-condition'];
             this.setRule(group, row, { field, operator: config?.operators[0], currencyField: config?.currencyField });
         },
+        valueComponent(operator?: string) {
+            return this.approvalDesignerService.conditionOperators.get(operator)?.valueComponent;
+        },
         requiresValue(operator?: string): boolean {
             return this.approvalDesignerService.conditionOperators.get(operator)?.requiresValue !== false;
         },
@@ -208,6 +217,10 @@ export default Shopwell.Component.wrapComponentConfig({
                 return;
             }
 
+            if (operator !== rule.operator && (this.valueComponent(operator) || this.valueComponent(rule.operator))) {
+                this.setRule(group, row, { field: rule.field, operator });
+                return;
+            }
             let value = rule.value;
             if (this.multipleChoices(operator) && typeof value === 'string') {
                 value = [value];

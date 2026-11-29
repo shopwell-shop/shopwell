@@ -85,7 +85,16 @@
                         @update:model-value="chooseOperator(group, row, rule, $event)"
                     />
                     <template v-if="requiresValue(rule.operator)">
-                        <template v-if="rule.currencyField">
+                        <component
+                            :is="valueComponent(rule.operator)"
+                            v-if="fields[rule.field] && valueComponent(rule.operator)"
+                            :field="fields[rule.field]"
+                            :error="ruleError(rule, 'value')"
+                            :model-value="rule.value"
+                            :disabled="readOnly"
+                            @update:model-value="setRule(group, row, { ...rule, value: $event })"
+                        />
+                        <template v-else-if="rule.currencyField">
                             <mt-text-field
                                 size="small"
                                 :model-value="rule.currency"

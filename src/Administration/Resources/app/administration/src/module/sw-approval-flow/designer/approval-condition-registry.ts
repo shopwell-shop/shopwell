@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import { registerColumnSum } from './approval-column-sum';
 import type { ConditionField, ConditionRule } from './approval-condition.extension';
 
 type Translate = (key: string) => string;
@@ -9,6 +10,8 @@ export type ConditionOperatorPresentation = {
     label: (translate: Translate) => string;
     requiresValue?: boolean;
     multiple?: boolean;
+    valueComponent?: string;
+    describeValue?: (value: ConditionRule['value'], field: ConditionField) => string;
     valueProblem?: (value: ConditionRule['value'], field: ConditionField) => string | undefined;
 };
 
@@ -95,6 +98,7 @@ export function createConditionRegistry(): ApprovalConditionRegistry {
             valueProblem: dateProblem,
         });
     }
+    registerColumnSum(registry);
     for (const name of ['filled', 'notFilled']) {
         registry.register(name, {
             label: (translate) => translate(`sw-approval-flow.condition.${name}`),

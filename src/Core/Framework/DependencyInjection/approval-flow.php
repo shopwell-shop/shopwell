@@ -75,6 +75,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeConfigurationCompi
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionBindingSubscriber;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionChoice;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionChoiceSet;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionColumnSum;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionDate;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeExecutor;
@@ -373,7 +374,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(CoreNodeCompiler::class)
         ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class), tagged_locator('approval_flow.timeout_policy', 'type'), $assigneeSources])
         ->tag('approval_flow.node_compiler');
-    foreach ([ConditionScalar::class, ConditionChoice::class, ConditionChoiceSet::class, ConditionDate::class, ConditionPresence::class] as $operator) {
+    foreach ([ConditionScalar::class, ConditionChoice::class, ConditionChoiceSet::class, ConditionColumnSum::class, ConditionDate::class, ConditionPresence::class] as $operator) {
         $services->set($operator)->tag('approval_flow.condition_operator');
     }
     $services->set(ConditionOperatorRegistry::class)->args([tagged_iterator('approval_flow.condition_operator')]);

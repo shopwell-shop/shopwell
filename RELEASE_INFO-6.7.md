@@ -201,6 +201,9 @@ Calendar date fields support `before`, `on`, and `after` comparisons with a fixe
 An omitted optional date matches none of these comparisons.
 Boolean fields support equality conditions with JSON `true` or `false`.
 Employee forms ask for an explicit Yes or No on required boolean fields, and an unanswered optional field matches neither branch.
+The `columnSum` operator compares a numeric line item column total using an object operand such as `{"column":"amount","comparison":">=","threshold":5000}`.
+Missing cells are skipped, and a list with no answered numeric cells does not match.
+Condition operator presentations can provide a `valueComponent` and a `describeValue` function to edit and display structured operands.
 Multiple choice fields support `containsAny` and `containsAll` with a nonempty list of distinct option IDs from the bound form version.
 An omitted or empty selection matches neither operator.
 The unary operators `filled` and `notFilled` check a submitted field without a comparison value.

@@ -60,6 +60,7 @@
         "alibabacloud/openapi-core": "^1.0",
         "alipaysdk/openapi": "^3.0",
         "aliyuncs/oss-sdk-php": "^2.7",
+        "brick/math": "^1.0",
         "cocur/slugify": "^4.7.0",
         "composer/class-map-generator": "^1.7",
         "composer/composer": "^2.9.3",

@@ -41,16 +41,19 @@ final class ConditionNumber
             }
         }
 
-        $comparison = $actual <=> ($rule->value ?? null);
+        return self::compare($actual <=> ($rule->value ?? null), $rule->operator);
+    }
 
-        return match ($rule->operator) {
+    public static function compare(int $comparison, string $operator): bool
+    {
+        return match ($operator) {
             Rule::OPERATOR_EQ => $comparison === 0,
             Rule::OPERATOR_NEQ => $comparison !== 0,
             Rule::OPERATOR_LT => $comparison < 0,
             Rule::OPERATOR_LTE => $comparison <= 0,
             Rule::OPERATOR_GT => $comparison > 0,
             Rule::OPERATOR_GTE => $comparison >= 0,
-            default => throw ApprovalFlowException::invalidNodeExecutor(ConditionNodeExecutor::class, 'Unsupported numeric comparison: ' . $rule->operator),
+            default => throw ApprovalFlowException::invalidNodeExecutor(ConditionNodeExecutor::class, 'Unsupported numeric comparison: ' . $operator),
         };
     }
 }

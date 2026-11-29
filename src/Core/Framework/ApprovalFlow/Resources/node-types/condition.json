@@ -74,6 +74,9 @@
                             "items": {
                                 "type": "string"
                             }
+                        },
+                        {
+                            "type": "object"
                         }
                     ]
                 },
