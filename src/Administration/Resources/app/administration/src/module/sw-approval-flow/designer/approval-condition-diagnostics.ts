@@ -1,8 +1,13 @@
 /** @sw-package framework */
+import type ApprovalConditionRegistry from './approval-condition-registry';
 import type { ConditionBranch, ConditionField, ConditionRule } from './approval-condition.extension';
 
 /** @private */
-export function conditionProblem(rule: ConditionRule, fields: Record<string, ConditionField>): string | undefined {
+export function conditionProblem(
+    rule: ConditionRule,
+    fields: Record<string, ConditionField>,
+    registry: ApprovalConditionRegistry,
+): string | undefined {
     if (!rule.field) {
         return undefined;
     }
@@ -20,7 +25,19 @@ export function conditionProblem(rule: ConditionRule, fields: Record<string, Con
     if (rule.operator && !declaration.operators.includes(rule.operator)) {
         return 'operatorUnavailable';
     }
-    return valueProblem(rule.value, field);
+    return operandProblem(rule, field, registry);
+}
+
+function operandProblem(
+    rule: ConditionRule,
+    field: ConditionField,
+    registry: ApprovalConditionRegistry,
+): string | undefined {
+    const operator = registry.get(rule.operator);
+    if (operator?.requiresValue === false) {
+        return rule.value === undefined ? undefined : 'valueTypeChanged';
+    }
+    return operator?.valueProblem ? operator.valueProblem(rule.value, field) : valueProblem(rule.value, field);
 }
 
 function valueProblem(value: ConditionRule['value'], field: ConditionField): string | undefined {
@@ -33,9 +50,6 @@ function valueProblem(value: ConditionRule['value'], field: ConditionField): str
     if (field.options) {
         return field.options.some((option) => option.value === value) ? undefined : 'optionUnavailable';
     }
-    if (field.format === 'date') {
-        return isCalendarDate(value) ? undefined : 'invalidDate';
-    }
     if (typeof value === 'string') {
         return field.type === 'string' ? undefined : 'valueTypeChanged';
     }
@@ -44,25 +58,18 @@ function valueProblem(value: ConditionRule['value'], field: ConditionField): str
         : 'valueTypeChanged';
 }
 
-function isCalendarDate(value: ConditionRule['value']): boolean {
-    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) {
-        return false;
-    }
-    const day = new Date(value);
-    return Number.isFinite(day.getTime()) && day.toISOString().startsWith(value);
-}
-
 /** @private */
 export function conditionDiagnostics(
     branches: ConditionBranch[],
     fields: Record<string, ConditionField>,
     translate: (key: string) => string,
+    registry: ApprovalConditionRegistry,
 ) {
     const issues: { path: string; message: string }[] = [];
     branches.forEach((branch, index) => {
         branch.groups.forEach((group, groupIndex) => {
             group.forEach((rule, row) => {
-                const problem = conditionProblem(rule, fields);
+                const problem = conditionProblem(rule, fields, registry);
                 if (problem) {
                     const label = branch.label || `${translate('sw-approval-flow.node.condition')} ${index + 1}`;
                     issues.push({

@@ -8,6 +8,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeConfigurationCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalNodeConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\NodeConfigurationDependencies;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\SubflowNodeConfiguration;
 use Shopwell\Core\Framework\Log\Package;
 
@@ -42,6 +43,7 @@ class NodePlanCompiler
         $policies = [];
         $subflowReleases = [];
         $sourceIds = [];
+        $serviceClasses = [];
         foreach ($payload->nodes as $index => $node) {
             $this->nodeExecutors->get($node->type, $node->typeVersion);
             $json = json_encode($node->config, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_PRESERVE_ZERO_FRACTION);
@@ -54,6 +56,9 @@ class NodePlanCompiler
             }
             if ($configuration instanceof SubflowNodeConfiguration) {
                 $subflowReleases[$configuration->releaseId] = $configuration->releaseId;
+            }
+            if ($configuration instanceof NodeConfigurationDependencies) {
+                array_push($serviceClasses, ...$configuration->serviceClasses());
             }
             $nodes[] = [
                 'nodeId' => $node->id,
@@ -72,6 +77,6 @@ class NodePlanCompiler
             'policies' => array_values($policies),
         ], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_PRESERVE_ZERO_FRACTION);
 
-        return new CompiledNodePlan($graphPlan, $json, array_values($subflowReleases), array_values($sourceIds));
+        return new CompiledNodePlan($graphPlan, $json, array_values($subflowReleases), array_values($sourceIds), array_values(array_unique($serviceClasses)));
     }
 }

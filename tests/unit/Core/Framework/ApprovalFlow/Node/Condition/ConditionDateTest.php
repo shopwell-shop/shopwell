@@ -6,11 +6,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionDate;
-use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionOperator;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
- * @phpstan-import-type Comparison from ConditionNodeConfiguration
+ * @phpstan-import-type Comparison from ConditionOperator
  *
  * @internal
  */

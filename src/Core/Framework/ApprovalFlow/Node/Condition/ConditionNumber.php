@@ -7,7 +7,7 @@ use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Rule\Rule;
 
 /**
- * @phpstan-import-type Comparison from ConditionNodeConfiguration
+ * @phpstan-import-type Comparison from ConditionOperator
  *
  * @internal
  */
@@ -41,7 +41,7 @@ final class ConditionNumber
             }
         }
 
-        $comparison = $actual <=> $rule->value;
+        $comparison = $actual <=> ($rule->value ?? null);
 
         return match ($rule->operator) {
             Rule::OPERATOR_EQ => $comparison === 0,

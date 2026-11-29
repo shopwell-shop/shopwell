@@ -17,6 +17,7 @@ final readonly class CompiledNodePlan
 
     /**
      * @param list<string> $subflowReleaseIds
+     * @param list<class-string> $serviceClasses
      * @param list<string> $assigneeSourceIds
      */
     public function __construct(
@@ -24,6 +25,7 @@ final readonly class CompiledNodePlan
         public string $json,
         public array $subflowReleaseIds = [],
         public array $assigneeSourceIds = [],
+        public array $serviceClasses = [],
     ) {
         $this->hash = Hasher::hash($json, 'sha256');
     }

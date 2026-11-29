@@ -13,6 +13,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphCodec;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionScalar;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
@@ -53,6 +54,7 @@ class PaymentTransferAmountRoutingTest extends TestCase
         $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [
             ConditionNodeCompiler::class,
             ConditionNodeExecutor::class,
+            ConditionScalar::class,
             PaymentTransferAmountNodeCompiler::class,
             PaymentTransferAmountNodeExecutor::class,
         ]);

@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import { createConditionRegistry } from './approval-condition-registry';
 import { CanvasEditorSession } from 'src/core/canvas-editor/canvas-editor-session';
 import type { CanvasExtensionContext, CanvasSessionOptions } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalAssigneeNames } from './approval-assignee-sources';
@@ -91,6 +92,8 @@ export interface ApprovalDesignerExtension {
 
 /** @private */
 export default class ApprovalDesignerService {
+    readonly conditionOperators = createConditionRegistry();
+
     private readonly presentations = new Map<string, ApprovalNodePresentation>();
 
     private readonly extensions = new Map<string, ApprovalDesignerExtension>();

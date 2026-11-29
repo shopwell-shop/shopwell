@@ -15,6 +15,10 @@ use Shopwell\Core\Framework\Log\Package;
 #[Package('framework')]
 class ConditionNodeExecutor implements NodeExecutor
 {
+    public function __construct(private readonly ConditionOperatorRegistry $operators)
+    {
+    }
+
     public function getType(): string
     {
         return ConditionNodeConfiguration::TYPE;
@@ -31,7 +35,7 @@ class ConditionNodeExecutor implements NodeExecutor
             throw ApprovalFlowException::invalidNodeExecutor(self::class, 'Expected ConditionNodeConfiguration.');
         }
 
-        $matcher = new ConditionMatcher($context);
+        $matcher = new ConditionMatcher($context, $this->operators);
         foreach ($configuration->branches as $branch) {
             foreach ($branch->groups as $group) {
                 if ($matcher->matchesAll($group)) {

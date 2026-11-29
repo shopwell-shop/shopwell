@@ -2,17 +2,18 @@
 
 namespace Shopwell\Core\Framework\ApprovalFlow\Node\Condition;
 
-use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\NodeConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\NodeConfigurationDependencies;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
- * @phpstan-type Comparison object{field: string, operator: '='|'!='|'<'|'<='|'>'|'>='|'selected'|'notSelected'|'before'|'on'|'after', value: string|int|float|bool, currencyField?: string, currency?: string}
+ * @phpstan-import-type Comparison from ConditionOperator
+ *
  * @phpstan-type Branch object{id: string, label: string, groups: non-empty-list<non-empty-list<Comparison>>}
  *
  * @internal
  */
 #[Package('framework')]
-final readonly class ConditionNodeConfiguration implements NodeConfiguration
+final readonly class ConditionNodeConfiguration implements NodeConfigurationDependencies
 {
     public const TYPE = 'core:condition';
     public const VERSION = '1.0.0';
@@ -20,17 +21,27 @@ final readonly class ConditionNodeConfiguration implements NodeConfiguration
 
     /**
      * @param non-empty-list<Branch> $branches
+     * @param list<class-string> $operatorClasses
      */
-    public function __construct(public array $branches)
+    public function __construct(public array $branches, private array $operatorClasses = [])
     {
     }
 
-    /**
-     * @return \Generator<string, Comparison>
-     */
-    public function comparisons(): \Generator
+    public function serviceClasses(): array
     {
-        foreach ($this->branches as $branch => $configuration) {
+        return $this->operatorClasses;
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param list<object{groups: list<list<T>>}> $branches
+     *
+     * @return \Generator<string, T>
+     */
+    public static function comparisons(array $branches): \Generator
+    {
+        foreach ($branches as $branch => $configuration) {
             foreach ($configuration->groups as $group => $rules) {
                 foreach ($rules as $position => $rule) {
                     yield "/branches/{$branch}/groups/{$group}/{$position}" => $rule;

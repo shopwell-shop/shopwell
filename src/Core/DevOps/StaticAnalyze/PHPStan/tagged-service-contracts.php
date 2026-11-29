@@ -50,6 +50,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\ApprovalAssigne
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompiler;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionOperator;
 use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultHandler;
 use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultHandlerProvider;
 use Shopwell\Core\Framework\ContentSystem\Adapter\AbstractSpecificationSource;
@@ -109,6 +110,7 @@ return [
             'approval_flow.business_type_loader' => ApprovalBusinessTypeLoader::class,
             'approval_flow.node_compiler' => NodeCompiler::class,
             'approval_flow.node_executor' => NodeExecutor::class,
+            'approval_flow.condition_operator' => ConditionOperator::class,
             'approval_flow.approval_policy' => ApprovalPolicyHandler::class,
             'approval_flow.assignee_source' => ApprovalAssigneeSource::class,
             'approval_flow.timeout_policy' => ApprovalTimeoutPolicy::class,

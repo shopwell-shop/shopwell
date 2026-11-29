@@ -2,13 +2,11 @@
 
 namespace Shopwell\Core\Framework\ApprovalFlow\Node\Condition;
 
-use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\NodeExecutionContext;
 use Shopwell\Core\Framework\Log\Package;
-use Shopwell\Core\Framework\Rule\Rule;
 
 /**
- * @phpstan-import-type Comparison from ConditionNodeConfiguration
+ * @phpstan-import-type Comparison from ConditionOperator
  *
  * @internal
  */
@@ -25,7 +23,7 @@ final readonly class ConditionMatcher
      */
     private array $optionalFields;
 
-    public function __construct(NodeExecutionContext $context)
+    public function __construct(NodeExecutionContext $context, private ConditionOperatorRegistry $operators)
     {
         $this->fields = get_object_vars(json_decode($context->formJson, flags: \JSON_THROW_ON_ERROR));
         $schema = $context->formSchemaJson === null ? [] : json_decode($context->formSchemaJson, associative: true, flags: \JSON_THROW_ON_ERROR);
@@ -51,31 +49,8 @@ final readonly class ConditionMatcher
      */
     private function matches(object $rule): bool
     {
-        $actual = $this->fields[$rule->field] ?? null;
-        if ($rule->operator === ConditionChoice::SELECTED || $rule->operator === ConditionChoice::NOT_SELECTED) {
-            return ConditionChoice::matches($rule->operator, $actual, (string) $rule->value, $rule->field);
-        }
+        $unanswered = !\array_key_exists($rule->field, $this->fields) && isset($this->optionalFields[$rule->field]);
 
-        if (\in_array($rule->operator, ConditionDate::OPERATORS, true)) {
-            return !$this->isUnanswered($rule->field) && ConditionDate::matches($rule, $actual);
-        }
-
-        if (\is_int($rule->value) || \is_float($rule->value)) {
-            return !$this->isUnanswered($rule->field) && ConditionNumber::matches($rule, $this->fields);
-        }
-
-        if (\is_bool($rule->value) && $this->isUnanswered($rule->field)) {
-            return false;
-        }
-        if (\gettype($actual) !== \gettype($rule->value)) {
-            throw ApprovalFlowException::invalidRequestForm('/' . $rule->field, 'Missing or invalid condition field.');
-        }
-
-        return $rule->operator === Rule::OPERATOR_EQ ? $actual === $rule->value : $actual !== $rule->value;
-    }
-
-    private function isUnanswered(string $field): bool
-    {
-        return !\array_key_exists($field, $this->fields) && isset($this->optionalFields[$field]);
+        return $this->operators->get($rule->operator)->evaluate($rule, $this->fields, $unanswered);
     }
 }

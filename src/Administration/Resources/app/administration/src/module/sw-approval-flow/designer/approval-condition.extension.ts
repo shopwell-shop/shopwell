@@ -1,6 +1,7 @@
 /** @sw-package framework */
 import { fromMinorUnits } from 'src/core/service/utils/currency.utils';
 import type { ApprovalBusinessDescriptor, ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import type ApprovalConditionRegistry from './approval-condition-registry';
 import type ApprovalDesignerService from './approval-designer.service';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
 import { registerConditionBranchActions } from './approval-condition-branch';
@@ -22,7 +23,7 @@ export type ConditionRule = {
 /** @private */
 export type ConditionBranch = { id: string; label: string; groups: ConditionRule[][] };
 
-/** @private */
+/** @public */
 export type ConditionField = {
     type: 'integer' | 'number' | 'string' | 'array' | 'boolean';
     format?: string;
@@ -34,8 +35,6 @@ export type ConditionField = {
 
 type ChoiceSchema = { type?: string; oneOf?: { const?: unknown; title?: unknown }[] };
 type ConditionProperty = Omit<ConditionField, 'options'> & ChoiceSchema & { items?: ChoiceSchema };
-
-const dateOperators = ['before', 'on', 'after'];
 
 function choiceOptions(property: ConditionProperty): ConditionField['options'] {
     const choices = property.type === 'array' ? property.items : property;
@@ -52,46 +51,26 @@ function choiceOptions(property: ConditionProperty): ConditionField['options'] {
     return options;
 }
 
-function conditionField(property: ConditionProperty): ConditionField {
-    const options = choiceOptions(property);
-    let operators: string[];
-    if (options) {
-        operators = ['selected', 'notSelected'];
-    } else if (property.type === 'boolean') {
-        const declaration = property['x-shopwell-condition'];
-        return {
-            ...property,
-            'x-shopwell-condition': {
-                ...declaration,
-                operators: !declaration || declaration.operators.includes('=') ? ['='] : [],
-            },
-        };
-    } else if (property.type === 'number' || property.type === 'integer') {
-        operators = [
-            '=',
-            '!=',
-            '<',
-            '<=',
-            '>',
-            '>=',
-        ];
-    } else if (property.type === 'string' && property.format === 'date') {
-        operators = dateOperators;
-    } else {
-        return property;
-    }
-
-    return { ...property, options, 'x-shopwell-condition': property['x-shopwell-condition'] ?? { operators } };
-}
-
 /** @private */
-export function conditionFields(business?: ApprovalBusinessDescriptor): Record<string, ConditionField> {
+export function conditionFields(
+    registry: ApprovalConditionRegistry,
+    business?: ApprovalBusinessDescriptor,
+): Record<string, ConditionField> {
     if (!business) {
         return {};
     }
     const schema = JSON.parse(business.formSchema) as { properties?: Record<string, ConditionProperty> };
     return Object.fromEntries(
-        Object.entries(schema.properties ?? {}).map(([key, property]) => [key, conditionField(property)]),
+        Object.entries(schema.properties ?? {}).map(([key, property]) => {
+            const field = { ...property, options: choiceOptions(property) };
+            return [
+                key,
+                {
+                    ...field,
+                    'x-shopwell-condition': { ...field['x-shopwell-condition'], operators: registry.available(field) },
+                },
+            ];
+        }),
     );
 }
 
@@ -103,15 +82,6 @@ export function conditionFieldLabel(
 ): string {
     const snippet = field?.['x-shopwell-condition']?.labelSnippet ?? field?.['x-shopwell-label-snippet'];
     return snippet ? translate(snippet) : (field?.title ?? name);
-}
-
-/** @private */
-export function conditionOperatorLabel(operator: string, translate: (key: string) => string): string {
-    if (operator === 'selected' || operator === 'notSelected' || dateOperators.includes(operator)) {
-        return translate(`sw-approval-flow.condition.${operator}`);
-    }
-    const symbols: Record<string, string> = { '!=': '≠', '<=': '≤', '>=': '≥' };
-    return symbols[operator] ?? operator;
 }
 
 function createConditionBranch(): ConditionBranch {
@@ -141,6 +111,40 @@ function insertConditionBeforeTarget(
     }
 }
 
+function comparisonValue(rule: ConditionRule, field: ConditionField | undefined, translate: (key: string) => string) {
+    if (typeof rule.value === 'boolean') {
+        return translate(rule.value ? 'global.default.yes' : 'global.default.no');
+    }
+    return rule.currency && typeof rule.value === 'number'
+        ? new Intl.NumberFormat(Shopwell.Store.get('session').currentLocale ?? 'en-US', {
+              maximumFractionDigits: 20,
+          }).format(Number(fromMinorUnits(rule.value, rule.currency))) +
+              ' ' +
+              rule.currency
+        : (field?.options?.find((option) => option.value === rule.value)?.label ?? rule.value);
+}
+
+function describeRule(
+    rule: ConditionRule,
+    fields: Record<string, ConditionField>,
+    registry: ApprovalConditionRegistry,
+    translate: (key: string) => string,
+): string {
+    if (!rule.field || !rule.operator) {
+        return '';
+    }
+    const name = conditionFieldLabel(rule.field, fields[rule.field], translate);
+    const operator = registry.get(rule.operator);
+    const label = operator?.label(translate) ?? rule.operator;
+    if (operator?.requiresValue === false) {
+        return `${name} ${label}`;
+    }
+    if (rule.value === undefined) {
+        return '';
+    }
+    return `${name} ${label} ${comparisonValue(rule, fields[rule.field], translate)}`;
+}
+
 /** @private */
 export function registerConditionNode(designer: ApprovalDesignerService): void {
     const insertCommand = 'approval:insert-condition';
@@ -152,27 +156,12 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
         insertCommand,
         view(node, translate, business) {
             const branches = node.config.branches as ConditionBranch[];
-            const fields = conditionFields(business);
-            function describe(rule: ConditionRule): string {
-                if (!rule.field || !rule.operator || rule.value === undefined) {
-                    return '';
-                }
-                const name = conditionFieldLabel(rule.field, fields[rule.field], translate);
-                if (typeof rule.value === 'boolean') {
-                    return `${name} ${conditionOperatorLabel(rule.operator, translate)} ${translate(rule.value ? 'global.default.yes' : 'global.default.no')}`;
-                }
-                const value =
-                    rule.currency && typeof rule.value === 'number'
-                        ? new Intl.NumberFormat(Shopwell.Store.get('session').currentLocale ?? 'en-US', {
-                              maximumFractionDigits: 20,
-                          }).format(Number(fromMinorUnits(rule.value, rule.currency))) +
-                          ' ' +
-                          rule.currency
-                        : (fields[rule.field]?.options?.find((option) => option.value === rule.value)?.label ?? rule.value);
-                return `${name} ${conditionOperatorLabel(rule.operator, translate)} ${value}`;
-            }
+            const registry = designer.conditionOperators;
+            const fields = conditionFields(registry, business);
             function describeBranch({ groups }: ConditionBranch): string {
-                const descriptions = groups.map((group) => group.map(describe));
+                const descriptions = groups.map((group) =>
+                    group.map((rule) => describeRule(rule, fields, registry, translate)),
+                );
                 if (!groups.length || descriptions.some((group) => !group.length || group.includes(''))) {
                     return translate('sw-approval-flow.condition.incompleteRule');
                 }
@@ -181,7 +170,7 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
                     .join(` ${translate('sw-approval-flow.condition.any')} `);
             }
             return {
-                configurationIssues: business ? conditionDiagnostics(branches, fields, translate) : [],
+                configurationIssues: business ? conditionDiagnostics(branches, fields, translate, registry) : [],
                 outputOrder: [...branches.map((branch) => branch.id), 'fallback'],
                 outputDescriptions: {
                     fallback: translate('sw-approval-flow.condition.fallbackDescription'),

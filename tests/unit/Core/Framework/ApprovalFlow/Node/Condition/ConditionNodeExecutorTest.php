@@ -21,7 +21,7 @@ class ConditionNodeExecutorTest extends TestCase
     #[DataProvider('purchases')]
     public function testPurchaseRouting(string $form, string $output): void
     {
-        $effect = (new ConditionNodeExecutor())->enter($this->configuration(), new NodeExecutionContext($form));
+        $effect = (new ConditionNodeExecutor(ConditionOperatorFixture::registry()))->enter($this->configuration(), new NodeExecutionContext($form));
         static::assertSame([$output], $effect->outputPorts);
     }
 
@@ -37,7 +37,7 @@ class ConditionNodeExecutorTest extends TestCase
     public function testMissingQuantityCannotFallThroughToAnotherReviewer(): void
     {
         $this->expectExceptionObject(ApprovalFlowException::invalidRequestForm('/quantity', 'Missing or invalid condition field.'));
-        (new ConditionNodeExecutor())->enter($this->configuration(), new NodeExecutionContext('{"category":"equipment"}'));
+        (new ConditionNodeExecutor(ConditionOperatorFixture::registry()))->enter($this->configuration(), new NodeExecutionContext('{"category":"equipment"}'));
     }
 
     #[DataProvider('selections')]
@@ -47,7 +47,7 @@ class ConditionNodeExecutorTest extends TestCase
             (object) ['id' => 'train', 'label' => 'Train', 'groups' => [[(object) ['field' => 'mode', 'operator' => 'selected', 'value' => 'rail']]]],
             (object) ['id' => 'other', 'label' => 'Other', 'groups' => [[(object) ['field' => 'mode', 'operator' => 'notSelected', 'value' => 'rail']]]],
         ]);
-        $effect = (new ConditionNodeExecutor())->enter($configuration, new NodeExecutionContext($form));
+        $effect = (new ConditionNodeExecutor(ConditionOperatorFixture::registry()))->enter($configuration, new NodeExecutionContext($form));
         static::assertSame([$port], $effect->outputPorts);
     }
 

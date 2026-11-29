@@ -191,6 +191,8 @@
             "after": "is after",
             "invalidDate": "Choose a valid calendar date.",
             "selected": "includes",
+            "filled": "Is filled in",
+            "notFilled": "Is not filled in",
             "notSelected": "excludes",
             "optionUnavailable": "This option is no longer in the form. Choose another option.",
             "fieldUnavailable": "This field is unavailable for the selected business. Choose a field.",

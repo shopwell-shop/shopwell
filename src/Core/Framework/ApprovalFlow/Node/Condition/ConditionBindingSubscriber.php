@@ -5,11 +5,10 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Node\Condition;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingValidationEvent;
 use Shopwell\Core\Framework\Log\Package;
-use Shopwell\Core\Framework\Rule\Rule;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * @phpstan-import-type Comparison from ConditionNodeConfiguration
+ * @phpstan-import-type Comparison from ConditionOperator
  * @phpstan-import-type Branch from ConditionNodeConfiguration
  *
  * @internal
@@ -17,6 +16,10 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 #[Package('framework')]
 class ConditionBindingSubscriber implements EventSubscriberInterface
 {
+    public function __construct(private readonly ConditionOperatorRegistry $operators)
+    {
+    }
+
     public static function getSubscribedEvents(): array
     {
         return [ApprovalBindingValidationEvent::class => 'validate'];
@@ -32,8 +35,7 @@ class ConditionBindingSubscriber implements EventSubscriberInterface
             if ($node->type !== ConditionNodeConfiguration::TYPE) {
                 continue;
             }
-            $configuration = new ConditionNodeConfiguration($node->config->branches);
-            foreach ($configuration->comparisons() as $path => $rule) {
+            foreach (ConditionNodeConfiguration::comparisons($node->config->branches) as $path => $rule) {
                 if ($this->supports($rule, $schema['properties'] ?? [])) {
                     continue;
                 }
@@ -66,30 +68,6 @@ class ConditionBindingSubscriber implements EventSubscriberInterface
             return false;
         }
 
-        $choices = ConditionChoice::values($property);
-        if ($choices !== [] && !\in_array($rule->value, $choices, true)) {
-            return false;
-        }
-
-        $type = $property['type'] ?? null;
-        if (\in_array($rule->operator, [ConditionChoice::SELECTED, ConditionChoice::NOT_SELECTED], true)) {
-            return $choices !== [] && $currencyField === null;
-        }
-        if (\in_array($rule->operator, ConditionDate::OPERATORS, true)) {
-            return $type === 'string' && ($property['format'] ?? null) === 'date' && $currencyField === null
-                && ($choices === [] || $declaration !== null) && ConditionDate::isValid($rule->value);
-        }
-        if ($type === 'boolean') {
-            return $rule->operator === Rule::OPERATOR_EQ && \is_bool($rule->value) && $currencyField === null;
-        }
-        if ($type === 'string') {
-            return $declaration !== null && \is_string($rule->value) && $currencyField === null;
-        }
-
-        return \in_array($rule->operator, ConditionNumber::OPERATORS, true) && match ($type) {
-            'integer' => \is_int($rule->value) || (\is_float($rule->value) && floor($rule->value) === $rule->value),
-            'number' => $currencyField === null && (\is_int($rule->value) || \is_float($rule->value)),
-            default => false,
-        };
+        return $this->operators->get($rule->operator)->supports($rule, $property);
     }
 }

@@ -52,19 +52,8 @@
                     "minLength": 1
                 },
                 "operator": {
-                    "enum": [
-                        "=",
-                        "!=",
-                        "<",
-                        "<=",
-                        ">",
-                        ">=",
-                        "selected",
-                        "notSelected",
-                        "before",
-                        "on",
-                        "after"
-                    ]
+                    "type": "string",
+                    "minLength": 1
                 },
                 "value": {
                     "oneOf": [
@@ -94,8 +83,7 @@
             },
             "required": [
                 "field",
-                "operator",
-                "value"
+                "operator"
             ],
             "dependentRequired": {
                 "currencyField": [
@@ -108,54 +96,6 @@
             "allOf": [
                 {
                     "if": {
-                        "properties": {
-                            "value": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "then": {
-                        "properties": {
-                            "operator": {
-                                "enum": [
-                                    "=",
-                                    "!=",
-                                    "selected",
-                                    "notSelected",
-                                    "before",
-                                    "on",
-                                    "after"
-                                ]
-                            }
-                        },
-                        "not": {
-                            "required": [
-                                "currency"
-                            ]
-                        }
-                    }
-                },
-                {
-                    "if": {
-                        "properties": {
-                            "operator": {
-                                "enum": [
-                                    "selected",
-                                    "notSelected"
-                                ]
-                            }
-                        }
-                    },
-                    "then": {
-                        "properties": {
-                            "value": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                },
-                {
-                    "if": {
                         "required": [
                             "currencyField"
                         ]
@@ -164,45 +104,6 @@
                         "properties": {
                             "value": {
                                 "type": "integer"
-                            }
-                        }
-                    }
-                },
-                {
-                    "if": {
-                        "properties": {
-                            "operator": {
-                                "enum": [
-                                    "before",
-                                    "on",
-                                    "after"
-                                ]
-                            }
-                        }
-                    },
-                    "then": {
-                        "properties": {
-                            "value": {
-                                "type": "string",
-                                "format": "date",
-                                "minLength": 10,
-                                "maxLength": 10
-                            }
-                        }
-                    }
-                },
-                {
-                    "if": {
-                        "properties": {
-                            "value": {
-                                "type": "boolean"
-                            }
-                        }
-                    },
-                    "then": {
-                        "properties": {
-                            "operator": {
-                                "const": "="
                             }
                         }
                     }

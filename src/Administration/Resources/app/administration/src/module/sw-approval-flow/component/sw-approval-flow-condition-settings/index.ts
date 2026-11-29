@@ -11,7 +11,6 @@ import type { ApprovalDesignNode } from '../../designer/approval-editor-session'
 import {
     conditionFieldLabel,
     conditionFields,
-    conditionOperatorLabel,
     type ConditionField,
     type ConditionBranch,
     type ConditionRule,
@@ -23,7 +22,7 @@ import './sw-approval-flow-condition-settings.scss';
 export default Shopwell.Component.wrapComponentConfig({
     template,
     inheritAttrs: false,
-    inject: ['formControlRegistry'],
+    inject: ['formControlRegistry', 'approvalDesignerService'],
     props: {
         node: { type: Object as PropType<ApprovalDesignNode>, required: true },
         businessType: { type: String, default: undefined },
@@ -68,7 +67,7 @@ export default Shopwell.Component.wrapComponentConfig({
             );
         },
         fields(): Record<string, ConditionField> {
-            return conditionFields(this.business);
+            return conditionFields(this.approvalDesignerService.conditionOperators, this.business);
         },
         valueInputs(): Record<string, ReturnType<FormControlRegistry['getInput']>> {
             return Object.fromEntries(
@@ -132,7 +131,9 @@ export default Shopwell.Component.wrapComponentConfig({
 
     methods: {
         ruleError(rule: ConditionRule, target: 'field' | 'value'): { detail: string } | undefined {
-            const problem = this.business ? conditionProblem(rule, this.fields) : undefined;
+            const problem = this.business
+                ? conditionProblem(rule, this.fields, this.approvalDesignerService.conditionOperators)
+                : undefined;
             if (!problem || (target === 'value') !== (problem === 'optionUnavailable' || problem === 'invalidDate')) {
                 return undefined;
             }
@@ -183,10 +184,20 @@ export default Shopwell.Component.wrapComponentConfig({
             const config = this.fields[field]['x-shopwell-condition'];
             this.setRule(group, row, { field, operator: config?.operators[0], currencyField: config?.currencyField });
         },
+        requiresValue(operator?: string): boolean {
+            return this.approvalDesignerService.conditionOperators.get(operator)?.requiresValue !== false;
+        },
+        chooseOperator(group: number, row: number, rule: ConditionRule, operator: string): void {
+            if (this.requiresValue(operator)) {
+                this.setRule(group, row, { ...rule, operator });
+            } else {
+                this.setRule(group, row, { field: rule.field, operator });
+            }
+        },
         operators(field?: string) {
             return (this.fields[field ?? '']?.['x-shopwell-condition']?.operators ?? []).map((value) => ({
                 value,
-                label: conditionOperatorLabel(value, (key) => this.$t(key)),
+                label: this.approvalDesignerService.conditionOperators.get(value)?.label((key) => this.$t(key)) ?? value,
             }));
         },
         setValue(group: number, row: number, rule: ConditionRule, input: unknown): void {

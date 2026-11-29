@@ -22,6 +22,8 @@ class ConditionNodeCompiler implements NodeCompiler
         private readonly NodeTypeRegistry $nodeTypes,
         private readonly GraphJsonDecoder $jsonDecoder,
         private readonly GraphSchemaValidator $schemas,
+        private readonly ConditionOperatorRegistry $operators,
+        private readonly ConditionRuleValidator $rules,
     ) {
     }
 
@@ -46,6 +48,17 @@ class ConditionNodeCompiler implements NodeCompiler
         }
 
         /** @var object{branches: non-empty-list<Branch>} $configuration */
-        return new ConditionNodeConfiguration($configuration->branches);
+        $classes = [];
+        foreach (ConditionNodeConfiguration::comparisons($configuration->branches) as $path => $rule) {
+            $violation = $this->rules->violations($rule, $path)[0] ?? null;
+            if ($violation !== null) {
+                throw ApprovalFlowException::invalidNodeConfiguration($type, $version, $violation->path, $violation->message);
+            }
+
+            $class = $this->operators->get($rule->operator)::class;
+            $classes[$class] = $class;
+        }
+
+        return new ConditionNodeConfiguration($configuration->branches, array_values($classes));
     }
 }

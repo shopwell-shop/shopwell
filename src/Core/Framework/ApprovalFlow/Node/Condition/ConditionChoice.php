@@ -9,10 +9,25 @@ use Shopwell\Core\Framework\Log\Package;
  * @internal
  */
 #[Package('framework')]
-final class ConditionChoice
+final class ConditionChoice implements ConditionOperator
 {
     public const SELECTED = 'selected';
     public const NOT_SELECTED = 'notSelected';
+
+    public function operands(): array
+    {
+        return array_fill_keys([self::SELECTED, self::NOT_SELECTED], ['type' => 'string', 'minLength' => 1]);
+    }
+
+    public function supports(object $rule, array $property): bool
+    {
+        return !isset($rule->currencyField) && \in_array($rule->value ?? null, self::values($property), true);
+    }
+
+    public function evaluate(object $rule, array $values, bool $unanswered): bool
+    {
+        return self::matches($rule->operator, $values[$rule->field] ?? null, (string) ($rule->value ?? ''), $rule->field);
+    }
 
     /**
      * @param array<string, mixed> $property

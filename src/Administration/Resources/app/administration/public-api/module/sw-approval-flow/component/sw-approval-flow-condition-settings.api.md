@@ -12,6 +12,7 @@ component sw-approval-flow-condition-settings  private  ts  [private]
   visibility-source export  [private]
 
 inject
+  approvalDesignerService  [private]
   formControlRegistry  [private]
 
 props
@@ -45,9 +46,11 @@ methods
   addBranch(): void  [private]
   amountText(key: string, rule: ConditionRule): string  [private]
   chooseField(group: number, row: number, field: string): void  [private]
+  chooseOperator(group: number, row: number, rule: ConditionRule, operator: string): void  [private]
   operators(field?: string): any  [private]
   orderBranches(): void  [private]
   removeBranch(): void  [private]
+  requiresValue(operator?: string): boolean  [private]
   ruleError(rule: ConditionRule, target: 'field' | 'value'): { detail: string } | undefined  [private]
   save(branches: ConditionBranch[]): void  [private]
   selectOutput(id: string): void  [private]

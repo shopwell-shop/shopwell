@@ -39,7 +39,7 @@ class ApprovalReleaseCompiler
         $nodePlan = $this->nodePlanCompiler->compile($draft);
         /** @var NodePlan $plan */
         $plan = $this->jsonDecoder->decode($nodePlan->json);
-        $classes = [$this::class, $this->nodePlanCompiler::class, $this->artifacts::class];
+        $classes = [$this::class, $this->nodePlanCompiler::class, $this->artifacts::class, ...$nodePlan->serviceClasses];
         foreach ($plan->nodes as $node) {
             $classes[] = $this->nodeCompilers->get($node->type, $node->typeVersion)::class;
             $classes[] = $this->nodeExecutors->get($node->type, $node->typeVersion)::class;

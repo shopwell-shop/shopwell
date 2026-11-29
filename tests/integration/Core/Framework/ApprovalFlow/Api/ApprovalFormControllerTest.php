@@ -8,8 +8,12 @@ use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormCompletedEvent;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionChoice;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionDate;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionPresence;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionScalar;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDesignCatalog;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
@@ -48,7 +52,15 @@ class ApprovalFormControllerTest extends TestCase
     protected function setUp(): void
     {
         $this->directory = sys_get_temp_dir() . '/form-submission-' . Uuid::randomHex();
-        $this->setEnvVars(['APPROVAL_FLOW_ARTIFACT_MANIFEST' => PublicationFixture::writeManifest(new Filesystem(), $this->directory, [ConditionNodeCompiler::class, ConditionNodeExecutor::class])]);
+        $manifest = PublicationFixture::writeManifest(new Filesystem(), $this->directory, [
+            ConditionNodeCompiler::class,
+            ConditionNodeExecutor::class,
+            ConditionChoice::class,
+            ConditionDate::class,
+            ConditionPresence::class,
+            ConditionScalar::class,
+        ]);
+        $this->setEnvVars(['APPROVAL_FLOW_ARTIFACT_MANIFEST' => $manifest]);
     }
 
     protected function tearDown(): void
@@ -151,13 +163,14 @@ class ApprovalFormControllerTest extends TestCase
         static::assertEquals($values, $detail['form']);
         static::assertSame(['start', 'route', 'review'], array_column($detail['executions'], 'nodeId'));
         foreach ([
-            [[], 'ordinary-review'],
+            [[], 'missing-review'],
+            [['days' => 0], 'provided-review'],
             [['requiresSeal' => true], 'seal-review'],
             [['requiresSeal' => false], 'standard-review'],
-            [['days' => 2.499], 'ordinary-review'],
+            [['days' => 2.499], 'provided-review'],
             [['days' => 2.5], 'review'],
             [['departure' => '2028-02-29'], 'review'],
-            [['departure' => '2028-03-01'], 'ordinary-review'],
+            [['departure' => '2028-03-01'], 'missing-review'],
         ] as [$fields, $expectedNode]) {
             $employee->jsonRequest('PUT', $path . '/submissions/' . Uuid::randomHex(), [
                 'bindingId' => $active['bindingId'],
@@ -287,19 +300,23 @@ class ApprovalFormControllerTest extends TestCase
                 ],
                 ['id' => 'sealed', 'label' => 'Use seal', 'groups' => [[['field' => 'requiresSeal', 'operator' => '=', 'value' => true]]]],
                 ['id' => 'unsealed', 'label' => 'No seal', 'groups' => [[['field' => 'requiresSeal', 'operator' => '=', 'value' => false]]]],
+                ['id' => 'provided', 'label' => 'Days provided', 'groups' => [[['field' => 'days', 'operator' => 'filled']]]],
+                ['id' => 'missing', 'label' => 'Days omitted', 'groups' => [[['field' => 'days', 'operator' => 'notFilled']]]],
             ]],
             'ports' => [
                 ['id' => 'in', 'direction' => 'input', 'channel' => 'control', 'cardinality' => 'one'],
                 ['id' => 'medical', 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'],
                 ['id' => 'sealed', 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'],
                 ['id' => 'unsealed', 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'],
+                ['id' => 'provided', 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'],
+                ['id' => 'missing', 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'],
                 ['id' => 'fallback', 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'],
             ],
             'position' => ['x' => 0, 'y' => 100], 'extensions' => new \stdClass(),
         ];
         static::assertInstanceOf(\stdClass::class, $graph->nodes[1]);
         static::assertInstanceOf(\stdClass::class, $graph->connections[1]);
-        foreach (['ordinary-review', 'seal-review', 'standard-review'] as $target) {
+        foreach (['ordinary-review', 'seal-review', 'standard-review', 'provided-review', 'missing-review'] as $target) {
             $review = clone $graph->nodes[1];
             $review->id = $target;
             $graph->nodes[] = $review;
@@ -309,9 +326,9 @@ class ApprovalFormControllerTest extends TestCase
             $graph->connections[] = $toEnd;
         }
         $graph->connections[0]->target = 'route';
-        foreach (['medical' => 'review', 'sealed' => 'seal-review', 'unsealed' => 'standard-review', 'fallback' => 'ordinary-review'] as $port => $target) {
+        foreach (['medical' => 'review', 'sealed' => 'seal-review', 'unsealed' => 'standard-review', 'provided' => 'provided-review', 'missing' => 'missing-review', 'fallback' => 'ordinary-review'] as $port => $target) {
             $graph->connections[] = [
-                'id' => 'route-' . $target, 'source' => 'route', 'sourcePort' => $port,
+                'id' => 'route-' . $port, 'source' => 'route', 'sourcePort' => $port,
                 'target' => $target, 'targetPort' => 'in', 'condition' => ['kind' => 'always'], 'extensions' => new \stdClass(),
             ];
         }

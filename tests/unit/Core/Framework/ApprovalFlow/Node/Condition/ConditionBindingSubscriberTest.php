@@ -22,7 +22,7 @@ class ConditionBindingSubscriberTest extends TestCase
 {
     public function testTheBoundBusinessVersionOwnsTheComparisonOperators(): void
     {
-        $subscriber = new ConditionBindingSubscriber();
+        $subscriber = new ConditionBindingSubscriber(ConditionOperatorFixture::registry());
         $graph = json_encode(['nodes' => [[
             'type' => ConditionNodeConfiguration::TYPE,
             'config' => ['branches' => [[
@@ -46,7 +46,7 @@ class ConditionBindingSubscriberTest extends TestCase
     public function testAChoiceRuleUsesTheStableValueFromTheBoundFormVersion(): void
     {
         $graph = '{"nodes":[{"type":"core:condition","config":{"branches":[{"id":"travel","label":"Travel","groups":[[{"field":"mode","operator":"selected","value":"rail"}]]}]}}]}';
-        $subscriber = new ConditionBindingSubscriber();
+        $subscriber = new ConditionBindingSubscriber(ConditionOperatorFixture::registry());
         $context = Context::createDefaultContext();
         foreach (['Train', 'High speed rail'] as $title) {
             $schema = ['type' => 'array', 'items' => ['type' => 'string', 'oneOf' => [['const' => 'rail', 'title' => $title]]]];
@@ -65,7 +65,7 @@ class ConditionBindingSubscriberTest extends TestCase
     public function testOnlyDecimalFieldsCanUseAFractionalThreshold(): void
     {
         $graph = '{"nodes":[{"type":"core:condition","config":{"branches":[{"id":"long","label":"Long","groups":[[{"field":"mode","operator":">=","value":2.5}]]}]}}]}';
-        $subscriber = new ConditionBindingSubscriber();
+        $subscriber = new ConditionBindingSubscriber(ConditionOperatorFixture::registry());
         $context = Context::createDefaultContext();
         $subscriber->validate(new ApprovalBindingValidationEvent($this->travel(['type' => 'number']), $graph, $context));
 
@@ -89,7 +89,7 @@ class ConditionBindingSubscriberTest extends TestCase
             ['id' => 'early', 'label' => 'Early', 'groups' => [[$rule]]],
         ]]]]];
         $this->expectException(ApprovalFlowException::class);
-        (new ConditionBindingSubscriber())->validate(new ApprovalBindingValidationEvent(
+        (new ConditionBindingSubscriber(ConditionOperatorFixture::registry()))->validate(new ApprovalBindingValidationEvent(
             $this->travel($property),
             json_encode($graph, \JSON_THROW_ON_ERROR),
             Context::createDefaultContext(),

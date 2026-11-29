@@ -183,6 +183,11 @@ Calendar date fields support `before`, `on`, and `after` comparisons with a fixe
 An omitted optional date matches none of these comparisons.
 Boolean fields support equality conditions with JSON `true` or `false`.
 Employee forms ask for an explicit Yes or No on required boolean fields, and an unanswered optional field matches neither branch.
+The unary operators `filled` and `notFilled` check a submitted field without a comparison value.
+An omitted field, null, an empty string or an empty list counts as unanswered, while zero and false count as answers.
+Register a `ConditionOperator` with the `approval_flow.condition_operator` service tag and include its class in the publication artifact manifest.
+Register its Administration presentation with `Shopwell.Service('approvalDesignerService').conditionOperators.register(name, presentation)`.
+An explicit field operator list still limits which rules the designer offers and the binding accepts.
 Consumers can pass the published ID to `PublishedFormRegistry::get()` or pin it in an approval form entry.
 Register a `FormControl` with `shopwell.form.control` to add a field blueprint to the palette.
 A control can supply Administration preview and settings component names and implement `getConstraints()` to validate its settings and contribute JSON Schema keywords at save and publication.

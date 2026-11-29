@@ -51,19 +51,8 @@
                     "minLength": 1
                 },
                 "operator": {
-                    "enum": [
-                        "=",
-                        "!=",
-                        "<",
-                        "<=",
-                        ">",
-                        ">=",
-                        "selected",
-                        "notSelected",
-                        "before",
-                        "on",
-                        "after"
-                    ]
+                    "type": "string",
+                    "minLength": 1
                 },
                 "value": {
                     "oneOf": [

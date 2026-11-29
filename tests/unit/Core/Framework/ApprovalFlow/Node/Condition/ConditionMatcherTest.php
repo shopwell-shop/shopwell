@@ -8,11 +8,11 @@ use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\NodeExecutionContext;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionMatcher;
-use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionOperator;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
- * @phpstan-import-type Comparison from ConditionNodeConfiguration
+ * @phpstan-import-type Comparison from ConditionOperator
  *
  * @internal
  */
@@ -27,11 +27,11 @@ class ConditionMatcherTest extends TestCase
     public function testOnlyOmittedOptionalFieldsCanFallThrough(object $rule, string $property): void
     {
         $optional = '{"properties":{"field":' . $property . '}}';
-        $matcher = new ConditionMatcher(new NodeExecutionContext(formSchemaJson: $optional));
+        $matcher = new ConditionMatcher(new NodeExecutionContext(formSchemaJson: $optional), ConditionOperatorFixture::registry());
         static::assertFalse($matcher->matchesAll([$rule]));
 
         $required = '{"properties":{"field":' . $property . '},"required":["field"]}';
-        $matcher = new ConditionMatcher(new NodeExecutionContext(formSchemaJson: $required));
+        $matcher = new ConditionMatcher(new NodeExecutionContext(formSchemaJson: $required), ConditionOperatorFixture::registry());
         $this->expectException(ApprovalFlowException::class);
         $matcher->matchesAll([$rule]);
     }

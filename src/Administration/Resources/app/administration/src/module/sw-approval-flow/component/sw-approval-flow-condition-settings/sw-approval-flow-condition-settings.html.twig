@@ -76,55 +76,56 @@
                 />
                 <template v-if="rule.field">
                     <mt-select
-                        v-if="fields[rule.field]?.type !== 'boolean' || rule.operator !== '='"
                         size="small"
                         :model-value="rule.operator"
                         :label="$t('sw-approval-flow.condition.operator')"
                         :options="operators(rule.field)"
                         :hide-clearable-button="true"
                         :disabled="readOnly"
-                        @update:model-value="setRule(group, row, { ...rule, operator: $event })"
+                        @update:model-value="chooseOperator(group, row, rule, $event)"
                     />
-                    <template v-if="rule.currencyField">
-                        <mt-text-field
+                    <template v-if="requiresValue(rule.operator)">
+                        <template v-if="rule.currencyField">
+                            <mt-text-field
+                                size="small"
+                                :model-value="rule.currency"
+                                :label="$t('sw-approval-flow.condition.currency')"
+                                :max-length="3"
+                                :disabled="readOnly"
+                                @update:model-value="setCurrency(group, row, rule, $event)"
+                            />
+                            <mt-text-field
+                                size="small"
+                                :model-value="amountText(group + ':' + row, rule)"
+                                :label="$t('sw-approval-flow.condition.amount')"
+                                :disabled="readOnly || !/^[A-Z]{3}$/.test(rule.currency ?? '')"
+                                @blur="editingAmount = null"
+                                @update:model-value="setAmount(group, row, rule, $event)"
+                            />
+                        </template>
+                        <mt-select
+                            v-else-if="fields[rule.field]?.options"
                             size="small"
-                            :model-value="rule.currency"
-                            :label="$t('sw-approval-flow.condition.currency')"
-                            :max-length="3"
+                            :model-value="ruleError(rule, 'value') ? null : rule.value"
+                            :error="ruleError(rule, 'value')"
+                            :label="$t('sw-approval-flow.condition.value')"
+                            :options="fields[rule.field].options"
+                            :hide-clearable-button="true"
                             :disabled="readOnly"
-                            @update:model-value="setCurrency(group, row, rule, $event)"
+                            @update:model-value="setRule(group, row, { ...rule, value: $event })"
                         />
-                        <mt-text-field
+                        <component
+                            :is="valueInputs[rule.field]?.component ?? 'mt-text-field'"
+                            v-else
+                            v-bind="valueInputs[rule.field]?.props"
                             size="small"
-                            :model-value="amountText(group + ':' + row, rule)"
-                            :label="$t('sw-approval-flow.condition.amount')"
-                            :disabled="readOnly || !/^[A-Z]{3}$/.test(rule.currency ?? '')"
-                            @blur="editingAmount = null"
-                            @update:model-value="setAmount(group, row, rule, $event)"
+                            :model-value="ruleError(rule, 'value') ? null : rule.value"
+                            :label="$t('sw-approval-flow.condition.value')"
+                            :error="ruleError(rule, 'value')"
+                            :disabled="readOnly"
+                            @update:model-value="setValue(group, row, rule, $event)"
                         />
                     </template>
-                    <mt-select
-                        v-else-if="fields[rule.field]?.options"
-                        size="small"
-                        :model-value="ruleError(rule, 'value') ? null : rule.value"
-                        :error="ruleError(rule, 'value')"
-                        :label="$t('sw-approval-flow.condition.value')"
-                        :options="fields[rule.field].options"
-                        :hide-clearable-button="true"
-                        :disabled="readOnly"
-                        @update:model-value="setRule(group, row, { ...rule, value: $event })"
-                    />
-                    <component
-                        :is="valueInputs[rule.field]?.component ?? 'mt-text-field'"
-                        v-else
-                        v-bind="valueInputs[rule.field]?.props"
-                        size="small"
-                        :model-value="ruleError(rule, 'value') ? null : rule.value"
-                        :label="$t('sw-approval-flow.condition.value')"
-                        :error="ruleError(rule, 'value')"
-                        :disabled="readOnly"
-                        @update:model-value="setValue(group, row, rule, $event)"
-                    />
                 </template>
                 <mt-button
                     v-if="!readOnly"

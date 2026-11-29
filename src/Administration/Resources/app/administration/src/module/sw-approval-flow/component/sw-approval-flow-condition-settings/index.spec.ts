@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
+import ApprovalDesignerService from '../../designer/approval-designer.service';
 import FormControlRegistry from 'src/app/service/form-control-registry';
 import type { ConditionBranch } from '../../designer/approval-condition.extension';
 
@@ -31,7 +32,10 @@ async function mountSettings(readOnly = false): Promise<VueWrapper> {
             businessTypes: [{ type: 'purchasing:order', formSchemaId: 'order', formSchema }],
         },
         global: {
-            provide: { formControlRegistry: new FormControlRegistry() },
+            provide: {
+                approvalDesignerService: new ApprovalDesignerService(),
+                formControlRegistry: new FormControlRegistry(),
+            },
             stubs: {
                 'sw-boolean-select': await wrapTestComponent('sw-boolean-select', { sync: true }),
                 'mt-text-field': {
@@ -74,7 +78,7 @@ describe('approval condition settings', () => {
     it('selects fields from the business form and opens branch ordering without changing the draft', async () => {
         const wrapper = await mountSettings();
         const field = wrapper.get('[aria-label="sw-approval-flow.condition.field"]');
-        expect(field.findAll('option').map((option) => option.element.value)).toEqual(['quantity', 'cost']);
+        expect(field.findAll('option').map((option) => option.element.value)).toEqual(['quantity', 'cost', 'confidential']);
         await wrapper.get('select').setValue('large');
         await wrapper
             .findAll('button')
@@ -137,11 +141,32 @@ describe('approval condition settings', () => {
                 },
             ],
         });
-        expect(wrapper.find('[aria-label="sw-approval-flow.condition.operator"]').exists()).toBe(false);
+        expect(wrapper.find('[aria-label="sw-approval-flow.condition.operator"]').exists()).toBe(true);
         await wrapper.get('select[aria-label="sw-approval-flow.condition.value"]').setValue('false');
         expect(wrapper.emitted('update:configuration')?.at(-1)).toEqual([
             { branches: [{ ...branch, groups: [[{ field: 'seal', operator: '=', value: false }]] }] },
         ]);
+        wrapper.unmount();
+    });
+
+    it('drops the previous answer and hides its input when switching to a presence test', async () => {
+        const wrapper = await mountSettings();
+        const branch = { ...branches[0], groups: [[{ field: 'seal', operator: '=', value: false }]] };
+        await wrapper.setProps({
+            node: { ...node, config: { branches: [branch] } },
+            businessTypes: [
+                {
+                    type: 'purchasing:order',
+                    formSchemaId: 'order',
+                    formSchema: '{"properties":{"seal":{"type":"boolean"}}}',
+                },
+            ],
+        });
+        await wrapper.get('[aria-label="sw-approval-flow.condition.operator"]').setValue('notFilled');
+        const config = { branches: [{ ...branch, groups: [[{ field: 'seal', operator: 'notFilled' }]] }] };
+        expect(wrapper.emitted('update:configuration')?.at(-1)).toEqual([config]);
+        await wrapper.setProps({ node: { ...node, config } });
+        expect(wrapper.find('[aria-label="sw-approval-flow.condition.value"]').exists()).toBe(false);
         wrapper.unmount();
     });
 
@@ -159,7 +184,13 @@ describe('approval condition settings', () => {
             ],
         });
         const operators = wrapper.get('[aria-label="sw-approval-flow.condition.operator"]');
-        expect(operators.findAll('option').map((option) => option.element.value)).toEqual(['before', 'on', 'after']);
+        expect(operators.findAll('option').map((option) => option.element.value)).toEqual([
+            'before',
+            'on',
+            'after',
+            'filled',
+            'notFilled',
+        ]);
         const input = wrapper.get<HTMLInputElement>('input[type="date"]');
         expect(input.attributes('data-zone')).toBe('UTC');
         expect(input.element.value).toBe('2028-02-29');

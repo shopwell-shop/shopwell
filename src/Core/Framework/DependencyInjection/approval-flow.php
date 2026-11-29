@@ -73,8 +73,14 @@ use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\CoreNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompilerRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeConfigurationCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionBindingSubscriber;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionChoice;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionDate;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionOperatorRegistry;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionPresence;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionRuleValidator;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionScalar;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelGraphValidator;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelJoinExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelNodeCompiler;
@@ -366,11 +372,18 @@ return static function (ContainerConfigurator $container): void {
     $services->set(CoreNodeCompiler::class)
         ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class), tagged_locator('approval_flow.timeout_policy', 'type'), $assigneeSources])
         ->tag('approval_flow.node_compiler');
+    foreach ([ConditionScalar::class, ConditionChoice::class, ConditionDate::class, ConditionPresence::class] as $operator) {
+        $services->set($operator)->tag('approval_flow.condition_operator');
+    }
+    $services->set(ConditionOperatorRegistry::class)->args([tagged_iterator('approval_flow.condition_operator')]);
+    $services->set(ConditionRuleValidator::class)
+        ->args([service(ConditionOperatorRegistry::class), service(GraphSchemaValidator::class)])
+        ->tag('approval_flow.graph_topology_validator');
     $services->set(ConditionNodeCompiler::class)
-        ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class)])
+        ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class), service(ConditionOperatorRegistry::class), service(ConditionRuleValidator::class)])
         ->tag('approval_flow.node_compiler');
-    $services->set(ConditionNodeExecutor::class)->tag('approval_flow.node_executor');
-    $services->set(ConditionBindingSubscriber::class)->tag('kernel.event_subscriber');
+    $services->set(ConditionNodeExecutor::class)->args([service(ConditionOperatorRegistry::class)])->tag('approval_flow.node_executor');
+    $services->set(ConditionBindingSubscriber::class)->args([service(ConditionOperatorRegistry::class)])->tag('kernel.event_subscriber');
     $services->set(ParallelNodeCompiler::class)
         ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class)])
         ->tag('approval_flow.node_compiler');

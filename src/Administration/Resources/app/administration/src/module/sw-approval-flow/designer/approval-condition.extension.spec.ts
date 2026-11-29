@@ -85,6 +85,20 @@ describe('conditional branch presentation', () => {
         });
         expect(booleanView?.outputDescriptions?.[branchId]).toBe('Seal = global.default.no');
         expect(booleanView?.configurationIssues).toEqual([]);
+        designer.conditionOperators.register('calendar:weekday', {
+            supports: (field) => field.format === 'date',
+            label: () => 'Is a weekday',
+            requiresValue: false,
+        });
+        node.config = {
+            branches: [{ id: branchId, label: 'Weekdays', groups: [[{ field: 'day', operator: 'calendar:weekday' }]] }],
+        };
+        const extensionView = designer.getNode(descriptor.key)?.view?.(node, (key) => key, {
+            ...business,
+            formSchema: '{"properties":{"day":{"type":"string","format":"date","title":"Departure"}}}',
+        });
+        expect(extensionView?.outputDescriptions?.[branchId]).toBe('Departure Is a weekday');
+        expect(extensionView?.configurationIssues).toEqual([]);
         expect(view?.outputLabels?.fallback).toBe('sw-approval-flow.condition.fallback');
     });
 });

@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import { createConditionRegistry } from './approval-condition-registry';
 import { conditionProblem } from './approval-condition-diagnostics';
 import type { ConditionField, ConditionRule } from './approval-condition.extension';
 
@@ -22,6 +23,6 @@ describe('condition diagnostics for the selected business form', () => {
         [{ field: 'departure', operator: 'on', value: '2028-02-29T00:00:00Z' }, 'invalidDate'],
         [{}, undefined],
     ])('checks a saved comparison or unfinished draft %j', (rule, expected) => {
-        expect(conditionProblem(rule, fields)).toBe(expected);
+        expect(conditionProblem(rule, fields, createConditionRegistry())).toBe(expected);
     });
 });
