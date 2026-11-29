@@ -80,6 +80,22 @@
                                                                     "settings": {
                                                                         "type": "object",
                                                                         "additionalProperties": true
+                                                                    },
+                                                                    "visibleWhen": {
+                                                                        "type": "object",
+                                                                        "required": [
+                                                                            "source",
+                                                                            "equals"
+                                                                        ],
+                                                                        "properties": {
+                                                                            "source": {
+                                                                                "type": "string",
+                                                                                "description": "Stable key of a boolean field in this form."
+                                                                            },
+                                                                            "equals": {
+                                                                                "type": "boolean"
+                                                                            }
+                                                                        }
                                                                     }
                                                                 }
                                                             }
@@ -94,7 +110,9 @@
                                                 "type": "object",
                                                 "required": [
                                                     "snippet",
-                                                    "icon"
+                                                    "icon",
+                                                    "illustration",
+                                                    "groupSnippet"
                                                 ],
                                                 "properties": {
                                                     "snippet": {
@@ -102,6 +120,17 @@
                                                     },
                                                     "icon": {
                                                         "type": "string"
+                                                    },
+                                                    "illustration": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "description": "Thumbnail path relative to the Administration assets base."
+                                                    },
+                                                    "groupSnippet": {
+                                                        "type": "string",
+                                                        "description": "Translation key for the palette group."
                                                     }
                                                 }
                                             }
@@ -251,6 +280,22 @@
                                                     "settings": {
                                                         "type": "object",
                                                         "additionalProperties": true
+                                                    },
+                                                    "visibleWhen": {
+                                                        "type": "object",
+                                                        "required": [
+                                                            "source",
+                                                            "equals"
+                                                        ],
+                                                        "properties": {
+                                                            "source": {
+                                                                "type": "string",
+                                                                "description": "Stable key of a boolean field in this form."
+                                                            },
+                                                            "equals": {
+                                                                "type": "boolean"
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }

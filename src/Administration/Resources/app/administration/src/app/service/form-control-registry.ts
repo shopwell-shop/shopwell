@@ -20,6 +20,7 @@ export interface PublishedSchema {
     properties?: Record<string, PublishedField>;
     required?: string[];
     'x-shopwell-layout'?: string[][];
+    'x-shopwell-visibility'?: { field: string; source: string; equals: boolean; required: boolean }[];
 }
 
 interface FormInput {
@@ -111,11 +112,29 @@ export default class FormControlRegistry {
 }
 
 /** @private */
-export function formRows(schema: PublishedSchema): string[][] {
+export function formRows(schema: PublishedSchema, hidden: Iterable<string> = []): string[][] {
     const remaining = new Set(Object.keys(schema.properties ?? {}));
+    for (const key of hidden) {
+        remaining.delete(key);
+    }
     const rows = (schema['x-shopwell-layout'] ?? [])
         .map((row) => row.filter((key) => remaining.delete(key)))
         .filter((row) => row.length > 0);
 
     return [...rows, ...Array.from(remaining, (key) => [key])];
+}
+
+/** @private */
+export function evaluateForm(schema: PublishedSchema, answers: Record<string, unknown>) {
+    const hidden = new Set<string>();
+    const required = new Set(schema.required);
+    for (const rule of schema['x-shopwell-visibility'] ?? []) {
+        if (hidden.has(rule.source) || answers[rule.source] !== rule.equals) {
+            hidden.add(rule.field);
+        } else if (rule.required) {
+            required.add(rule.field);
+        }
+    }
+
+    return { hidden, required };
 }

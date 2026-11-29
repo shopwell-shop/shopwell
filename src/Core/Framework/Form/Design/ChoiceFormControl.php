@@ -11,7 +11,7 @@ use Shopwell\Core\Framework\Log\Package;
 #[Package('framework')]
 final class ChoiceFormControl extends FormControl
 {
-    public function __construct(string $kind, string $icon, private readonly bool $multiple)
+    public function __construct(string $kind, string $icon, private readonly bool $multiple, ?string $illustration = null)
     {
         parent::__construct(
             $kind,
@@ -20,6 +20,8 @@ final class ChoiceFormControl extends FormControl
             ['type' => $multiple ? 'array' : 'string'],
             'sw-form-design-choice-preview',
             'sw-form-design-choice-settings',
+            illustration: $illustration,
+            groupSnippet: 'sw-form-design.groups.selection',
         );
     }
 

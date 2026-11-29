@@ -9,6 +9,7 @@ export default Shopwell.Component.wrapComponentConfig({
     template,
     props: {
         field: { type: Object as PropType<FormField | null>, default: null },
+        sources: { type: Array as PropType<{ value: string; label: string }[]>, default: () => [] },
         editable: { type: Boolean, required: true },
         label: { type: String, required: true },
         settingsComponent: { type: String, default: null },
@@ -19,6 +20,7 @@ export default Shopwell.Component.wrapComponentConfig({
         'label',
         'placeholder',
         'required',
+        'visibility',
         'arrange',
         'update:settings',
     ],

@@ -7,12 +7,10 @@ describe('form canvas field', () => {
             props: {
                 field: { key: 'cost', kind: 'integer', label: 'Cost', required: true },
                 type: 'integer',
-                dragGroup: 'form-test',
                 selected: false,
                 actions: ['earlier', 'remove'],
             },
             global: {
-                directives: { draggable: {} },
                 stubs: {
                     'mt-text-field': true,
                     'mt-icon': true,

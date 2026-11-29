@@ -4,11 +4,13 @@ import MtTabs from '@shopwell-ag/meteor-component-library/dist/esm/MtTabs';
 import MtSegmentedControl from '@shopwell-ag/meteor-component-library/dist/esm/MtSegmentedControl';
 import { useElementSize, useManualRefHistory } from '@vueuse/core';
 import { isAxiosError } from 'axios';
-import { changeLayout, layoutActions, locateField, moveField } from '../../form-layout';
-import type { FormDesign, FormField, LayoutAction } from '../../form-layout';
+import { changeLayout, layoutActions, locateField, placeField, visibilitySources } from '../../form-layout';
+import type { FieldPlacement, FormDesign, FormField, LayoutAction } from '../../form-layout';
 import type { FormCatalog } from '../../service/form-design.api.service';
 import template from './sw-form-design-editor.html.twig';
 import './sw-form-design-editor.scss';
+
+type DragSource = { control: string } | { field: string };
 
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
@@ -44,6 +46,8 @@ export default Shopwell.Component.wrapComponentConfig({
             revision: 0,
             saved: '',
             selected: '',
+            dragSource: null as DragSource | null,
+            dropPreview: null as FieldPlacement | 'end' | null,
             mobilePanel: null as 'fields' | 'settings' | null,
             inspectorOpen: true,
             device: 'desktop',
@@ -89,6 +93,11 @@ export default Shopwell.Component.wrapComponentConfig({
             return {
                 settingsComponent: this.field ? this.catalog?.controls[this.field.kind]?.settingsComponent : null,
                 field: this.field,
+                sources: visibilitySources(
+                    this.design?.rows.flat() ?? [],
+                    this.selected,
+                    (field) => this.fieldType(field.kind) === 'boolean',
+                ).map((field) => ({ value: field.key, label: field.label })),
                 label: this.field?.label ?? this.design?.name ?? '',
                 editable: this.editable,
                 shared: this.position && this.design ? this.design.rows[this.position.row].length > 1 : false,
@@ -125,6 +134,7 @@ export default Shopwell.Component.wrapComponentConfig({
             return !this.dirty || (!this.busy && window.confirm(this.$t('sw-form-design.discard')));
         },
         async load() {
+            this.endDrag();
             const sequence = ++this.loadSequence;
             this.busy = true;
             this.failed = false;
@@ -182,19 +192,29 @@ export default Shopwell.Component.wrapComponentConfig({
             this.clearHistory();
             this.selected = rows[0]?.[0]?.key ?? '';
         },
-        add(kind: string) {
-            if (!this.design || !this.catalog) {
+        place(source: DragSource, target: FieldPlacement | 'end') {
+            if (!this.design || !this.catalog || !this.editable) {
                 return;
             }
-            const field = {
-                key: `field_${Shopwell.Utils.createId()}`,
-                kind,
-                label: this.$t(this.catalog.palette[kind].snippet),
-                required: false,
-            };
-            this.design.rows.push([field]);
-            this.remember();
-            this.selectField(field.key, true);
+
+            const field =
+                'field' in source
+                    ? this.design.rows.flat().find((item) => item.key === source.field)
+                    : {
+                          key: `field_${Shopwell.Utils.createId()}`,
+                          kind: source.control,
+                          label: this.$t(this.catalog.palette[source.control].snippet),
+                          required: false,
+                      };
+            if (!field) {
+                return;
+            }
+            const rows = placeField(this.design.rows, field, target);
+            if (rows !== this.design.rows) {
+                this.design.rows = rows;
+                this.remember();
+                this.selectField(field.key, true);
+            }
         },
         arrange(action: LayoutAction) {
             if (!this.design || !this.position) {
@@ -207,14 +227,76 @@ export default Shopwell.Component.wrapComponentConfig({
                 this.selected = this.design.rows[Math.min(row, this.design.rows.length - 1)]?.[0]?.key ?? '';
             }
         },
-        move(source: string, target: string) {
-            if (!this.design || !this.editable || source === target) {
+        startDrag(event: DragEvent, source: DragSource) {
+            if (!this.editable || !event.dataTransfer) {
+                event.preventDefault();
                 return;
             }
 
-            this.design.rows = moveField(this.design.rows, source, target);
-            this.selected = source;
-            this.remember();
+            this.dragSource = source;
+            event.dataTransfer.effectAllowed = 'control' in source ? 'copy' : 'move';
+            event.dataTransfer.setData(
+                'application/x-shopwell-form-field',
+                'control' in source ? source.control : source.field,
+            );
+        },
+        previewField(event: DragEvent, field: FormField, row: FormField[]) {
+            const source = this.dragSource;
+            if (!source || ('field' in source && source.field === field.key)) {
+                this.dropPreview = null;
+                return;
+            }
+
+            const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+            const x = (event.clientX - rect.left) / rect.width;
+            const y = (event.clientY - rect.top) / rect.height;
+            const canPair = row.length === 1 || ('field' in source && row.some((item) => item.key === source.field));
+            let edge: FieldPlacement['edge'] = y < 0.5 ? 'above' : 'below';
+            if (this.desktopCanvas && canPair && y > 0.2 && y < 0.8) {
+                if (x < 0.25) {
+                    edge = 'left';
+                } else if (x > 0.75) {
+                    edge = 'right';
+                }
+            }
+            this.previewDrop(event, { anchor: field.key, edge });
+        },
+        previewRowGap(event: DragEvent) {
+            if (!this.dragSource) {
+                return;
+            }
+
+            const body = event.currentTarget as HTMLElement;
+            const next = Array.from(body.querySelectorAll<HTMLElement>('[data-first-field]')).find(
+                (row) => row.getBoundingClientRect().top > event.clientY,
+            );
+            const anchor = next?.dataset.firstField;
+            this.previewDrop(event, anchor ? { anchor, edge: 'above' } : 'end');
+        },
+        previewDrop(event: DragEvent, target: FieldPlacement | 'end') {
+            if (!this.dragSource || !this.editable) {
+                return;
+            }
+            event.preventDefault();
+            this.dropPreview = target;
+            if (event.dataTransfer) {
+                event.dataTransfer.dropEffect = 'control' in this.dragSource ? 'copy' : 'move';
+            }
+        },
+        leaveTarget(event: DragEvent) {
+            if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
+                this.dropPreview = null;
+            }
+        },
+        drop() {
+            if (this.dragSource && this.dropPreview) {
+                this.place(this.dragSource, this.dropPreview);
+            }
+            this.endDrag();
+        },
+        endDrag() {
+            this.dragSource = null;
+            this.dropPreview = null;
         },
         selectField(key: string, scroll = false) {
             this.inspectorOpen = true;
@@ -255,6 +337,16 @@ export default Shopwell.Component.wrapComponentConfig({
         setPlaceholder(placeholder: string) {
             if (this.field) {
                 this.field.placeholder = placeholder;
+                this.remember();
+            }
+        },
+        setVisibility(condition: FormField['visibleWhen']) {
+            if (this.field) {
+                if (condition) {
+                    this.field.visibleWhen = condition;
+                } else {
+                    delete this.field.visibleWhen;
+                }
                 this.remember();
             }
         },

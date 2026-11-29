@@ -1,6 +1,6 @@
 /** @sw-package framework */
 import { isAxiosError } from 'axios';
-import { formRows, type PublishedField } from 'src/app/service/form-control-registry';
+import { evaluateForm, formRows, type PublishedField } from 'src/app/service/form-control-registry';
 import type { ActiveApprovalForm, ApprovalFormEntry } from '../../service/approval-flow.api.service';
 import template from './sw-approval-flow-submit.html.twig';
 import './sw-approval-flow-submit.scss';
@@ -40,13 +40,15 @@ export default Shopwell.Component.wrapComponentConfig({
                 return [];
             }
 
-            return formRows(schema).map((row) =>
+            const { hidden, required } = evaluateForm(schema, this.values);
+
+            return formRows(schema, hidden).map((row) =>
                 row.map((key) => {
                     const field = properties[key];
                     return {
                         key,
                         label: this.fieldLabel(key, field),
-                        required: schema.required?.includes(key) ?? false,
+                        required: required.has(key),
                         placeholder: field['x-shopwell-placeholder'],
                         input: this.formControlRegistry.getInput(field),
                     };
@@ -111,6 +113,11 @@ export default Shopwell.Component.wrapComponentConfig({
                 delete this.values[key];
             } else {
                 this.values[key] = value;
+            }
+            if (this.form) {
+                for (const field of evaluateForm(this.form.schema, this.values).hidden) {
+                    delete this.values[field];
+                }
             }
             this.error = '';
             this.detail = '';

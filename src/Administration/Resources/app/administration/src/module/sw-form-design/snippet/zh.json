@@ -20,12 +20,19 @@
         "properties": "字段设置",
         "label": "字段名称",
         "required": "必填",
+        "searchControls": "搜索控件",
+        "noControls": "未找到匹配的控件",
+        "dropField": "拖动控件到此处",
         "emptyCanvas": "添加第一个字段",
         "saved": "草稿已保存",
         "published": "已发布第 {revision} 版",
         "conflict": "草稿已被其他人修改，请重新打开后再编辑。",
         "saveError": "保存失败，请检查字段名称和布局。",
         "release": "已发布版本",
+        "groups": {
+            "input": "输入字段",
+            "selection": "选择字段"
+        },
         "controls": {
             "string": "文本",
             "integer": "整数",
@@ -71,6 +78,12 @@
             "remove": "删除「{name}」",
             "choose": "请选择",
             "empty": "至少添加一个选项"
+        },
+        "visibility": {
+            "source": "显示条件",
+            "always": "始终显示",
+            "answer": "回答为以下值时显示",
+            "required": "显示时必填"
         }
     },
     "sw-privileges": {

@@ -10,6 +10,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
 use Shopwell\Core\Framework\Context;
+use Shopwell\Core\Framework\Form\FormAnswers;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Util\CanonicalJson;
 use Shopwell\Core\Framework\Util\Hasher;
@@ -68,30 +69,33 @@ class ApprovalFormSubmissionService
     public function submit(string $type, string $version, string $bindingId, string $submissionId, #[\SensitiveParameter] \stdClass $values, Context $context): ApprovalRequestEntity
     {
         $this->formEntries->get($type, $version);
-        try {
-            $formJson = CanonicalJson::encode($values);
-        } catch (\JsonException $exception) {
-            throw ApprovalFlowException::invalidRequestForm('/values', 'Form values must be representable as JSON.', $exception);
-        }
-        $revision = Hasher::hash($version . ':' . $formJson, 'sha256');
-
         // A new submission has no request row to lock yet.
         $lock = $this->locks->createLock('approval-form-' . $type . '-' . $submissionId);
         $lock->acquire(true);
         try {
-            return $this->store->transactional(function () use ($type, $version, $bindingId, $submissionId, $formJson, $revision, $context): ApprovalRequestEntity {
+            return $this->store->transactional(function () use ($type, $version, $bindingId, $submissionId, $values, $context): ApprovalRequestEntity {
                 $request = $this->requests->find($type, $submissionId, 1, $context);
+                if ($request !== null && $request->getBindingId() !== $bindingId) {
+                    throw ApprovalFlowException::formSubmissionConflict($submissionId);
+                }
+
+                $binding = $request === null ? $this->bindings->activeForSubmission($type) : $this->bindings->findById($bindingId, $context);
+                if ($binding === null || $binding->getId() !== $bindingId || $binding->getBusinessVersion() !== $version) {
+                    throw ApprovalFlowException::formBindingChanged($type);
+                }
+
+                try {
+                    $formJson = CanonicalJson::encode(FormAnswers::visible($values, $binding->getFormSchema()));
+                } catch (\JsonException $exception) {
+                    throw ApprovalFlowException::invalidRequestForm('/values', 'Form values must be representable as JSON.', $exception);
+                }
+                $revision = Hasher::hash($version . ':' . $formJson, 'sha256');
                 if ($request !== null) {
-                    if ($request->getBindingId() !== $bindingId || $request->getBusinessRevision() !== $revision) {
+                    if ($request->getBusinessRevision() !== $revision) {
                         throw ApprovalFlowException::formSubmissionConflict($submissionId);
                     }
 
                     return $request;
-                }
-
-                $binding = $this->bindings->activeForSubmission($type);
-                if ($binding->getId() !== $bindingId || $binding->getBusinessVersion() !== $version) {
-                    throw ApprovalFlowException::formBindingChanged($type);
                 }
 
                 // The submit action authorizes this guarded request write and retains the employee identity.

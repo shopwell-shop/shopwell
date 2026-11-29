@@ -112,6 +112,11 @@ class ApprovalBindingStore
         });
     }
 
+    public function findById(string $id, Context $context): ?ApprovalBindingEntity
+    {
+        return $this->bindings->search(new Criteria([$id]), $context)->first();
+    }
+
     public function read(string $type, int $revision, Context $context): ApprovalBindingEntity
     {
         $criteria = (new Criteria())->addFilter(new EqualsFilter('businessType', $type), new EqualsFilter('revision', $revision));

@@ -20,6 +20,8 @@ class FormControl
         public readonly array $schema,
         public readonly ?string $previewComponent = null,
         public readonly ?string $settingsComponent = null,
+        public readonly ?string $illustration = null,
+        public readonly string $groupSnippet = 'sw-form-design.groups.input',
     ) {
     }
 

@@ -14,10 +14,27 @@
             :disabled="!editable"
             @update:model-value="$emit('placeholder', $event)"
         />
+        <mt-select
+            v-if="field && sources.length"
+            :model-value="field.visibleWhen?.source"
+            :options="sources"
+            :label="$t('sw-form-design.visibility.source')"
+            :placeholder="$t('sw-form-design.visibility.always')"
+            :disabled="!editable"
+            @update:model-value="$emit('visibility', $event ? { source: $event, equals: field.visibleWhen?.equals ?? true } : undefined)"
+        />
+        <sw-boolean-select
+            v-if="field?.visibleWhen"
+            :model-value="field.visibleWhen.equals"
+            :label="$t('sw-form-design.visibility.answer')"
+            :hide-clearable-button="true"
+            :disabled="!editable"
+            @update:model-value="$emit('visibility', { source: field.visibleWhen.source, equals: $event })"
+        />
         <mt-switch
             v-if="field"
             :model-value="field.required"
-            :label="$t('sw-form-design.required')"
+            :label="$t(field.visibleWhen ? 'sw-form-design.visibility.required' : 'sw-form-design.required')"
             :disabled="!editable"
             @update:model-value="$emit('required', $event)"
         />

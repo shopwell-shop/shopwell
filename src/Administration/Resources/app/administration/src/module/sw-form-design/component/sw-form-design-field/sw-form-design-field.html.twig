@@ -3,6 +3,9 @@
     class="sw-form-design-editor__field"
     :class="{ 'is-selected': selected }"
 >
+    <span class="sw-form-design-editor__grip" aria-hidden="true">
+        <mt-icon name="regular-grip-vertical-s" size="14px" decorative />
+    </span>
     <div
         v-if="desktop || previewComponent"
         class="sw-form-design-editor__desktop-control"
@@ -58,17 +61,6 @@
         v-if="selected && actions.length"
         class="sw-form-design-editor__field-tools"
     >
-        <span
-            v-draggable="{ dragGroup, data: field.key }"
-            class="sw-form-design-editor__grip"
-            :title="$t('sw-form-design.drag')"
-        >
-            <mt-icon
-                name="regular-grip-vertical-s"
-                size="14px"
-                decorative
-            />
-        </span>
         <mt-button
             v-for="action in actions"
             :key="action"

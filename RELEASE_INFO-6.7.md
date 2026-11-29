@@ -167,12 +167,15 @@ Extensions can narrow the eligible targets using `ApprovalReturnTargetsEvent`.
 ### Design and publish forms in Administration
 
 Open **Approvals → Form design** to copy a template, edit fields and publish the saved revision.
+Registered form controls can supply a palette thumbnail through the `FormControl` constructor’s `illustration` asset path and choose a translated section with `groupSnippet`.
 The editor reads drafts through the `form_draft` repository and uses separate `form_design:edit` and `form_design:publish` privileges.
 Each published form revision is selectable by name and version on an approval start node.
 Activate the flow release to enable employee submissions through the form’s default entry.
 Employees with the approval creator role can start an active form from **My approvals**.
 Plugins can register an input for a published field with `Shopwell.Service('formControlRegistry').registerInput(kind, field => ({ component, props }))`.
 The component receives its label, required state, disabled state and model value and emits `update:modelValue`.
+Fields can use a yes/no answer to control visibility by stable field key.
+A conditional field can be required while visible, and hidden answers are removed before submission.
 Single and multiple choice fields keep stable option values when their labels change.
 Approval details display the selected labels from the request’s frozen form version.
 Condition branches can match a selected or unselected option by its stable value on single and multiple choice fields.

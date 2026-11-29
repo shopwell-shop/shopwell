@@ -21,6 +21,10 @@ class FormDesignControllerTest extends TestCase
         $browser->request('GET', '/api/_action/form-design/catalog');
         static::assertSame(200, $browser->getResponse()->getStatusCode());
         $catalog = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame('sw-form-design.groups.selection', $catalog['palette']['multiChoice']['groupSnippet']);
+        static::assertStringEndsWith('/form-multi-choice.svg', $catalog['palette']['multiChoice']['illustration']);
+        static::assertSame('sw-form-design.groups.input', $catalog['palette']['integer']['groupSnippet']);
+        static::assertStringEndsWith('/form-integer.svg', $catalog['palette']['integer']['illustration']);
         $design = ['name' => 'My transfer', 'rows' => $catalog['templates'][0]['rows']];
         $id = Uuid::randomHex();
         $path = '/api/_action/form-design/' . $id;

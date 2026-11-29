@@ -103,6 +103,7 @@ class ApprovalFormControllerTest extends TestCase
             [['key' => 'category', 'kind' => 'singleChoice', 'label' => 'Category', 'required' => true, 'settings' => $options]],
             [['key' => 'departure', 'kind' => 'date', 'label' => 'Departure', 'required' => false]],
             [['key' => 'requiresSeal', 'kind' => 'boolean', 'label' => 'Requires seal', 'required' => false]],
+            [['key' => 'sealNotes', 'kind' => 'string', 'label' => 'Seal notes', 'required' => true, 'visibleWhen' => ['source' => 'requiresSeal', 'equals' => true]]],
             [['key' => 'days', 'kind' => 'number', 'label' => 'Days', 'required' => false]],
             [['key' => 'categories', 'kind' => 'multiChoice', 'label' => 'Categories', 'required' => false, 'settings' => $options]],
         ]];
@@ -149,6 +150,8 @@ class ApprovalFormControllerTest extends TestCase
         $submit = $path . '/submissions/' . Uuid::randomHex();
         foreach ([
             ['category' => 'other'],
+            ['category' => 'annual', 'requiresSeal' => true],
+            ['category' => 'annual', 'requiresSeal' => true, 'sealNotes' => ''],
             ['category' => 'annual', 'categories' => ['annual', 'annual']],
             ['category' => 'annual', 'requiresSeal' => 'false'],
             ['category' => 'annual', 'requiresSeal' => 0],
@@ -157,9 +160,11 @@ class ApprovalFormControllerTest extends TestCase
             static::assertSame(422, $employee->getResponse()->getStatusCode());
         }
         $values = ['category' => 'annual', 'categories' => ['medical', 'annual']];
-        $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $values]);
+        $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $values + ['sealNotes' => 'Hidden answer']]);
         static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
         $receipt = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $values]);
+        static::assertSame($receipt, json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR));
         $employee->request('GET', '/api/_action/approval-flow/requests/' . $receipt['requestId']);
         $detail = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         static::assertEquals($values, $detail['form']);
@@ -169,7 +174,7 @@ class ApprovalFormControllerTest extends TestCase
             [['categories' => ['medical']], 'seal-review'],
             [['categories' => ['unpaid']], 'missing-review'],
             [['days' => 0], 'provided-review'],
-            [['requiresSeal' => true], 'seal-review'],
+            [['requiresSeal' => true, 'sealNotes' => 'Original needed'], 'seal-review'],
             [['requiresSeal' => false], 'standard-review'],
             [['days' => 2.499], 'provided-review'],
             [['days' => 2.5], 'review'],

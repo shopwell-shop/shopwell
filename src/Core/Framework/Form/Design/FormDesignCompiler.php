@@ -29,6 +29,7 @@ class FormDesignCompiler
         $properties = [];
         $layout = [];
         $required = [];
+        $visibility = [];
         foreach ($rows as $row) {
             if (!\is_array($row) || !array_is_list($row) || $row === []) {
                 throw FormException::invalidDesign('Each row must contain fields.');
@@ -54,6 +55,9 @@ class FormDesignCompiler
                     }
                     $properties[$key]->{'x-shopwell-placeholder'} = $field['placeholder'];
                 }
+                if (\array_key_exists('visibleWhen', $field)) {
+                    $visibility[$key] = $field['visibleWhen'];
+                }
                 $keys[] = $key;
                 if ($field['required']) {
                     $required[] = $key;
@@ -76,8 +80,9 @@ class FormDesignCompiler
             'title' => $name,
             'additionalProperties' => false,
             'properties' => (object) $properties,
-            'required' => $required,
+            'required' => array_values(array_diff($required, array_keys($visibility))),
             'x-shopwell-layout' => $layout,
+            ...FormVisibilityCompiler::compile($visibility, $properties, $required),
         ], \JSON_THROW_ON_ERROR));
     }
 }

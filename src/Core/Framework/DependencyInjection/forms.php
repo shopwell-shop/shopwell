@@ -19,6 +19,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
 
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
+    $illustrations = '/administration/administration/static/img/experience-studio/element-icons/form-';
     $controls = [
         'string' => ['regular-align-left', ['type' => 'string']],
         'integer' => ['regular-hashtag', ['type' => 'integer']],
@@ -30,13 +31,15 @@ return static function (ContainerConfigurator $container): void {
     foreach ($controls as $type => [$icon, $schema]) {
         $services->set('form.control.' . $type, FormControl::class)
             ->args([$type, 'sw-form-design.controls.' . $type, $icon, $schema])
+            ->arg('$illustration', $illustrations . $type . '.svg')
+            ->arg('$groupSnippet', $type === 'boolean' ? 'sw-form-design.groups.selection' : 'sw-form-design.groups.input')
             ->tag('shopwell.form.control');
     }
 
     $services->set('form.control.singleChoice', ChoiceFormControl::class)
-        ->args(['singleChoice', 'regular-circle', false])->tag('shopwell.form.control');
+        ->args(['singleChoice', 'regular-circle', false, $illustrations . 'single-choice.svg'])->tag('shopwell.form.control');
     $services->set('form.control.multiChoice', ChoiceFormControl::class)
-        ->args(['multiChoice', 'regular-check-square', true])->tag('shopwell.form.control');
+        ->args(['multiChoice', 'regular-check-square', true, $illustrations . 'multi-choice.svg'])->tag('shopwell.form.control');
 
     $services->set(FormDraftDefinition::class)->tag('shopwell.entity.definition');
     $services->set(FormDesignCatalog::class)->args([tagged_iterator('shopwell.form.template', 'label'), tagged_iterator('shopwell.form.control')]);

@@ -5190,6 +5190,14 @@
                 "sw_form_design_choice_settings"
             ]
         },
+        "sw-form-design-control-palette": {
+            "file": "module/sw-form-design/component/sw-form-design-control-palette",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_control_palette"
+            ]
+        },
         "sw-form-design-editor": {
             "file": "module/sw-form-design/page/sw-form-design-editor",
             "visibility": "private",

@@ -18,6 +18,7 @@ props
   rowAction?: LayoutAction  default=undefined  [private]
   settingsComponent?: string  default=null  [private]
   shared: boolean  [private]
+  sources?: { value: string; label: string }[]  default=factory  [private]
 
 emits
   arrange(...args: any[])  [private]
@@ -25,6 +26,7 @@ emits
   placeholder(...args: any[])  [private]
   required(...args: any[])  [private]
   update:settings(...args: any[])  [private]
+  visibility(...args: any[])  [private]
 
 blocks
   sw_form_design_settings  [private]

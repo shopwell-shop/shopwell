@@ -1,0 +1,45 @@
+{% block sw_form_design_control_palette %}
+<section class="sw-form-design-control-palette">
+    <mt-search
+        v-model="searchTerm"
+        size="small"
+        :placeholder="$t('sw-form-design.searchControls')"
+        :aria-label="$t('sw-form-design.searchControls')"
+    />
+    <section
+        v-for="group in groups"
+        :key="group.snippet"
+        class="sw-form-design-control-palette__group"
+    >
+        <h4>{{ $t(group.snippet) }}</h4>
+        <div class="sw-form-design-control-palette__grid">
+            <mt-button
+                v-for="item in group.items"
+                :key="item.kind"
+                class="sw-form-design-control-palette__card"
+                variant="tertiary"
+                :disabled="disabled"
+                :draggable="allowDrag && !disabled"
+                :aria-label="item.label"
+                @dragstart="$emit('drag-start', $event, item.kind)"
+                @click="$emit('select', item.kind)"
+            >
+                <span class="sw-form-design-control-palette__art">
+                    <img
+                        v-if="item.illustration && !failedIllustrations.has(item.illustration)"
+                        :src="item.illustration"
+                        width="200"
+                        height="128"
+                        alt=""
+                        draggable="false"
+                        @error="failedIllustrations.add(item.illustration)"
+                    >
+                    <mt-icon v-else :name="item.icon" size="32px" decorative />
+                </span>
+                <span class="sw-form-design-control-palette__label">{{ item.label }}</span>
+            </mt-button>
+        </div>
+    </section>
+    <p v-if="!groups.length" role="status">{{ $t('sw-form-design.noControls') }}</p>
+</section>
+{% endblock %}

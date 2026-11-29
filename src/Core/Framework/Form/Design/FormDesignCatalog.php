@@ -9,7 +9,7 @@ use Shopwell\Core\Framework\Log\Package;
 /**
  * @internal
  *
- * @phpstan-type Field array{key: string, kind: string, label: string, required: bool, settings?: array<string, mixed>}
+ * @phpstan-type Field array{key: string, kind: string, label: string, required: bool, visibleWhen?: array{source: string, equals: bool}, settings?: array<string, mixed>}
  * @phpstan-type Template array{id: string, name: string, snippet: ?string, rows: list<list<Field>>}
  */
 #[Package('framework')]
@@ -21,7 +21,7 @@ class FormDesignCatalog
     private array $controls = [];
 
     /**
-     * @var array<string, array{snippet: string, icon: string}>
+     * @var array<string, array{snippet: string, icon: string, illustration: ?string, groupSnippet: string}>
      */
     private array $palette = [];
 
@@ -47,7 +47,12 @@ class FormDesignCatalog
             }
             $this->blueprints[$control->kind] = $control;
             $this->controls[$control->kind] = (object) [...$control->schema, 'x-shopwell-control' => $control->kind];
-            $this->palette[$control->kind] = ['snippet' => $control->labelSnippet, 'icon' => $control->icon];
+            $this->palette[$control->kind] = [
+                'snippet' => $control->labelSnippet,
+                'icon' => $control->icon,
+                'illustration' => $control->illustration,
+                'groupSnippet' => $control->groupSnippet,
+            ];
         }
 
         foreach ($templates as $label => $template) {
@@ -55,6 +60,7 @@ class FormDesignCatalog
             if (!$schema instanceof \stdClass || !($schema->properties ?? null) instanceof \stdClass || !\is_array($schema->{'x-shopwell-layout'} ?? null)) {
                 throw FormException::invalidDesign('A template needs properties and a row layout: ' . $template->id);
             }
+            $visibility = array_column($schema->{'x-shopwell-visibility'} ?? [], null, 'field');
             $rows = [];
             foreach ($schema->{'x-shopwell-layout'} as $keys) {
                 $row = [];
@@ -65,6 +71,11 @@ class FormDesignCatalog
                     }
                     $kind = $template->id . '#' . $key;
                     $item = ['key' => $key, 'kind' => $kind, 'label' => $property->title, 'required' => \in_array($key, $schema->required ?? [], true)];
+                    $rule = $visibility[$key] ?? null;
+                    if ($rule instanceof \stdClass) {
+                        $item['visibleWhen'] = ['source' => $rule->source, 'equals' => $rule->equals];
+                        $item['required'] = $rule->required;
+                    }
                     if (isset($property->{'x-shopwell-settings'})) {
                         $item['settings'] = json_decode(json_encode($property->{'x-shopwell-settings'}, \JSON_THROW_ON_ERROR), true, flags: \JSON_THROW_ON_ERROR);
                     }
@@ -94,7 +105,7 @@ class FormDesignCatalog
     }
 
     /**
-     * @return array<string, array{snippet: string, icon: string}>
+     * @return array<string, array{snippet: string, icon: string, illustration: ?string, groupSnippet: string}>
      */
     public function palette(): array
     {

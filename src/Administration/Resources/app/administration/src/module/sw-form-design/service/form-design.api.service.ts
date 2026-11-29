@@ -7,7 +7,7 @@ import type { FormDesign } from '../form-layout';
 /** @private */
 export interface FormCatalog {
     templates: (FormDesign & { id: string; snippet: string | null })[];
-    palette: Record<string, { snippet: string; icon: string }>;
+    palette: Record<string, { snippet: string; icon: string; illustration: string | null; groupSnippet: string }>;
     controls: Record<
         string,
         {

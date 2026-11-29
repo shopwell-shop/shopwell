@@ -10,7 +10,6 @@ export default Shopwell.Component.wrapComponentConfig({
     props: {
         field: { type: Object as PropType<FormField>, required: true },
         type: { type: String, required: true },
-        dragGroup: { type: String, required: true },
         previewComponent: { type: String, default: null },
         desktop: { type: Boolean, default: false },
         selected: { type: Boolean, required: true },

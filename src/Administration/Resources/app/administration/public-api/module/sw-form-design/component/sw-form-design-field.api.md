@@ -14,7 +14,6 @@ component sw-form-design-field  private  ts  [private]
 props
   actions: LayoutAction[]  [private]
   desktop?: boolean  default=false  [private]
-  dragGroup: string  [private]
   field: FormField  [private]
   previewComponent?: string  default=null  [private]
   selected: boolean  [private]

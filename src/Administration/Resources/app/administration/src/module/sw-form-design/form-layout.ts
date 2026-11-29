@@ -6,6 +6,7 @@ export interface FormField {
     label: string;
     kind: string;
     required: boolean;
+    visibleWhen?: { source: string; equals: boolean };
     placeholder?: string;
     settings?: Record<string, unknown>;
 }
@@ -14,6 +15,29 @@ export interface FormField {
 export interface FormDesign {
     name: string;
     rows: FormField[][];
+}
+
+/** @private */
+export function visibilitySources(fields: FormField[], target: string, isBoolean: (field: FormField) => boolean) {
+    const byKey = new Map(fields.map((field) => [field.key, field]));
+
+    return fields.filter((field) => {
+        if (!isBoolean(field)) {
+            return false;
+        }
+
+        const visited = new Set([target]);
+        let source: FormField | undefined = field;
+        while (source) {
+            if (visited.has(source.key)) {
+                return false;
+            }
+            visited.add(source.key);
+            source = source.visibleWhen && byKey.get(source.visibleWhen.source);
+        }
+
+        return true;
+    });
 }
 
 type Position = { row: number; column: number };
@@ -50,7 +74,9 @@ export function layoutActions(rows: FormField[][], { row, column }: Position): L
         actions.push('split');
     }
 
-    return [...actions, 'remove'];
+    const referenced = rows.some((group) => group.some((field) => field.visibleWhen?.source === fields[column].key));
+
+    return referenced ? actions : [...actions, 'remove'];
 }
 
 /** @private */
@@ -86,22 +112,45 @@ export function changeLayout(rows: FormField[][], position: Position, action: La
 }
 
 /** @private */
-export function moveField(rows: FormField[][], source: string, target: string): FormField[][] {
-    const fields = rows.flat();
-    const from = fields.findIndex((field) => field.key === source);
-    const to = fields.findIndex((field) => field.key === target);
-    if (from < 0 || to < 0 || from === to) {
+export type FieldPlacement = { anchor: string; edge: 'above' | 'below' | 'left' | 'right' };
+
+/** @private */
+export function placeField(rows: FormField[][], field: FormField, placement: FieldPlacement | 'end'): FormField[][] {
+    if (placement !== 'end' && placement.anchor === field.key) {
         return rows;
     }
 
-    const [field] = fields.splice(from, 1);
-    fields.splice(to, 0, field);
+    const next = rows.map((row) => row.filter((item) => item.key !== field.key)).filter((row) => row.length);
+    if (placement === 'end') {
+        next.push([field]);
+    } else {
+        const position = locateField(next, placement.anchor);
+        if (!position) {
+            return rows;
+        }
+        const { row } = position;
+        switch (placement.edge) {
+            case 'above':
+                next.splice(row, 0, [field]);
+                break;
+            case 'below':
+                next.splice(row + 1, 0, [field]);
+                break;
+            case 'left':
+            case 'right':
+                if (next[row].length !== 1) {
+                    return rows;
+                }
+                next[row].splice(placement.edge === 'left' ? 0 : 1, 0, field);
+                break;
+        }
+    }
 
-    // Moving a field changes the reading order while retaining the authored column widths.
-    let offset = 0;
-    return rows.map((row) => {
-        const group = fields.slice(offset, offset + row.length);
-        offset += row.length;
-        return group;
-    });
+    const unchanged =
+        rows.length === next.length &&
+        rows.every(
+            (row, index) => row.length === next[index].length && row.every((item, column) => item === next[index][column]),
+        );
+
+    return unchanged ? rows : next;
 }

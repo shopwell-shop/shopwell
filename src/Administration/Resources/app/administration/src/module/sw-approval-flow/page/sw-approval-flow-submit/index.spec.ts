@@ -88,6 +88,37 @@ describe('employee form submission', () => {
         expect(service.submitForm).toHaveBeenCalledWith(entry, expect.any(String), 'binding', {});
     });
 
+    it('requires visible answers and clears them when an upstream answer changes', async () => {
+        const { wrapper, service } = await openForm({
+            properties: {
+                notes: { type: 'string', title: 'Seal notes' },
+                original: { type: 'boolean', title: 'Original' },
+                seal: { type: 'boolean', title: 'Seal' },
+            },
+            'x-shopwell-visibility': [
+                { field: 'original', source: 'seal', equals: true, required: false },
+                { field: 'notes', source: 'original', equals: false, required: true },
+            ],
+        });
+        const seal = wrapper.get('select[aria-label="Seal"]');
+        expect(wrapper.find('input').exists()).toBe(false);
+        await seal.setValue('true');
+        await wrapper.get('select[aria-label="Original"]').setValue('false');
+        await wrapper.get('button').trigger('click');
+        expect(wrapper.get('[role="alert"]').text()).toContain('Seal notes');
+        expect(service.submitForm).not.toHaveBeenCalled();
+        await wrapper.get('input').setValue('Internal copy');
+        await seal.setValue('false');
+        expect(wrapper.find('input').exists()).toBe(false);
+        await seal.setValue('true');
+        expect(wrapper.find('input').exists()).toBe(false);
+        await wrapper.get('select[aria-label="Original"]').setValue('false');
+        expect(wrapper.get('input').element.value).toBe('');
+        await seal.setValue('false');
+        await wrapper.get('button').trigger('click');
+        expect(service.submitForm).toHaveBeenCalledWith(entry, expect.any(String), 'binding', { seal: false });
+    });
+
     it('requires an explicit reload when the flow binding changes', async () => {
         const { wrapper, service } = await openForm();
         service.submitForm.mockRejectedValueOnce({ isAxiosError: true, response: { status: 409 } });

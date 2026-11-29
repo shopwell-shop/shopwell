@@ -60,35 +60,40 @@
                 class="sw-form-design-editor__templates"
             >
                 <h3>{{ $t('sw-form-design.choose') }}</h3>
-                <mt-button
-                    variant="secondary"
-                    @click="create()"
-                >
-                    <mt-icon
-                        name="regular-plus-s"
-                        size="16px"
-                        decorative
-                    />
-                    {{ $t('sw-form-design.blank') }}
-                </mt-button>
-                <mt-button
-                    v-for="item in catalog.templates"
-                    :key="item.id"
-                    variant="secondary"
-                    @click="create(item)"
-                >
-                    <mt-icon
-                        name="regular-file-text"
-                        size="16px"
-                        decorative
-                    />
-                    {{ item.snippet ? $t(item.snippet) : item.name }}
-                </mt-button>
+                <div class="sw-form-design-editor__template-grid">
+                    <mt-button
+                        variant="secondary"
+                        @click="create()"
+                    >
+                        <span class="sw-form-design-editor__template-preview is-blank" aria-hidden="true">
+                            <mt-icon name="regular-plus-s" size="24px" decorative />
+                        </span>
+                        <span class="sw-form-design-editor__template-name">{{ $t('sw-form-design.blank') }}</span>
+                    </mt-button>
+                    <mt-button
+                        v-for="item in catalog.templates"
+                        :key="item.id"
+                        variant="secondary"
+                        @click="create(item)"
+                    >
+                        <span class="sw-form-design-editor__template-preview" aria-hidden="true">
+                            <span class="sw-form-design-editor__template-page">
+                                <span v-for="(row, index) in item.rows.slice(0, 3)" :key="index">
+                                    <i v-for="column in row" :key="column.key"></i>
+                                </span>
+                            </span>
+                        </span>
+                        <span class="sw-form-design-editor__template-name">
+                            {{ item.snippet ? $t(item.snippet) : item.name }}
+                        </span>
+                    </mt-button>
+                </div>
             </section>
             <div
                 v-else-if="design"
                 class="sw-form-design-editor__workspace"
-                :class="{ 'is-compact': compact }"
+                :class="{ 'is-compact': compact, 'is-dragging': dragSource }"
+                @dragend="endDrag"
             >
                 <nav class="sw-form-design-editor__mobile-tools">
                     <mt-button
@@ -134,30 +139,14 @@
                         v-else
                         class="sw-form-design-editor__panel-heading"
                     >{{ $t('sw-form-design.outline') }}</h3>
-                    <section
-                        v-if="libraryTab === 'palette' && acl.can('form_design.editor')"
-                        class="sw-form-design-editor__library-content"
-                    >
-                        <h4>{{ $t('sw-form-design.fields') }}</h4>
-                        <div class="sw-form-design-editor__palette">
-                            <mt-button
-                                v-for="(control, kind) in catalog?.palette"
-                                :key="kind"
-                                variant="tertiary"
-                                :disabled="busy"
-                                @click="add(kind)"
-                            >
-                                <span class="sw-form-design-editor__tile">
-                                    <mt-icon
-                                        :name="control.icon"
-                                        size="16px"
-                                        decorative
-                                    />
-                                    {{ $t(control.snippet) }}
-                                </span>
-                            </mt-button>
-                        </div>
-                    </section>
+                    <sw-form-design-control-palette
+                        v-if="libraryTab === 'palette' && catalog && acl.can('form_design.editor')"
+                        :controls="catalog.palette"
+                        :disabled="busy"
+                        :allow-drag="editable && !compact"
+                        @select="place({ control: $event }, 'end')"
+                        @drag-start="(event, kind) => startDrag(event, { control: kind })"
+                    />
                     <section
                         v-else
                         class="sw-form-design-editor__library-content"
@@ -244,6 +233,9 @@
                     </div>
                     <article class="sw-form-design-editor__sheet">
                         <header class="sw-form-design-editor__heading">
+                            <span class="sw-form-design-editor__document-icon" aria-hidden="true">
+                                <mt-icon name="regular-file-text" size="22px" decorative />
+                            </span>
                             <div class="sw-form-design-editor__document-title">
                                 <h3>{{ design.name }}</h3>
                                 <span>{{ $t('sw-form-design.fieldCount', design.rows.flat().length) }}</span>
@@ -263,19 +255,32 @@
                                 />
                             </mt-button>
                         </header>
-                        <div class="sw-form-design-editor__body">
+                        <div
+                            class="sw-form-design-editor__body"
+                            @dragover.self="previewRowGap"
+                            @dragleave.self="leaveTarget"
+                            @drop.self.prevent="drop"
+                        >
                             <div
                                 v-for="row in design.rows"
                                 :key="row[0].key"
                                 class="sw-form-design-editor__row"
+                                :data-first-field="row[0].key"
+                                @dragover.self="previewField($event, row[0], row)"
+                                @dragleave.self="leaveTarget"
+                                @drop.self.prevent="drop"
                             >
                                 <sw-form-design-field
                                     v-for="item in row"
                                     :key="item.key"
-                                    v-droppable="{ dragGroup: draftId, data: item.key, onDrop: move }"
+                                    :draggable="editable && !compact"
+                                    :data-drop-edge="dropPreview && dropPreview !== 'end' && dropPreview.anchor === item.key ? dropPreview.edge : null"
+                                    @dragstart="startDrag($event, { field: item.key })"
+                                    @dragover="previewField($event, item, row)"
+                                    @dragleave="leaveTarget"
+                                    @drop.prevent.stop="drop"
                                     :field="item"
                                     :preview-component="catalog?.controls[item.kind]?.previewComponent"
-                                    :drag-group="draftId"
                                     :desktop="desktopCanvas"
                                     :type="fieldType(item.kind)"
                                     :selected="selected === item.key"
@@ -284,8 +289,19 @@
                                     @arrange="arrange"
                                 />
                             </div>
+                            <div
+                                v-if="editable && !compact"
+                                class="sw-form-design-editor__drop-area"
+                                :class="{ 'is-empty': !design.rows.length, 'is-active': dropPreview === 'end' }"
+                                @dragover="previewDrop($event, 'end')"
+                                @dragleave="leaveTarget"
+                                @drop.prevent.stop="drop"
+                            >
+                                <mt-icon name="regular-plus-s" size="16px" decorative />
+                                {{ $t('sw-form-design.dropField') }}
+                            </div>
                             <mt-empty-state
-                                v-if="!design.rows.length"
+                                v-else-if="!design.rows.length"
                                 centered
                                 icon="regular-file-text"
                                 :headline="$t('sw-form-design.emptyCanvas')"
@@ -338,6 +354,7 @@
                         @update:settings="setFieldSettings"
                         @label="setLabel"
                         @placeholder="setPlaceholder"
+                        @visibility="setVisibility"
                         @required="setRequired"
                         @arrange="arrange"
                     />
@@ -357,6 +374,7 @@
                             @update:settings="setFieldSettings"
                             @label="setLabel"
                             @placeholder="setPlaceholder"
+                            @visibility="setVisibility"
                             @required="setRequired"
                             @arrange="arrange"
                         />
