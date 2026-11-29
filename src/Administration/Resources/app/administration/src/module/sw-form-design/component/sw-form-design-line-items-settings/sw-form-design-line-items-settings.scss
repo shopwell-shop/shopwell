@@ -11,6 +11,14 @@
         gap: var(--scale-size-12);
     }
 
+    &__product {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: var(--scale-size-4);
+    }
+
     &__column {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;

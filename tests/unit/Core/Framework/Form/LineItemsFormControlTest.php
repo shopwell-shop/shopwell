@@ -60,7 +60,10 @@ class LineItemsFormControlTest extends TestCase
     #[DataProvider('invalidColumns')]
     public function testInvalidColumnsCannotBePublished(array $columns): void
     {
-        $control = new LineItemsFormControl([new FormControl('string', 'text', 'regular-text', ['type' => 'string'])]);
+        $control = new LineItemsFormControl([
+            new FormControl('string', 'text', 'regular-text', ['type' => 'string']),
+            new FormControl('decimal', 'decimal', 'regular-hashtag', ['type' => 'number']),
+        ]);
         $this->expectException(FormException::class);
         $control->getConstraints(['columns' => $columns]);
     }
@@ -73,6 +76,14 @@ class LineItemsFormControlTest extends TestCase
         yield 'unregistered nested control' => [[['kind' => 'lineItems'] + $column]];
         yield 'text column total' => [[['showTotal' => true] + $column]];
         yield 'invalid toggle' => [[['showTotal' => 'false'] + $column]];
+        $number = ['key' => 'price', 'kind' => 'decimal'] + $column;
+        $result = ['key' => 'cost', 'productOf' => ['price', 'price']] + $number;
+        yield 'multiplication with one operand' => [[$number, ['productOf' => ['price']] + $result]];
+        yield 'unknown source' => [[$result]];
+        yield 'text source' => [[$number, $column, ['productOf' => ['purpose', 'price']] + $result]];
+        yield 'text result' => [[$number, ['kind' => 'string'] + $result]];
+        yield 'self reference' => [[$number, ['productOf' => ['cost', 'price']] + $result]];
+        yield 'computed source' => [[$number, $result, ['key' => 'grandTotal', 'productOf' => ['cost', 'price']] + $result]];
         yield 'missing title' => [[['label' => ''] + $column]];
     }
 }

@@ -1,6 +1,7 @@
 /** @sw-package framework */
 import type FormControlRegistry from 'src/app/service/form-control-registry';
 import type { FormInput, FormInputError } from 'src/app/service/form-control-registry';
+import { lineItemProduct } from './line-item-calculation';
 
 /** @private */
 export interface LineItemColumn {
@@ -9,6 +10,7 @@ export interface LineItemColumn {
     label: string;
     required: boolean;
     showTotal?: boolean;
+    productOf?: [string, string];
 }
 
 /** @private */
@@ -17,7 +19,9 @@ export interface LineItemInputColumn {
     label: string;
     required: boolean;
     input: FormInput;
+    integer?: boolean;
     showTotal?: boolean;
+    productOf?: [string, string];
 }
 
 /** @private */
@@ -45,6 +49,10 @@ export function registerLineItems(controls: FormControlRegistry): void {
                 label: property.title ?? key,
                 required: items.required?.includes(key) ?? false,
                 showTotal: property['x-shopwell-show-total'],
+                ...(items['x-shopwell-products']?.[key] && {
+                    productOf: items['x-shopwell-products'][key],
+                    integer: property.type === 'integer',
+                }),
                 input,
             });
         }
@@ -66,16 +74,36 @@ function validateRows(value: unknown, columns: LineItemInputColumn[]): FormInput
         if (row === null || typeof row !== 'object' || !Object.keys(row).length) {
             return { snippet: 'sw-form-design.lineItems.emptyRow', params: { number: index + 1 } };
         }
-        const missing = columns.find((column) => column.required && !Object.hasOwn(row, column.key));
+        const answers = row as Record<string, unknown>;
+        const missing = columns.find((column) => column.required && !column.productOf && !Object.hasOwn(row, column.key));
         if (missing) {
             return { snippet: 'sw-form-design.lineItems.missing', params: { number: index + 1, name: missing.label } };
         }
         for (const column of columns) {
-            const error = column.input.getError?.(Reflect.get(row, column.key));
+            const error = validateCell(column, answers, index + 1);
             if (error) {
                 return error;
             }
         }
     }
     return undefined;
+}
+
+function validateCell(
+    column: LineItemInputColumn,
+    row: Record<string, unknown>,
+    number: number,
+): FormInputError | undefined {
+    if (!column.productOf) {
+        return column.input.getError?.(row[column.key]);
+    }
+    const answer = lineItemProduct(row, column.productOf, column.integer);
+    const params = { number, name: column.label };
+    if (Number.isNaN(answer)) {
+        return { snippet: 'sw-form-design.lineItems.invalidProduct', params };
+    }
+    if (column.required && answer === undefined) {
+        return { snippet: 'sw-form-design.lineItems.missingFactors', params };
+    }
+    return column.input.getError?.(answer);
 }

@@ -13,8 +13,14 @@ class FormException extends HttpException
     public const DUPLICATE_RELEASE = 'FORM__DUPLICATE_RELEASE';
     public const RELEASE_NOT_FOUND = 'FORM__RELEASE_NOT_FOUND';
 
+    public const INVALID_COLUMN_PRODUCT = 'FORM__INVALID_COLUMN_PRODUCT';
     public const INVALID_DESIGN = 'FORM__INVALID_DESIGN';
     public const REVISION_CONFLICT = 'FORM__REVISION_CONFLICT';
+
+    public static function invalidColumnProduct(string $column): self
+    {
+        return new self(Response::HTTP_UNPROCESSABLE_ENTITY, self::INVALID_COLUMN_PRODUCT, 'The product in column "{{ column }}" cannot be represented by this numeric field.', ['column' => $column]);
+    }
 
     public static function invalidDesign(string $reason): self
     {

@@ -114,7 +114,9 @@ class ApprovalFormControllerTest extends TestCase
             'columns' => [
                 ['key' => 'date', 'kind' => 'date', 'label' => 'Expense date', 'required' => true],
                 ['key' => 'purpose', 'kind' => 'string', 'label' => 'Purpose', 'required' => false],
-                ['key' => 'amount', 'kind' => 'number', 'label' => 'Amount', 'required' => true, 'showTotal' => true],
+                ['key' => 'units', 'kind' => 'integer', 'label' => 'Units', 'required' => true],
+                ['key' => 'rate', 'kind' => 'number', 'label' => 'Rate', 'required' => true],
+                ['key' => 'amount', 'kind' => 'number', 'label' => 'Amount', 'required' => true, 'showTotal' => true, 'productOf' => ['units', 'rate']],
             ],
         ]]];
         $design['sections'] = [['id' => 'reason', 'title' => 'Leave reason', 'rowCount' => 2], ['id' => 'details', 'title' => 'Details', 'rowCount' => 6]];
@@ -141,6 +143,7 @@ class ApprovalFormControllerTest extends TestCase
         $flow = $releases->publish($draft->definitionId, 1, $releases->preview($draft, 1), $context);
         $container->get(ApprovalBindingService::class)->activateRelease($type, '1.0.0', $flow->id, 0, 0, $context);
 
+        $design['rows'][7][0]['settings']['columns'][4]['productOf'] = ['units', 'units'];
         $design['sections'][0]['title'] = 'Updated leave reason';
         $design['rows'][0][0]['settings']['options'][0]['label'] = 'Paid time off';
         $design['rows'][1][0]['visibleWhen']['equals'] = 'annual';
@@ -163,9 +166,9 @@ class ApprovalFormControllerTest extends TestCase
         $submit = $path . '/submissions/' . Uuid::randomHex();
         foreach ([
             ['category' => 'annual', 'expenses' => [['date' => '2028-02-29']]],
-            ['category' => 'annual', 'expenses' => [['date' => '2028-02-30', 'amount' => 12]]],
-            ['category' => 'annual', 'expenses' => [['date' => '2028-02-29', 'amount' => '12']]],
-            ['category' => 'annual', 'expenses' => [['date' => '2028-02-29', 'amount' => 0, 'extra' => 'unknown']]],
+            ['category' => 'annual', 'expenses' => [['date' => '2028-02-30', 'units' => 1, 'rate' => 12]]],
+            ['category' => 'annual', 'expenses' => [['date' => '2028-02-29', 'units' => 1, 'rate' => '12']]],
+            ['category' => 'annual', 'expenses' => [['date' => '2028-02-29', 'units' => 1, 'rate' => 0, 'extra' => 'unknown']]],
             ['category' => 'other'],
             ['category' => 'medical'],
             ['category' => 'annual', 'requiresSeal' => true],
@@ -178,10 +181,13 @@ class ApprovalFormControllerTest extends TestCase
             static::assertSame(422, $employee->getResponse()->getStatusCode());
         }
         $values = ['category' => 'annual', 'categories' => ['medical', 'annual'], 'expenses' => [
-            ['date' => '2028-02-29', 'purpose' => 'Train ticket', 'amount' => 85.5],
-            ['date' => '2028-03-01', 'amount' => 0],
+            ['date' => '2028-02-29', 'purpose' => 'Train ticket', 'units' => 2, 'rate' => 42.75, 'amount' => 85.5],
+            ['date' => '2028-03-01', 'units' => 0, 'rate' => 42.75, 'amount' => 0],
         ]];
-        $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $values + ['sealNotes' => 'Hidden answer', 'medicalNotes' => 'No longer applicable']]);
+        $submitted = $values;
+        unset($submitted['expenses'][0]['amount']);
+        $submitted['expenses'][1]['amount'] = 9999;
+        $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $submitted + ['sealNotes' => 'Hidden answer', 'medicalNotes' => 'No longer applicable']]);
         static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
         $receipt = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $values]);
@@ -195,8 +201,8 @@ class ApprovalFormControllerTest extends TestCase
             [['category' => 'medical', 'medicalNotes' => 'Clinic appointment'], 'missing-review'],
             [['categories' => ['medical']], 'seal-review'],
             [['categories' => ['unpaid']], 'missing-review'],
-            [['expenses' => [['date' => '2028-03-01', 'amount' => 0.1], ['date' => '2028-03-02', 'amount' => 0.2]]], 'review'],
-            [['expenses' => [['date' => '2028-03-01', 'amount' => 0.29]]], 'missing-review'],
+            [['expenses' => [['date' => '2028-03-01', 'units' => 1, 'rate' => 0.1, 'amount' => 0.1], ['date' => '2028-03-02', 'units' => 1, 'rate' => 0.2, 'amount' => 0.2]]], 'review'],
+            [['expenses' => [['date' => '2028-03-01', 'units' => 1, 'rate' => 0.29, 'amount' => 0.29]]], 'missing-review'],
             [['days' => 0], 'provided-review'],
             [['requiresSeal' => true, 'sealNotes' => 'Original needed'], 'seal-review'],
             [['requiresSeal' => false], 'standard-review'],
@@ -205,9 +211,13 @@ class ApprovalFormControllerTest extends TestCase
             [['departure' => '2028-02-29'], 'review'],
             [['departure' => '2028-03-01'], 'missing-review'],
         ] as [$fields, $expectedNode]) {
+            $input = $fields;
+            if (isset($input['expenses'])) {
+                $input['expenses'][0]['amount'] = 100000;
+            }
             $employee->jsonRequest('PUT', $path . '/submissions/' . Uuid::randomHex(), [
                 'bindingId' => $active['bindingId'],
-                'values' => $fields + ['category' => 'annual'],
+                'values' => $input + ['category' => 'annual'],
             ]);
             static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
             $request = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
@@ -221,7 +231,7 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame(['Annual leave'], $detail['formLabels']['form.category']['selectedLabels']);
         static::assertSame(['Medical leave', 'Annual leave'], $detail['formLabels']['form.categories']['selectedLabels']);
 
-        static::assertSame(['Expense date', 'Purpose', 'Amount'], array_column($detail['formLabels']['form.expenses']['columns'], 'label'));
+        static::assertSame(['Expense date', 'Purpose', 'Units', 'Rate', 'Amount'], array_column($detail['formLabels']['form.expenses']['columns'], 'label'));
 
         static::assertSame(['85.5'], array_column($detail['formLabels']['form.expenses']['columns'], 'total'));
 

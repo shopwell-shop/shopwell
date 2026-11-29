@@ -117,6 +117,13 @@
             "end": "放到「{title}」末尾"
         },
         "lineItems": {
+            "calculated": "自动计算",
+            "firstFactor": "第一个乘数",
+            "secondFactor": "第二个乘数",
+            "usedByProduct": "此列已用于行内计算",
+            "outOfRange": "超出数值范围",
+            "invalidProduct": "第 {number} 行的「{name}」超出可保存的数值精度或范围",
+            "missingFactors": "请补全第 {number} 行计算「{name}」所需的数值",
             "showTotal": "显示合计",
             "columnTotal": "{name}合计",
             "columns": "明细列",

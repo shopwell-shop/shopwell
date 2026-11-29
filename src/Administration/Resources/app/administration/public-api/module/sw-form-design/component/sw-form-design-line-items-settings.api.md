@@ -21,12 +21,16 @@ emits
 
 computed
   columns: any  [private]
+  factorColumns: any  [private]
   numericKinds: any  [private]
   options: any  [private]
+  referencedKeys: any  [private]
 
 methods
   addColumn(kind: string): any  [private]
   changeColumn(key: string, patch: Partial<LineItemColumn>): any  [private]
+  factorOptions(key: string): any  [private]
+  toggleProduct(column: LineItemColumn, enabled: boolean): any  [private]
   update(columns: LineItemColumn[]): any  [private]
 
 blocks

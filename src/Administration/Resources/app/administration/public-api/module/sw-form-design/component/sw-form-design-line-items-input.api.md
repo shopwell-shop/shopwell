@@ -23,6 +23,7 @@ emits
   update:modelValue(...args: any[])  [private]
 
 computed
+  displayRows: any  [private]
   totals: any  [private]
 
 methods

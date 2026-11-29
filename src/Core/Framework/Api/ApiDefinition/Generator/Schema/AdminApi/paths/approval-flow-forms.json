@@ -186,6 +186,7 @@
                                         "pattern": "^[0-9a-f]{32}$"
                                     },
                                     "values": {
+                                        "description": "Submit the source cells of a calculated column. The server derives its value from the bound form version.",
                                         "type": "object",
                                         "additionalProperties": true
                                     }

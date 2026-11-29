@@ -96,9 +96,9 @@ class FormDesignCompilerTest extends TestCase
         static::assertSame(['root'], $schema['required']);
         static::assertSame(['child', 'detail'], array_column($schema['x-shopwell-visibility'], 'field'));
         $answers = (object) ['root' => true, 'child' => false, 'detail' => false];
-        static::assertEquals($answers, FormAnswers::visible($answers, $form->schema));
+        static::assertEquals($answers, FormAnswers::prepare($answers, $form->schema));
         unset($answers->root);
-        static::assertEquals(new \stdClass(), FormAnswers::visible($answers, $form->schema));
+        static::assertEquals(new \stdClass(), FormAnswers::prepare($answers, $form->schema));
 
         $template = (new FormDesignCatalog([$form], [$control]))->templates()[0];
         static::assertSame($rows[0][0]['visibleWhen'], $template['rows'][0][0]['visibleWhen'] ?? null);
@@ -122,9 +122,9 @@ class FormDesignCompilerTest extends TestCase
 
         $published = (new FormDesignCompiler($catalog))->compile('urn:form:2', $copy);
         $answers = (object) ['purpose' => 'other', 'notes' => 'Travel'];
-        static::assertEquals($answers, FormAnswers::visible($answers, $published->schema));
+        static::assertEquals($answers, FormAnswers::prepare($answers, $published->schema));
         $answers->purpose = 'purchase';
-        static::assertEquals((object) ['purpose' => 'purchase'], FormAnswers::visible($answers, $published->schema));
+        static::assertEquals((object) ['purpose' => 'purchase'], FormAnswers::prepare($answers, $published->schema));
     }
 
     #[DataProvider('invalidChoices')]

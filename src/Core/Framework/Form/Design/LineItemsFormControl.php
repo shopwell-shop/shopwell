@@ -56,6 +56,7 @@ final class LineItemsFormControl extends FormControl
 
         $properties = [];
         $required = [];
+        $products = [];
         foreach ($columns as $column) {
             $key = $column['key'] ?? null;
             $kind = $column['kind'] ?? null;
@@ -79,10 +80,25 @@ final class LineItemsFormControl extends FormControl
                     $properties[$key]['x-shopwell-show-total'] = true;
                 }
             }
+            if (\array_key_exists('productOf', $column)) {
+                $products[$key] = $column['productOf'];
+            }
             if ($column['required']) {
                 $required[] = $key;
                 if ($properties[$key]['type'] === 'string') {
                     $properties[$key]['minLength'] = max(1, $properties[$key]['minLength'] ?? 0);
+                }
+            }
+        }
+
+        foreach ($products as $target => $factors) {
+            if (!\is_array($factors) || !array_is_list($factors) || \count($factors) !== 2
+                || !\in_array($properties[$target]['type'], ['number', 'integer'], true)) {
+                throw FormException::invalidDesign('A product column needs a numeric result and two factors: ' . $target);
+            }
+            foreach ($factors as $source) {
+                if (!\is_string($source) || isset($products[$source]) || !\in_array($properties[$source]['type'] ?? null, ['number', 'integer'], true)) {
+                    throw FormException::invalidDesign('A product factor must reference a numeric input column: ' . $target);
                 }
             }
         }
@@ -96,6 +112,7 @@ final class LineItemsFormControl extends FormControl
                 'properties' => (object) $properties,
                 'required' => $required,
                 'x-shopwell-columns' => array_keys($properties),
+                ...($products === [] ? [] : ['x-shopwell-products' => (object) $products]),
             ],
         ];
     }

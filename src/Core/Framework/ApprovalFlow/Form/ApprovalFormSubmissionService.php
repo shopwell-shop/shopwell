@@ -85,7 +85,7 @@ class ApprovalFormSubmissionService
                 }
 
                 try {
-                    $formJson = CanonicalJson::encode(FormAnswers::visible($values, $binding->getFormSchema()));
+                    $formJson = CanonicalJson::encode(FormAnswers::prepare($values, $binding->getFormSchema()));
                 } catch (\JsonException $exception) {
                     throw ApprovalFlowException::invalidRequestForm('/values', 'Form values must be representable as JSON.', $exception);
                 }

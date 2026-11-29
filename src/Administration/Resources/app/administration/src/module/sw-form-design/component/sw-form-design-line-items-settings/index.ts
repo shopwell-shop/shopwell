@@ -22,6 +22,12 @@ export default Shopwell.Component.wrapComponentConfig({
         numericKinds() {
             return new Set(this.columnTypes.filter(({ numeric }) => numeric).map(({ value }) => value));
         },
+        factorColumns() {
+            return this.columns.filter((column) => this.numericKinds.has(column.kind) && !column.productOf);
+        },
+        referencedKeys() {
+            return new Set(this.columns.flatMap((column) => column.productOf ?? []));
+        },
         options() {
             return this.columnTypes.map(({ value, snippet }) => ({ value, label: this.$t(snippet) }));
         },
@@ -34,6 +40,23 @@ export default Shopwell.Component.wrapComponentConfig({
                     ...this.columns,
                     { key: 'col_' + Shopwell.Utils.createId(), label: option.label, kind, required: false },
                 ]);
+            }
+        },
+        factorOptions(key: string) {
+            return this.factorColumns
+                .filter((column) => column.key !== key)
+                .map((column) => ({ value: column.key, label: column.label }));
+        },
+        toggleProduct(column: LineItemColumn, enabled: boolean) {
+            if (!enabled) {
+                const manual = { ...column };
+                delete manual.productOf;
+                this.update(this.columns.map((current) => (current.key === column.key ? manual : current)));
+                return;
+            }
+            const [left, right = left] = this.factorOptions(column.key);
+            if (left) {
+                this.changeColumn(column.key, { productOf: [left.value, right.value] });
             }
         },
         changeColumn(key: string, patch: Partial<LineItemColumn>) {

@@ -186,6 +186,11 @@ The `lineItems` control accepts an ordered list of objects, validated against th
 Extensions can offer a scalar control with default settings as a column by tagging its service with `shopwell.form.line_item_column` and registering its Administration input.
 Numeric columns can set `showTotal` to display their sum during entry and review.
 The frozen column schema records `x-shopwell-show-total`, independently of approval routing.
+A numeric column can use `productOf: ["quantity", "unitPrice"]` to multiply two numeric input columns from its row.
+The published row schema maps each result column to its factors in `x-shopwell-products`.
+Submit the source cells as JSON numbers.
+The server derives the result before validation and stores it with the submitted answers.
+A missing factor leaves the result unanswered, and an unrepresentable result returns HTTP 422.
 Approval field permissions apply to the complete list.
 Control authors can supply configuration choices to their designer component through `FormControl::getSettingsProps()`.
 Administration inputs can optionally return a localized validation issue through `getError(value)` before submission.

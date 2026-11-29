@@ -117,6 +117,13 @@
             "end": "Place at the end of {title}"
         },
         "lineItems": {
+            "calculated": "Calculate automatically",
+            "firstFactor": "First factor",
+            "secondFactor": "Second factor",
+            "usedByProduct": "Used by a calculated column",
+            "outOfRange": "Out of range",
+            "invalidProduct": "The result for {name} in row {number} exceeds the precision or range of this field.",
+            "missingFactors": "Enter both factors for {name} in row {number}.",
             "showTotal": "Show total",
             "columnTotal": "{name} total",
             "columns": "Columns",

@@ -10,17 +10,28 @@
     >
         <legend>{{ $t('sw-form-design.lineItems.row', { number: index + 1 }) }}</legend>
         <div class="sw-form-design-line-items-input__cells">
-            <component
-                :is="column.input.component"
+            <template
                 v-for="column in columns"
                 :key="column.key"
-                v-bind="column.input.props"
-                :label="column.label"
-                :required="column.required"
-                :disabled="disabled"
-                :model-value="row[column.key]"
-                @update:model-value="updateCell(index, column, $event)"
-            />
+            >
+                <mt-text-field
+                    v-if="column.productOf"
+                    :label="column.label"
+                    :model-value="Number.isNaN(displayRows[index][column.key]) ? $t('sw-form-design.lineItems.outOfRange') : String(displayRows[index][column.key] ?? '')"
+                    :placeholder="$t('sw-form-design.lineItems.calculated')"
+                    disabled
+                />
+                <component
+                    :is="column.input.component"
+                    v-else
+                    v-bind="column.input.props"
+                    :label="column.label"
+                    :required="column.required"
+                    :disabled="disabled"
+                    :model-value="row[column.key]"
+                    @update:model-value="updateCell(index, column, $event)"
+                />
+            </template>
             <mt-button
                 square
                 size="small"

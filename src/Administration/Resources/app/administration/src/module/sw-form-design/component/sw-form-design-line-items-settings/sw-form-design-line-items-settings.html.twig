@@ -16,7 +16,8 @@
             square
             variant="tertiary"
             size="small"
-            :disabled="disabled"
+            :disabled="disabled || referencedKeys.has(column.key)"
+            :title="referencedKeys.has(column.key) ? $t('sw-form-design.lineItems.usedByProduct') : undefined"
             :aria-label="$t('sw-form-design.lineItems.removeColumn', { name: column.label })"
             @click="update(columns.filter(({ key }) => key !== column.key))"
         >
@@ -39,6 +40,33 @@
                 :disabled="disabled"
                 :model-value="column.showTotal ?? false"
                 @update:model-value="changeColumn(column.key, { showTotal: $event })"
+            />
+            <mt-switch
+                v-if="numericKinds.has(column.kind)"
+                :label="$t('sw-form-design.lineItems.calculated')"
+                :disabled="disabled || referencedKeys.has(column.key) || !factorOptions(column.key).length"
+                :model-value="Boolean(column.productOf)"
+                @update:model-value="toggleProduct(column, $event)"
+            />
+        </div>
+        <div
+            v-if="column.productOf"
+            class="sw-form-design-line-items-settings__product"
+        >
+            <mt-select
+                :aria-label="$t('sw-form-design.lineItems.firstFactor')"
+                :options="factorOptions(column.key)"
+                :model-value="column.productOf[0]"
+                :disabled="disabled"
+                @update:model-value="changeColumn(column.key, { productOf: [$event, column.productOf[1]] })"
+            />
+            <span aria-hidden="true">×</span>
+            <mt-select
+                :aria-label="$t('sw-form-design.lineItems.secondFactor')"
+                :options="factorOptions(column.key)"
+                :model-value="column.productOf[1]"
+                :disabled="disabled"
+                @update:model-value="changeColumn(column.key, { productOf: [column.productOf[0], $event] })"
             />
         </div>
     </div>

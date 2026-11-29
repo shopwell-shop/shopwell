@@ -14,6 +14,7 @@ export interface PublishedField {
         properties?: Record<string, PublishedField>;
         required?: string[];
         'x-shopwell-columns'?: string[];
+        'x-shopwell-products'?: Record<string, [string, string]>;
     };
     'x-shopwell-control'?: string;
     'x-shopwell-show-total'?: boolean;
