@@ -30,9 +30,17 @@
         }
 
         .x6-node [data-approval-output]:hover,
-        .x6-node [data-approval-output]:focus-visible,
         .x6-node [data-approval-node]:hover {
             stroke: var(--color-border-brand-default);
+        }
+
+        .x6-node :is([data-approval-select], [data-approval-output]):focus {
+            outline: none;
+            stroke: var(--color-border-brand-selected);
+
+            &:focus-visible {
+                stroke-width: var(--scale-size-2);
+            }
         }
 
         [data-approval-node-actions] {
