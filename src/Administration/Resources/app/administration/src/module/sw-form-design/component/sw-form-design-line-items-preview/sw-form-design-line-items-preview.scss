@@ -1,0 +1,36 @@
+.sw-form-design-line-items-preview {
+    display: grid;
+    gap: var(--scale-size-8);
+    font-size: var(--font-size-s);
+
+    &__columns {
+        display: flex;
+        overflow: hidden;
+        border: 1px solid var(--color-border-secondary-default);
+        border-radius: var(--border-radius-s);
+
+        > div {
+            flex: 1;
+            min-width: 0;
+        }
+
+        span {
+            display: block;
+            overflow: hidden;
+            padding: var(--scale-size-8);
+            color: var(--color-text-secondary-default);
+            background: var(--color-background-secondary-default);
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        i {
+            display: block;
+            width: 40%;
+            height: 4px;
+            margin: var(--scale-size-12);
+            border-radius: var(--border-radius-s);
+            background: var(--color-border-secondary-default);
+        }
+    }
+}

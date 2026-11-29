@@ -108,7 +108,14 @@ class ApprovalFormControllerTest extends TestCase
             [['key' => 'days', 'kind' => 'number', 'label' => 'Days', 'required' => false]],
             [['key' => 'categories', 'kind' => 'multiChoice', 'label' => 'Categories', 'required' => false, 'settings' => $options]],
         ]];
-        $design['sections'] = [['id' => 'reason', 'title' => 'Leave reason', 'rowCount' => 2], ['id' => 'details', 'title' => 'Details', 'rowCount' => 5]];
+        $design['rows'][] = [['key' => 'expenses', 'kind' => 'lineItems', 'label' => 'Expenses', 'required' => false, 'settings' => [
+            'columns' => [
+                ['key' => 'date', 'kind' => 'date', 'label' => 'Expense date', 'required' => true],
+                ['key' => 'purpose', 'kind' => 'string', 'label' => 'Purpose', 'required' => false],
+                ['key' => 'amount', 'kind' => 'number', 'label' => 'Amount', 'required' => true],
+            ],
+        ]]];
+        $design['sections'] = [['id' => 'reason', 'title' => 'Leave reason', 'rowCount' => 2], ['id' => 'details', 'title' => 'Details', 'rowCount' => 6]];
         $forms->save($id, 0, $design);
         static::assertNotContains($key, array_column($catalog->read()['businessTypes'], 'key'));
         $original = $forms->publish($id, 1);
@@ -153,6 +160,10 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame($original->id, $active['schema']['$id']);
         $submit = $path . '/submissions/' . Uuid::randomHex();
         foreach ([
+            ['category' => 'annual', 'expenses' => [['date' => '2028-02-29']]],
+            ['category' => 'annual', 'expenses' => [['date' => '2028-02-30', 'amount' => 12]]],
+            ['category' => 'annual', 'expenses' => [['date' => '2028-02-29', 'amount' => '12']]],
+            ['category' => 'annual', 'expenses' => [['date' => '2028-02-29', 'amount' => 0, 'extra' => 'unknown']]],
             ['category' => 'other'],
             ['category' => 'medical'],
             ['category' => 'annual', 'requiresSeal' => true],
@@ -164,7 +175,10 @@ class ApprovalFormControllerTest extends TestCase
             $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $invalid]);
             static::assertSame(422, $employee->getResponse()->getStatusCode());
         }
-        $values = ['category' => 'annual', 'categories' => ['medical', 'annual']];
+        $values = ['category' => 'annual', 'categories' => ['medical', 'annual'], 'expenses' => [
+            ['date' => '2028-02-29', 'purpose' => 'Train ticket', 'amount' => 85.5],
+            ['date' => '2028-03-01', 'amount' => 0],
+        ]];
         $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $values + ['sealNotes' => 'Hidden answer', 'medicalNotes' => 'No longer applicable']]);
         static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
         $receipt = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
@@ -203,6 +217,8 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame(['Annual leave'], $detail['formLabels']['form.category']['selectedLabels']);
         static::assertSame(['Medical leave', 'Annual leave'], $detail['formLabels']['form.categories']['selectedLabels']);
 
+        static::assertSame(['Expense date', 'Purpose', 'Amount'], array_column($detail['formLabels']['form.expenses']['columns'], 'label'));
+
         $handler = $container->get(ApprovalResultHandlerRegistry::class)->get($type, '1.0.0');
         static::assertSame($type, $handler->getType());
         static::assertSame('1.0.0', $handler->getVersion());
@@ -217,6 +233,7 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame(200, $review->getResponse()->getStatusCode());
         $assigned = json_decode((string) $review->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         static::assertSame(['category' => 'annual'], $assigned['form']);
+        static::assertArrayNotHasKey('form.expenses', $assigned['formLabels']);
         static::assertSame([['id' => 'reason', 'title' => 'Leave reason', 'fields' => ['category']]], $assigned['formSections']);
     }
 

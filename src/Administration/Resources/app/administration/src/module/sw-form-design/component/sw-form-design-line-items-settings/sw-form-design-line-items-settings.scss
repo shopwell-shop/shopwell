@@ -1,0 +1,24 @@
+.sw-form-design-line-items-settings {
+    display: grid;
+    gap: var(--scale-size-12);
+    padding-block: var(--scale-size-16);
+    border-block-start: 1px solid var(--color-border-secondary-default);
+
+    &__column {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: var(--scale-size-4);
+
+        .mt-switch.mt-switch--not-bordered {
+            display: flex;
+            align-items: center;
+            min-height: var(--sw-admin-control-height-small);
+            margin: 0;
+        }
+
+        .mt-field {
+            margin: 0;
+        }
+    }
+}

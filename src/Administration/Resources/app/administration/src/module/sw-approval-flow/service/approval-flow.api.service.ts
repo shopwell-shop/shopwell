@@ -55,7 +55,16 @@ export interface ApprovalDetail {
     request: ApprovalRequest;
     form: Record<string, FormValue>;
     formSections?: { id: string; title: string; fields: string[] }[];
-    formLabels: Record<string, { title: string; labelSnippet: string | null; control?: string; selectedLabels?: string[] }>;
+    formLabels: Record<
+        string,
+        {
+            title: string;
+            labelSnippet: string | null;
+            control?: string;
+            selectedLabels?: string[];
+            columns?: { key: string; label: string; control?: string | null }[];
+        }
+    >;
     participantNames: Record<string, string>;
     executions: {
         id: string;

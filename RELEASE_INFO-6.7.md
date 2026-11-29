@@ -182,6 +182,11 @@ Renderers group columns before filtering hidden fields so that the first field d
 A missing weight defaults to 1.
 Form designs can group consecutive layout rows into named sections with a stable `id`, a `title` and a `rowCount`.
 The published schema records the order in `x-shopwell-sections`.
+The `lineItems` control accepts an ordered list of objects, validated against the column definitions in the published form.
+Extensions can offer a scalar control with default settings as a column by tagging its service with `shopwell.form.line_item_column` and registering its Administration input.
+Approval field permissions apply to the complete list.
+Control authors can supply configuration choices to their designer component through `FormControl::getSettingsProps()`.
+Administration inputs can optionally return a localized validation issue through `getError(value)` before submission.
 Approval details return `formSections` with only submitted fields visible to the viewer.
 Fields can use a yes/no answer or a single-choice option’s stable value to control visibility.
 Custom single-choice controls can expose a list of `{ value, label }` options from their settings with `FormControl::$visibilityOptionsSetting` and publish the corresponding values as JSON Schema `oneOf` constants.

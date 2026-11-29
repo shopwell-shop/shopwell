@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import type { SubContainer } from 'src/global.types';
+import { registerLineItems } from './line-items';
 import { registerChoiceInputs } from './choice-controls';
 import FormDesignApiService from './service/form-design.api.service';
 
@@ -16,6 +17,7 @@ Shopwell.Service().register(
 );
 
 registerChoiceInputs(Shopwell.Service('formControlRegistry'));
+registerLineItems(Shopwell.Service('formControlRegistry'));
 
 Shopwell.Service('privileges').addPrivilegeMappingEntry({
     category: 'permissions',
@@ -36,6 +38,23 @@ Shopwell.Service('privileges').addPrivilegeMappingEntry({
     },
 });
 
+/** @private */
+Shopwell.Component.register('sw-form-design-line-items-input', () => import('./component/sw-form-design-line-items-input'));
+/** @private */
+Shopwell.Component.register(
+    'sw-form-design-line-items-reader',
+    () => import('./component/sw-form-design-line-items-reader'),
+);
+/** @private */
+Shopwell.Component.register(
+    'sw-form-design-line-items-preview',
+    () => import('./component/sw-form-design-line-items-preview'),
+);
+/** @private */
+Shopwell.Component.register(
+    'sw-form-design-line-items-settings',
+    () => import('./component/sw-form-design-line-items-settings'),
+);
 /** @private */
 Shopwell.Component.register('sw-form-design-choice-preview', () => import('./component/sw-form-design-choice-preview'));
 /** @private */

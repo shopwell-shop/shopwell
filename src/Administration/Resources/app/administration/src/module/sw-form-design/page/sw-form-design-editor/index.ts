@@ -129,6 +129,7 @@ export default Shopwell.Component.wrapComponentConfig({
             });
 
             return {
+                settingsProps: this.field ? this.catalog?.controls[this.field.kind]?.settingsProps : undefined,
                 settingsComponent: this.field ? this.catalog?.controls[this.field.kind]?.settingsComponent : null,
                 field: this.field,
                 sources: sources.filter(

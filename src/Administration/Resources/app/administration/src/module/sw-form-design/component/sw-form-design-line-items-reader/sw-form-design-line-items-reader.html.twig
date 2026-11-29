@@ -1,0 +1,31 @@
+{% block sw_form_design_line_items_reader %}
+<mt-data-table
+    :caption="$t('sw-form-design.controls.lineItems')"
+    :data-source="rows"
+    :columns="headers"
+    :disable-search="true"
+    :disable-settings-table="true"
+    :disable-edit="true"
+    :disable-delete="true"
+    :current-page="page"
+    :pagination-limit="limit"
+    :pagination-total-items="value.length"
+    @pagination-current-page-change="page = $event"
+    @pagination-limit-change="changeLimit"
+>
+    <template
+        v-for="reader in cellReaders"
+        :key="reader.key"
+        #[reader.slot]="{ data }"
+    >
+        <span>
+            <component
+                :is="reader.component"
+                v-if="data.values[reader.key] != null"
+                :value="data.values[reader.key]"
+            />
+            <template v-else>—</template>
+        </span>
+    </template>
+</mt-data-table>
+{% endblock %}

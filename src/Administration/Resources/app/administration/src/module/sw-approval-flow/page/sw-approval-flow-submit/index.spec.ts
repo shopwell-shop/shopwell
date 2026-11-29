@@ -4,6 +4,8 @@ import FormControlRegistry, { type PublishedSchema } from 'src/app/service/form-
 
 import { registerChoiceInputs } from 'src/module/sw-form-design/choice-controls';
 
+import { registerLineItems } from 'src/module/sw-form-design/line-items';
+
 const entry = { type: 'form:leave', version: '2.0.0', label: 'Leave', labelSnippet: '' };
 const schema: PublishedSchema = {
     properties: { reason: { type: 'string', title: 'Reason' }, paid: { type: 'boolean', title: 'Paid' } },
@@ -18,6 +20,7 @@ async function openForm(publishedSchema = schema, entries = [entry]) {
     };
     const controls = new FormControlRegistry();
     registerChoiceInputs(controls);
+    registerLineItems(controls);
     const replace = jest.fn();
     const wrapper = mount(await wrapTestComponent('sw-approval-flow-submit', { sync: true }), {
         global: {
@@ -45,6 +48,10 @@ async function openForm(publishedSchema = schema, entries = [entry]) {
                         '<input :value="modelValue" :aria-label="label" @input="$emit(\'update:modelValue\', $event.target.value)" />',
                 },
                 'mt-checkbox': true,
+                'mt-icon': true,
+                'sw-form-design-line-items-input': await wrapTestComponent('sw-form-design-line-items-input', {
+                    sync: true,
+                }),
             },
         },
     });
@@ -81,6 +88,37 @@ describe('employee form submission', () => {
         ]);
         expect(service.submitForm.mock.calls[1]).toEqual(first);
         expect(replace).toHaveBeenCalledWith({ name: 'sw.approval.flow.detail', params: { id: 'request' } });
+    });
+
+    it('checks each required cell, removes rows and sends the remaining expense lines in order', async () => {
+        const { wrapper, service } = await openForm({
+            properties: {
+                expenses: {
+                    type: 'array',
+                    title: 'Expenses',
+                    'x-shopwell-control': 'lineItems',
+                    items: {
+                        properties: { purpose: { title: 'Purpose', type: 'string' } },
+                        required: ['purpose'],
+                        'x-shopwell-columns': ['purpose'],
+                    },
+                },
+            },
+        });
+        const add = wrapper.get('.sw-form-design-line-items-input > button');
+        const submit = wrapper.get('main > button');
+        await add.trigger('click');
+        await wrapper.get('fieldset input').setValue('Train');
+        await add.trigger('click');
+        await submit.trigger('click');
+        expect(service.submitForm).not.toHaveBeenCalled();
+        await wrapper.findAll('fieldset input')[1].setValue('Hotel');
+        await wrapper.get('fieldset button').trigger('click');
+        expect(wrapper.get('fieldset input').element).toHaveProperty('value', 'Hotel');
+        await submit.trigger('click');
+        expect(service.submitForm).toHaveBeenCalledWith(entry, expect.any(String), 'binding', {
+            expenses: [{ purpose: 'Hotel' }],
+        });
     });
 
     it('omits a cleared optional answer from the submission', async () => {

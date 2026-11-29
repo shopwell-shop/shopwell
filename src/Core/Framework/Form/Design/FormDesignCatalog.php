@@ -154,14 +154,16 @@ class FormDesignCatalog
     }
 
     /**
-     * @return array<string, array{type: string, snippet: ?string, previewComponent: ?string, settingsComponent: ?string, visibilityOptionsSetting: ?string}>
+     * @return array<string, array{type: string, snippet: ?string, previewComponent: ?string, settingsComponent: ?string, visibilityOptionsSetting: ?string, settingsProps?: array<string, mixed>}>
      */
     public function controls(): array
     {
         $result = [];
         foreach ($this->controls as $kind => $schema) {
             $control = $this->blueprints[$schema->{'x-shopwell-control'} ?? ''] ?? null;
+            $settingsProps = $control?->getSettingsProps() ?? [];
             $result[$kind] = [
+                ...($settingsProps !== [] ? ['settingsProps' => $settingsProps] : []),
                 'type' => $schema->type,
                 'snippet' => $schema->{'x-shopwell-label-snippet'} ?? null,
                 'previewComponent' => $control?->previewComponent,

@@ -92,6 +92,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 const label = labels[row.path];
                 return {
                     ...row,
+                    readerProps: label?.columns ? { columns: label.columns } : undefined,
                     selectedLabels: label?.selectedLabels,
                     label:
                         label?.labelSnippet && this.$te(label.labelSnippet)

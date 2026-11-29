@@ -10,6 +10,7 @@ use Shopwell\Core\Framework\Form\Design\FormDesignCatalog;
 use Shopwell\Core\Framework\Form\Design\FormDesignCompiler;
 use Shopwell\Core\Framework\Form\Design\FormDesignStore;
 use Shopwell\Core\Framework\Form\Design\FormDraftDefinition;
+use Shopwell\Core\Framework\Form\Design\LineItemsFormControl;
 use Shopwell\Core\Framework\Form\FormReleaseStore;
 use Shopwell\Core\Framework\Form\PublishedFormRegistry;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -33,9 +34,12 @@ return static function (ContainerConfigurator $container): void {
             ->args([$type, 'sw-form-design.controls.' . $type, $icon, $schema])
             ->arg('$illustration', $illustrations . $type . '.svg')
             ->arg('$groupSnippet', $type === 'boolean' ? 'sw-form-design.groups.selection' : 'sw-form-design.groups.input')
-            ->tag('shopwell.form.control');
+            ->tag('shopwell.form.control')
+            ->tag('shopwell.form.line_item_column');
     }
 
+    $services->set(LineItemsFormControl::class)
+        ->args([tagged_iterator('shopwell.form.line_item_column')])->tag('shopwell.form.control');
     $services->set('form.control.singleChoice', ChoiceFormControl::class)
         ->args(['singleChoice', 'regular-circle', false, $illustrations . 'single-choice.svg'])->tag('shopwell.form.control');
     $services->set('form.control.multiChoice', ChoiceFormControl::class)

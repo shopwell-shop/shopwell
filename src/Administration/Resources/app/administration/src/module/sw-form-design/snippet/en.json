@@ -41,7 +41,8 @@
             "date": "Date",
             "number": "Decimal",
             "singleChoice": "Single choice",
-            "multiChoice": "Multiple choice"
+            "multiChoice": "Multiple choice",
+            "lineItems": "Line items"
         },
         "actions": {
             "earlier": "Move earlier",
@@ -114,6 +115,17 @@
             "down": "Move section down",
             "dissolve": "Ungroup and keep fields",
             "end": "Place at the end of {title}"
+        },
+        "lineItems": {
+            "columns": "Columns",
+            "addColumn": "Add a column",
+            "removeColumn": "Remove {name}",
+            "chooseColumns": "Add a column in field settings",
+            "row": "Row {number}",
+            "addRow": "Add row",
+            "removeRow": "Remove row {number}",
+            "missing": "Enter {name} in row {number}.",
+            "emptyRow": "Fill in or remove row {number}."
         }
     },
     "sw-privileges": {

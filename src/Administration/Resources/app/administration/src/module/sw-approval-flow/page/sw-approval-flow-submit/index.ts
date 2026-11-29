@@ -167,6 +167,14 @@ export default Shopwell.Component.wrapComponentConfig({
                 this.detail = missing.map((field) => field.label).join(', ');
                 return;
             }
+            for (const field of this.visibleFields) {
+                const issue = field.input?.getError?.(this.values[field.key]);
+                if (issue) {
+                    this.error = 'invalid';
+                    this.detail = this.$t(issue.snippet, issue.params);
+                    return;
+                }
+            }
             this.saving = true;
             this.error = '';
             this.detail = '';

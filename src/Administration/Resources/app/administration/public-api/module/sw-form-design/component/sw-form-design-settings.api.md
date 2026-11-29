@@ -17,6 +17,7 @@ props
   label: string  [private]
   referencedAnswers?: string[]  default=factory  [private]
   settingsComponent?: string  default=null  [private]
+  settingsProps?: Record<string, unknown>  default=undefined  [private]
   sources?: (ChoiceOption & { options: ChoiceOption[] })[]  default=factory  [private]
 
 emits

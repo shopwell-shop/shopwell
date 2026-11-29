@@ -41,7 +41,8 @@
             "date": "日期",
             "number": "小数",
             "singleChoice": "单选",
-            "multiChoice": "多选"
+            "multiChoice": "多选",
+            "lineItems": "明细表"
         },
         "actions": {
             "earlier": "前移",
@@ -114,6 +115,17 @@
             "down": "下移分组",
             "dissolve": "取消分组并保留字段",
             "end": "放到「{title}」末尾"
+        },
+        "lineItems": {
+            "columns": "明细列",
+            "addColumn": "添加列",
+            "removeColumn": "删除「{name}」",
+            "chooseColumns": "在右侧选择要添加的列",
+            "row": "第 {number} 行",
+            "addRow": "添加一行",
+            "removeRow": "删除第 {number} 行",
+            "missing": "请填写第 {number} 行的「{name}」",
+            "emptyRow": "请填写或删除第 {number} 行"
         }
     },
     "sw-privileges": {

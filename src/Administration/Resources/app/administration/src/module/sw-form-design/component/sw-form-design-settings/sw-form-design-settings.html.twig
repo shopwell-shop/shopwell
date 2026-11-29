@@ -51,6 +51,7 @@
     <component
         :is="settingsComponent"
         v-if="field && settingsComponent"
+        v-bind="settingsProps"
         :field="field"
         :model-value="field.settings ?? {}"
         :referenced-answers="referencedAnswers"

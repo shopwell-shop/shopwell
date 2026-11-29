@@ -115,6 +115,16 @@ class ApprovalFormReader
             if (\is_string($property['x-shopwell-control'] ?? null)) {
                 $labels->{$path}['control'] = $property['x-shopwell-control'];
             }
+            if (isset($property['items']['x-shopwell-columns'])) {
+                foreach ($property['items']['x-shopwell-columns'] as $column) {
+                    $cell = $property['items']['properties'][$column] ?? [];
+                    $labels->{$path}['columns'][] = [
+                        'key' => $column,
+                        'label' => $cell['title'] ?? $column,
+                        'control' => $cell['x-shopwell-control'] ?? null,
+                    ];
+                }
+            }
             $selection = $this->selectedLabels($property, $value);
             if ($selection !== []) {
                 $labels->{$path}['selectedLabels'] = $selection;

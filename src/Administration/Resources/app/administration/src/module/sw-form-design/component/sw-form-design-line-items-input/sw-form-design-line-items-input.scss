@@ -1,0 +1,48 @@
+.sw-form-design-line-items-input {
+    display: grid;
+    gap: var(--scale-size-12);
+    min-width: 0;
+    container-type: inline-size;
+
+    fieldset {
+        min-width: 0;
+        margin: 0;
+        padding: var(--scale-size-12);
+        border: 1px solid var(--color-border-secondary-default);
+        border-radius: var(--border-radius-s);
+    }
+
+    legend {
+        padding-inline: var(--scale-size-4);
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-xs);
+    }
+
+    &__cells {
+        display: flex;
+        align-items: end;
+        flex-wrap: wrap;
+        gap: var(--scale-size-12);
+
+        > :not(.mt-button) {
+            flex: 1 1 130px;
+            min-width: 0;
+            margin: 0;
+        }
+    }
+
+    @container (max-width: 420px) {
+        &__cells {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+
+            > .mt-button {
+                justify-self: end;
+            }
+        }
+    }
+
+    > .mt-button {
+        justify-self: start;
+    }
+}

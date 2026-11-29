@@ -5214,6 +5214,38 @@
                 "sw_form_design_field"
             ]
         },
+        "sw-form-design-line-items-input": {
+            "file": "module/sw-form-design/component/sw-form-design-line-items-input",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_line_items_input"
+            ]
+        },
+        "sw-form-design-line-items-preview": {
+            "file": "module/sw-form-design/component/sw-form-design-line-items-preview",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_line_items_preview"
+            ]
+        },
+        "sw-form-design-line-items-reader": {
+            "file": "module/sw-form-design/component/sw-form-design-line-items-reader",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_line_items_reader"
+            ]
+        },
+        "sw-form-design-line-items-settings": {
+            "file": "module/sw-form-design/component/sw-form-design-line-items-settings",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_line_items_settings"
+            ]
+        },
         "sw-form-design-list": {
             "file": "module/sw-form-design/page/sw-form-design-list",
             "visibility": "private",

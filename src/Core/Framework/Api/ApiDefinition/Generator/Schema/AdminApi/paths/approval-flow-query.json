@@ -441,6 +441,27 @@
                                     "type": "string",
                                     "description": "Exact form control identifier for a registered read-only component."
                                 },
+                                "columns": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "required": [
+                                            "key",
+                                            "label"
+                                        ],
+                                        "properties": {
+                                            "key": {
+                                                "type": "string"
+                                            },
+                                            "label": {
+                                                "type": "string"
+                                            },
+                                            "control": {
+                                                "type": ["string", "null"]
+                                            }
+                                        }
+                                    }
+                                },
                                 "selectedLabels": {
                                     "type": "array",
                                     "items": {

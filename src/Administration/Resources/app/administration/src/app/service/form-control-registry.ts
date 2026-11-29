@@ -10,6 +10,11 @@ export interface PublishedField {
     maximum?: number;
     maxLength?: number;
     enum?: unknown[];
+    items?: {
+        properties?: Record<string, PublishedField>;
+        required?: string[];
+        'x-shopwell-columns'?: string[];
+    };
     'x-shopwell-control'?: string;
     'x-shopwell-label-snippet'?: string;
     'x-shopwell-placeholder'?: string;
@@ -27,13 +32,21 @@ export interface PublishedSchema {
     'x-shopwell-visibility'?: { field: string; source: string; equals: boolean | string; required: boolean }[];
 }
 
-interface FormInput {
+/** @public */
+export interface FormInputError {
+    snippet: string;
+    params: Record<string, string | number>;
+}
+
+/** @public */
+export interface FormInput {
+    getError?: (value: unknown) => FormInputError | undefined;
     component: string;
     props?: Record<string, unknown>;
     normalize?: (value: unknown) => unknown;
 }
 
-type InputFactory = (field: PublishedField) => FormInput;
+type InputFactory = (field: PublishedField) => FormInput | undefined;
 
 function scalarInput(field: PublishedField): FormInput {
     const options = field.enum;

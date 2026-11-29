@@ -27,6 +27,16 @@ class FormControl
     }
 
     /**
+     * Props supplied to the registered designer settings component.
+     *
+     * @return array<string, mixed>
+     */
+    public function getSettingsProps(): array
+    {
+        return [];
+    }
+
+    /**
      * Validate designer settings and return the JSON Schema keywords they contribute.
      *
      * @param array<string, mixed> $settings

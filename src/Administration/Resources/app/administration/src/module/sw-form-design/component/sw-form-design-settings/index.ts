@@ -14,6 +14,7 @@ export default Shopwell.Component.wrapComponentConfig({
         referencedAnswers: { type: Array as PropType<string[]>, default: () => [] },
         editable: { type: Boolean, required: true },
         label: { type: String, required: true },
+        settingsProps: { type: Object as PropType<Record<string, unknown>>, default: undefined },
         settingsComponent: { type: String, default: null },
     },
     emits: [

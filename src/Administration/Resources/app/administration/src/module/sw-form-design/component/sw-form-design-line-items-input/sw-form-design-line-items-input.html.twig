@@ -1,0 +1,55 @@
+{% block sw_form_design_line_items_input %}
+<div class="sw-form-design-line-items-input">
+    <strong>{{ label }}<span
+        v-if="required"
+        aria-hidden="true"
+    > *</span></strong>
+    <fieldset
+        v-for="(row, index) in modelValue"
+        :key="rowId(row)"
+    >
+        <legend>{{ $t('sw-form-design.lineItems.row', { number: index + 1 }) }}</legend>
+        <div class="sw-form-design-line-items-input__cells">
+            <component
+                :is="column.input.component"
+                v-for="column in columns"
+                :key="column.key"
+                v-bind="column.input.props"
+                :label="column.label"
+                :required="column.required"
+                :disabled="disabled"
+                :model-value="row[column.key]"
+                @update:model-value="updateCell(index, column, $event)"
+            />
+            <mt-button
+                square
+                size="small"
+                variant="tertiary"
+                :disabled="disabled"
+                :aria-label="$t('sw-form-design.lineItems.removeRow', { number: index + 1 })"
+                @click="$emit('update:modelValue', modelValue.filter((_, i) => i !== index))"
+            >
+                <mt-icon
+                    name="regular-trash"
+                    size="16px"
+                    decorative
+                />
+            </mt-button>
+        </div>
+    </fieldset>
+    <span v-if="!modelValue.length && placeholder">{{ placeholder }}</span>
+    <mt-button
+        variant="secondary"
+        size="small"
+        :disabled="disabled"
+        @click="$emit('update:modelValue', [...modelValue, {}])"
+    >
+        <mt-icon
+            name="regular-plus-s"
+            size="14px"
+            decorative
+        />
+        {{ $t('sw-form-design.lineItems.addRow') }}
+    </mt-button>
+</div>
+{% endblock %}

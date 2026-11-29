@@ -1,0 +1,20 @@
+{% block sw_form_design_line_items_preview %}
+<div class="sw-form-design-line-items-preview">
+    <strong>{{ field.label }}</strong>
+    <div
+        v-if="columns.length"
+        class="sw-form-design-line-items-preview__columns"
+    >
+        <div
+            v-for="column in columns"
+            :key="column.key"
+        >
+            <span>{{ column.label }}</span>
+            <i></i>
+        </div>
+    </div>
+    <p v-else>
+        {{ $t('sw-form-design.lineItems.chooseColumns') }}
+    </p>
+</div>
+{% endblock %}

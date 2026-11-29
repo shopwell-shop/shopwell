@@ -1,0 +1,45 @@
+{% block sw_form_design_line_items_settings %}
+<section class="sw-form-design-line-items-settings">
+    <h3>{{ $t('sw-form-design.lineItems.columns') }}</h3>
+    <div
+        v-for="column in columns"
+        :key="column.key"
+        class="sw-form-design-line-items-settings__column"
+    >
+        <mt-text-field
+            :label="options.find((option) => option.value === column.kind)?.label"
+            :model-value="column.label"
+            :disabled="disabled"
+            @update:model-value="changeColumn(column.key, { label: $event })"
+        />
+        <mt-button
+            square
+            variant="tertiary"
+            size="small"
+            :disabled="disabled"
+            :aria-label="$t('sw-form-design.lineItems.removeColumn', { name: column.label })"
+            @click="update(columns.filter(({ key }) => key !== column.key))"
+        >
+            <mt-icon
+                name="regular-trash"
+                size="14px"
+                decorative
+            />
+        </mt-button>
+        <mt-switch
+            :label="$t('sw-form-design.required')"
+            :disabled="disabled"
+            :model-value="column.required"
+            @update:model-value="changeColumn(column.key, { required: $event })"
+        />
+    </div>
+    <mt-select
+        :key="columns.length"
+        :options="options"
+        :placeholder="$t('sw-form-design.lineItems.addColumn')"
+        :aria-label="$t('sw-form-design.lineItems.addColumn')"
+        :disabled="disabled"
+        @update:model-value="addColumn"
+    />
+</section>
+{% endblock %}
