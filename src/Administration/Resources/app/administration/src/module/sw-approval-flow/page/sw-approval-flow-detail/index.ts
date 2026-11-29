@@ -201,8 +201,19 @@ export default Shopwell.Component.wrapComponentConfig({
                 const active = execution.status !== 'completed' && execution.status !== 'cancelled';
                 const current = active && requestStatus === 'running';
                 let status = `sw-approval-flow.executionStatus.${execution.status}`;
-                const reviewers = tasks.get(execution.id) ?? [];
-                if (reviewers.some((task) => returnedTasks.has(task.id))) {
+                const reviewers = (tasks.get(execution.id) ?? []).map((task) => {
+                    const returned = returnedTasks.has(task.id);
+
+                    return {
+                        ...task,
+                        name: this.personName(task.assigneeId),
+                        status: returned ? 'returned' : task.status,
+                        statusLabel: this.$t(
+                            returned ? 'sw-approval-flow.detail.returned' : `sw-approval-flow.taskStatus.${task.status}`,
+                        ),
+                    };
+                });
+                if (reviewers.some((task) => task.status === 'returned')) {
                     status = 'sw-approval-flow.detail.returned';
                 } else if (active && requestStatus === 'suspended') {
                     status = 'sw-approval-flow.status.suspended';
@@ -213,11 +224,7 @@ export default Shopwell.Component.wrapComponentConfig({
                     ...execution,
                     current,
                     statusLabel: this.$t(status),
-                    tasks: reviewers.map((task) => ({
-                        ...task,
-                        name: this.personName(task.assigneeId),
-                        statusLabel: this.$t(`sw-approval-flow.taskStatus.${task.status}`),
-                    })),
+                    tasks: reviewers,
                 };
             });
         },

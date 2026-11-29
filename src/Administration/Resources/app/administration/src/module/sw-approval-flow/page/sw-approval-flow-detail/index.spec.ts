@@ -173,6 +173,39 @@ describe('approval detail', () => {
         expect(visits[1].text()).toContain('Li');
     });
 
+    it('shows who returned a step and keeps the other cancelled tasks separate', async () => {
+        const { wrapper } = await createWrapper(
+            jest.fn().mockResolvedValue({
+                ...detail,
+                executions: [{ ...detail.executions[0], status: 'cancelled' }],
+                tasks: [
+                    { ...detail.tasks[0], status: 'cancelled' },
+                    { ...detail.tasks[0], id: 'peer-task', assigneeId: 'author', status: 'cancelled' },
+                ],
+                decisions: [],
+                returns: [
+                    {
+                        taskId: 'task',
+                        targetExecutionId: 'earlier',
+                        reason: 'Check the payee.',
+                        returnedAt: null,
+                        aggregateVersion: 4,
+                    },
+                ],
+            }),
+        );
+
+        const canvas = wrapper.getComponent({ name: 'sw-approval-flow-canvas' });
+        expect(canvas.text()).toContain('Li');
+        expect(canvas.text()).not.toContain('Alice');
+        await canvas.trigger('click');
+        const reviewers = wrapper.findAll('.sw-approval-flow-progress__visits li span');
+        expect(reviewers.map((row) => row.text())).toEqual([
+            'Li · sw-approval-flow.detail.returned',
+            'Alice · sw-approval-flow.taskStatus.cancelled',
+        ]);
+    });
+
     it('orders visible fields by their frozen section and groups nested values with their parent field', async () => {
         const load = jest.fn().mockResolvedValue({
             ...detail,
