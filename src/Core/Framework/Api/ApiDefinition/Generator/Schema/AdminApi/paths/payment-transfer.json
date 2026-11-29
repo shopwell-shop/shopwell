@@ -352,7 +352,8 @@
                     "recipientLabel",
                     "paymentAccountLabel",
                     "canReapply",
-                    "previousTransfer"
+                    "previousTransfer",
+                    "reapplications"
                   ],
                   "properties": {
                     "releaseId": {
@@ -445,6 +446,9 @@
                         "id",
                         "transferNo"
                       ]
+                    },
+                    "reapplications": {
+                      "$ref": "#/components/schemas/transferReapplications"
                     }
                   }
                 }
@@ -494,7 +498,8 @@
                     "recipientLabel",
                     "paymentAccountLabel",
                     "canReapply",
-                    "previousTransfer"
+                    "previousTransfer",
+                    "reapplications"
                   ],
                   "properties": {
                     "releaseId": {
@@ -587,6 +592,9 @@
                         "id",
                         "transferNo"
                       ]
+                    },
+                    "reapplications": {
+                      "$ref": "#/components/schemas/transferReapplications"
                     }
                   }
                 }
@@ -909,6 +917,29 @@
           "message": {
             "type": "string",
             "description": "A human readable note, present when the platform does not know whether the money moved."
+          }
+        }
+      },
+      "transferReapplications": {
+        "type": "array",
+        "description": "Transfers created directly from this transfer by reapplying, newest first.",
+        "items": {
+          "type": "object",
+          "required": [
+            "id",
+            "transferNo",
+            "status"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "transferNo": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            }
           }
         }
       }

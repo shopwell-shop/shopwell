@@ -77,6 +77,7 @@ class PaymentTransferApprovalView
                 'canCancel' => false,
                 'canReapply' => false,
                 'previousTransfer' => null,
+                'reapplications' => [],
                 'recipientLabel' => null,
                 'paymentAccountLabel' => null,
             ];
@@ -104,9 +105,25 @@ class PaymentTransferApprovalView
                 || ($state === PaymentTransferStates::STATE_CANCELED && $instance?->getStatus() === ApprovalInstanceStatus::Withdrawn)
             ),
             'previousTransfer' => $this->evidence->previousTransfer($transferId, $context),
+            'reapplications' => $this->reapplications($transferId, $context),
             'recipientLabel' => null,
             'paymentAccountLabel' => null,
         ];
+    }
+
+    /**
+     * @return list<array{id: string, transferNo: string, status: string}>
+     */
+    private function reapplications(string $transferId, Context $context): array
+    {
+        $numbers = $this->evidence->reapplicationNumbers($transferId);
+        $summaries = $this->summaries(array_keys($numbers), $context);
+        $reapplications = [];
+        foreach ($numbers as $id => $number) {
+            $reapplications[] = ['id' => $id, 'transferNo' => $number, 'status' => $summaries[$id]['status']];
+        }
+
+        return $reapplications;
     }
 
     /**

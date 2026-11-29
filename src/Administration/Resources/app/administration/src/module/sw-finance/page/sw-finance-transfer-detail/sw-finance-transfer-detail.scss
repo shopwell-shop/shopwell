@@ -15,6 +15,21 @@
         font-family: ui-monospace, SFMono-Regular, menlo, monaco, consolas, monospace;
     }
 
+    &__reapplications {
+        display: grid;
+        gap: var(--scale-size-8);
+        padding: 0;
+        margin: 0;
+        list-style: none;
+
+        li {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: var(--scale-size-8);
+        }
+    }
+
     &__note {
         margin: 0;
         white-space: pre-wrap;

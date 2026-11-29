@@ -26,6 +26,29 @@ describe('transfer reapplication', () => {
         expect(routerPush).toHaveBeenCalledWith({ name: 'sw.finance.transferDetail', params: { id: 'new-transfer' } });
     });
 
+    it('links each reapplication to its transfer and shows its approval status', async () => {
+        const { wrapper } = await createWrapper(
+            transfer,
+            () => false,
+            {},
+            {
+                status: 'rejected',
+                reapplications: [
+                    { id: 'later', transferNo: 'PT1020', status: 'pending' },
+                    { id: 'earlier', transferNo: 'PT1018', status: 'approved' },
+                ],
+            },
+        );
+
+        const rows = wrapper.findAll('.sw-finance-transfer-detail__reapplications li');
+        expect(rows).toHaveLength(2);
+        expect(rows[0].get('a').attributes('data-id')).toBe('later');
+        expect(rows[0].text()).toContain('PT1020');
+        expect(rows[0].text()).toContain('sw-finance.transfer.approval.status.pending');
+        expect(rows[1].get('a').attributes('data-id')).toBe('earlier');
+        expect(rows[1].text()).toContain('sw-finance.transfer.approval.status.approved');
+    });
+
     it('does not offer reapplication without server eligibility or creator privilege', async () => {
         const { wrapper } = await createWrapper(transfer, () => false, {}, { status: 'rejected', canReapply: true });
         expect(wrapper.find('.sw-finance-transfer-detail__button-reapply').exists()).toBe(false);

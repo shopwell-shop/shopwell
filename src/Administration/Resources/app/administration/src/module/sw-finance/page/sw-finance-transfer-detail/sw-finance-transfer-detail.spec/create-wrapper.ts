@@ -115,7 +115,10 @@ export async function createWrapper(
                     template: '<span class="transfer-state" :data-variant="variant"><slot></slot></span>',
                 },
                 'mt-icon': true,
-                'mt-link': { props: ['to'], template: '<a :data-route="to.name"><slot></slot></a>' },
+                'mt-link': {
+                    props: ['to'],
+                    template: '<a :data-route="to.name" :data-id="to.params?.id"><slot></slot></a>',
+                },
                 'mt-banner': { template: '<div><slot></slot></div>' },
                 'mt-empty-state': true,
                 'sw-finance-transfer-create-modal': {

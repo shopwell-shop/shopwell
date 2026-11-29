@@ -106,6 +106,21 @@ class PaymentTransferApprovalRequestStore
     }
 
     /**
+     * @return array<string, string> Transfer numbers keyed by transfer ID, newest first.
+     */
+    public function reapplicationNumbers(string $transferId): array
+    {
+        return $this->connection->fetchAllKeyValue(
+            'SELECT LOWER(HEX(t.id)), t.transfer_no
+             FROM payment_transfer_approval_request evidence
+             INNER JOIN payment_transfer t ON t.id = evidence.id
+             WHERE evidence.previous_transfer_id = :id
+             ORDER BY evidence.created_at DESC, evidence.id DESC',
+            ['id' => Uuid::fromHexToBytes($transferId)],
+        );
+    }
+
+    /**
      * @return array{state: string, submitAttempts: int, paymentAccountLabel: string, snapshot: array<string, mixed>}
      */
     public function snapshot(string $transferId, bool $requirePayoutEligibility): array

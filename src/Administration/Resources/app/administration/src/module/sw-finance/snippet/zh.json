@@ -238,6 +238,7 @@
                 "button": "修改后重新申请",
                 "description": "将生成新申请，并按当前生效流程重新审批。原申请及审批记录会保留。",
                 "selectionUnavailable": "原应用、付款账户、渠道、收款人或币种已不可用，请重新选择后提交。",
+                "reapplications": "重新申请记录",
                 "previousTransfer": "原申请"
             },
             "approvalAmount": {

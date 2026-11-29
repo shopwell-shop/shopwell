@@ -277,6 +277,7 @@ class ApprovalReleaseControllerTest extends TestCase
         static::assertSame($withdraw ? 'canceled' : 'rejected', $approval['status']);
         static::assertSame($firstRelease, $approval['releaseId']);
         static::assertTrue($approval['canReapply']);
+        static::assertSame([], $approval['reapplications']);
 
         $payload['outNo'] = substr(Uuid::randomHex(), 0, 30);
         $unrelated = $this->bookTransfer($initiator, $payload);
@@ -304,6 +305,21 @@ class ApprovalReleaseControllerTest extends TestCase
         static::assertSame('pending', $approval['status']);
         static::assertTrue($approval['canCancel']);
         static::assertSame(['id' => $original['transferId'], 'transferNo' => $original['transferNo']], $approval['previousTransfer']);
+        static::assertSame([], $approval['reapplications']);
+
+        $this->decidePendingTask($review, $this->getJson($review, '/api/_action/approval-flow/requests/' . $approval['detailRoute']['params']['id']), 'approved');
+        $this->deliverResult($approval);
+
+        $payload['outNo'] = substr(Uuid::randomHex(), 0, 30);
+        $initiator->jsonRequest('POST', $path . '/reapply', $payload);
+        static::assertSame(201, $initiator->getResponse()->getStatusCode());
+        $latest = json_decode((string) $initiator->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)['transfer'];
+
+        $approval = $this->getJson($initiator, $path . '/approval');
+        static::assertSame([
+            ['id' => $latest['id'], 'transferNo' => $latest['transferNo'], 'status' => 'pending'],
+            ['id' => $replacement['id'], 'transferNo' => $replacement['transferNo'], 'status' => 'approved'],
+        ], $approval['reapplications']);
         static::assertSame(0, $container->get(PaymentTransferService::class)->getById($original['transferId'])->submitAttempts);
     }
 

@@ -238,6 +238,7 @@
                 "button": "Edit and reapply",
                 "description": "A new transfer request will use the currently active approval workflow. The original request and its history are preserved.",
                 "selectionUnavailable": "The original app, account, channel, recipient or currency is unavailable. Select an available option before submitting.",
+                "reapplications": "Reapplications",
                 "previousTransfer": "Original request"
             },
             "approvalAmount": {

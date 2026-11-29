@@ -135,6 +135,19 @@
                                 {{ approval.previousTransfer.transferNo }}
                             </mt-link></dd>
                         </template>
+                        <template v-if="approval?.reapplications?.length">
+                            <dt>{{ $t('sw-finance.transfer.reapply.reapplications') }}</dt>
+                            <dd>
+                                <ul class="sw-finance-transfer-detail__reapplications">
+                                    <li v-for="application in approval.reapplications" :key="application.id">
+                                        <mt-link :to="{ name: 'sw.finance.transferDetail', params: { id: application.id } }">
+                                            {{ application.transferNo }}
+                                        </mt-link>
+                                        <span>{{ $t(`sw-finance.transfer.approval.status.${application.status}`) }}</span>
+                                    </li>
+                                </ul>
+                            </dd>
+                        </template>
                         <dt>{{ $t('sw-finance.transfer.approval.paymentStatus') }}</dt>
                         <dd>{{ transferStateLabel(transfer.statusId) }}</dd>
                         <template v-if="hasApprovalBinding">

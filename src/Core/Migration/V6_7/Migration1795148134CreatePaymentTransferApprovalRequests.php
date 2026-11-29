@@ -24,10 +24,12 @@ class Migration1795148134CreatePaymentTransferApprovalRequests extends Migration
                 `id` BINARY(16) NOT NULL,
                 `request_id` BINARY(16) NOT NULL,
                 `snapshot` JSON NOT NULL,
+                `previous_transfer_id` BINARY(16) GENERATED ALWAYS AS (UNHEX(JSON_UNQUOTE(JSON_EXTRACT(`snapshot`, '$.previousTransfer.id')))) STORED,
                 `created_at` DATETIME(3) NOT NULL,
                 `updated_at` DATETIME(3) NULL,
                 PRIMARY KEY (`id`),
                 UNIQUE KEY `uniq.payment_transfer_approval_request.request` (`request_id`),
+                KEY `idx.payment_transfer_approval_request.previous` (`previous_transfer_id`),
                 CONSTRAINT `fk.payment_transfer_approval_request.transfer` FOREIGN KEY (`id`) REFERENCES `payment_transfer` (`id`) ON DELETE RESTRICT,
                 CONSTRAINT `fk.payment_transfer_approval_request.request` FOREIGN KEY (`request_id`) REFERENCES `approval_flow_request` (`id`) ON DELETE RESTRICT,
                 CONSTRAINT `json.payment_transfer_approval_request.snapshot` CHECK (JSON_VALID(`snapshot`))

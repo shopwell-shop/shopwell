@@ -284,6 +284,7 @@ export type TransferApproval = {
     canCancel: boolean;
     canReapply: boolean;
     previousTransfer: { id: string; transferNo: string } | null;
+    reapplications: Array<{ id: string; transferNo: string; status: TransferApproval['status'] }>;
     recipientLabel: string | null;
     paymentAccountLabel: string | null;
 };
