@@ -4,6 +4,13 @@
     padding-block: var(--scale-size-16);
     border-block-start: 1px solid var(--color-border-secondary-default);
 
+    &__options {
+        display: flex;
+        grid-column: 1 / -1;
+        flex-wrap: wrap;
+        gap: var(--scale-size-12);
+    }
+
     &__column {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;

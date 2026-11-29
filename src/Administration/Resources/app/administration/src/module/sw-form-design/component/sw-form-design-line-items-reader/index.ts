@@ -1,6 +1,7 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
 import template from './sw-form-design-line-items-reader.html.twig';
+import './sw-form-design-line-items-reader.scss';
 
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
@@ -8,7 +9,10 @@ export default Shopwell.Component.wrapComponentConfig({
     template,
     inject: ['formControlRegistry'],
     props: {
-        columns: { type: Array as PropType<{ key: string; label: string; control?: string | null }[]>, required: true },
+        columns: {
+            type: Array as PropType<{ key: string; label: string; control?: string | null; total?: string | null }[]>,
+            required: true,
+        },
         value: { type: Array as PropType<Record<string, unknown>[]>, required: true },
     },
     data() {
@@ -21,6 +25,9 @@ export default Shopwell.Component.wrapComponentConfig({
         },
     },
     computed: {
+        totals() {
+            return this.columns.flatMap(({ key, label, total }) => (total === undefined ? [] : [{ key, label, total }]));
+        },
         headers() {
             return this.columns.map(({ key, label }, position) => ({
                 property: 'cell_' + key,

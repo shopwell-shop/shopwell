@@ -26,12 +26,21 @@
                 decorative
             />
         </mt-button>
-        <mt-switch
-            :label="$t('sw-form-design.required')"
-            :disabled="disabled"
-            :model-value="column.required"
-            @update:model-value="changeColumn(column.key, { required: $event })"
-        />
+        <div class="sw-form-design-line-items-settings__options">
+            <mt-switch
+                :label="$t('sw-form-design.required')"
+                :disabled="disabled"
+                :model-value="column.required"
+                @update:model-value="changeColumn(column.key, { required: $event })"
+            />
+            <mt-switch
+                v-if="numericKinds.has(column.kind)"
+                :label="$t('sw-form-design.lineItems.showTotal')"
+                :disabled="disabled"
+                :model-value="column.showTotal ?? false"
+                @update:model-value="changeColumn(column.key, { showTotal: $event })"
+            />
+        </div>
     </div>
     <mt-select
         :key="columns.length"

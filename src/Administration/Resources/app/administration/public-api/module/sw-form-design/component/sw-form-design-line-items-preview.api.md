@@ -16,6 +16,7 @@ props
 
 computed
   columns: any  [private]
+  totals: any  [private]
 
 blocks
   sw_form_design_line_items_preview  [private]

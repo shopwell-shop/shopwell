@@ -5,6 +5,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Query;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\CoreNodeType;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalFieldConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\NodePlanCompiler;
+use Shopwell\Core\Framework\Form\LineItemTotal;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
@@ -118,11 +119,16 @@ class ApprovalFormReader
             if (isset($property['items']['x-shopwell-columns'])) {
                 foreach ($property['items']['x-shopwell-columns'] as $column) {
                     $cell = $property['items']['properties'][$column] ?? [];
-                    $labels->{$path}['columns'][] = [
+                    $description = [
                         'key' => $column,
                         'label' => $cell['title'] ?? $column,
                         'control' => $cell['x-shopwell-control'] ?? null,
                     ];
+                    if (($cell['x-shopwell-show-total'] ?? false) && \is_array($value)) {
+                        $sum = LineItemTotal::sum(array_column($value, $column));
+                        $description['total'] = $sum === null ? null : (string) $sum;
+                    }
+                    $labels->{$path}['columns'][] = $description;
                 }
             }
             $selection = $this->selectedLabels($property, $value);

@@ -39,6 +39,21 @@ class LineItemsFormControlTest extends TestCase
         static::assertSame([$airport->kind], array_column($items->getSettingsProps()['columnTypes'], 'value'));
     }
 
+    public function testNumericExtensionColumnCanOptIntoTotals(): void
+    {
+        $quantity = new FormControl('stock:quantity', 'stock.quantity', 'regular-hashtag', ['type' => 'integer']);
+        $control = new LineItemsFormControl([$quantity]);
+        $column = ['key' => 'units', 'label' => 'Units', 'kind' => $quantity->kind, 'required' => false];
+        static::assertTrue($control->getSettingsProps()['columnTypes'][0]['numeric']);
+        $settings = ['columns' => [$column + ['showTotal' => true]]];
+        $columns = $control->getConstraints($settings)['items']['properties'];
+        static::assertInstanceOf(\stdClass::class, $columns);
+        static::assertTrue($columns->units['x-shopwell-show-total']);
+        $defaults = $control->getConstraints(['columns' => [$column]])['items']['properties'];
+        static::assertInstanceOf(\stdClass::class, $defaults);
+        static::assertArrayNotHasKey('x-shopwell-show-total', $defaults->units);
+    }
+
     /**
      * @param list<array<string, mixed>> $columns
      */
@@ -56,6 +71,8 @@ class LineItemsFormControlTest extends TestCase
         yield 'no columns' => [[]];
         yield 'duplicate keys' => [[$column, $column]];
         yield 'unregistered nested control' => [[['kind' => 'lineItems'] + $column]];
+        yield 'text column total' => [[['showTotal' => true] + $column]];
+        yield 'invalid toggle' => [[['showTotal' => 'false'] + $column]];
         yield 'missing title' => [[['label' => ''] + $column]];
     }
 }

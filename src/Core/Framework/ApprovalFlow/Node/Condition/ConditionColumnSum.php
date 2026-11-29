@@ -4,6 +4,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Node\Condition;
 
 use Brick\Math\BigDecimal;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
+use Shopwell\Core\Framework\Form\LineItemTotal;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
@@ -52,23 +53,31 @@ final class ConditionColumnSum implements ConditionOperator
         if (!\is_array($rows) || !array_is_list($rows)) {
             throw ApprovalFlowException::invalidRequestForm('/' . $rule->field, 'Expected a list of rows.');
         }
-        $sum = null;
-        foreach ($rows as $index => $row) {
-            if (!$row instanceof \stdClass) {
-                throw ApprovalFlowException::invalidRequestForm("/{$rule->field}/{$index}", 'Expected a line item.');
-            }
-            if (!\property_exists($row, $operand->column)) {
-                continue;
-            }
-            $amount = $row->{$operand->column};
-            if (!\is_int($amount) && !\is_float($amount)) {
-                throw ApprovalFlowException::invalidRequestForm("/{$rule->field}/{$index}/{$operand->column}", 'Expected a numeric column value.');
-            }
-            $decimal = self::decimal($amount);
-            $sum = $sum === null ? $decimal : $sum->plus($decimal);
-        }
+        $sum = LineItemTotal::sum($this->amounts($rows, $rule->field, $operand->column));
 
         return $sum !== null && ConditionNumber::compare($sum->compareTo(self::decimal($operand->threshold)), $operand->comparison);
+    }
+
+    /**
+     * @param list<mixed> $rows
+     *
+     * @return \Generator<int, int|float>
+     */
+    private function amounts(array $rows, string $field, string $column): \Generator
+    {
+        foreach ($rows as $index => $row) {
+            if (!$row instanceof \stdClass) {
+                throw ApprovalFlowException::invalidRequestForm("/{$field}/{$index}", 'Expected a line item.');
+            }
+            if (!\property_exists($row, $column)) {
+                continue;
+            }
+            $amount = $row->{$column};
+            if (!\is_int($amount) && !\is_float($amount)) {
+                throw ApprovalFlowException::invalidRequestForm("/{$field}/{$index}/{$column}", 'Expected a numeric column value.');
+            }
+            yield $amount;
+        }
     }
 
     private static function decimal(int|float $value): BigDecimal

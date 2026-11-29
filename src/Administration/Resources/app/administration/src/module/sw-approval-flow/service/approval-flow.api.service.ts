@@ -62,7 +62,7 @@ export interface ApprovalDetail {
             labelSnippet: string | null;
             control?: string;
             selectedLabels?: string[];
-            columns?: { key: string; label: string; control?: string | null }[];
+            columns?: { key: string; label: string; control?: string | null; total?: string | null }[];
         }
     >;
     participantNames: Record<string, string>;

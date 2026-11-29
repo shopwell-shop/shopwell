@@ -15,7 +15,7 @@ inject
   formControlRegistry  [private]
 
 props
-  columns: { key: string; label: string; control?: string | null }[]  [private]
+  columns: { key: string; label: string; control?: string | null; total?: string | null }[]  [private]
   value: Record<string, unknown>[]  [private]
 
 data
@@ -26,6 +26,7 @@ computed
   cellReaders: any  [private]
   headers: any  [private]
   rows: any  [private]
+  totals: any  [private]
 
 methods
   changeLimit(limit: number): any  [private]

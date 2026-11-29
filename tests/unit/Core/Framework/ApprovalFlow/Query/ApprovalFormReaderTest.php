@@ -105,6 +105,18 @@ class ApprovalFormReaderTest extends TestCase
         static::assertFalse(property_exists($labels, 'form.secret'));
     }
 
+    public function testColumnTotalsDistinguishUnansweredFromZero(): void
+    {
+        $items = ['x-shopwell-columns' => ['hours'], 'properties' => ['hours' => ['type' => 'number', 'x-shopwell-show-total' => true]]];
+        $schema = json_encode(['properties' => ['days' => ['items' => $items]]], \JSON_THROW_ON_ERROR);
+        $reader = new ApprovalFormReader();
+        foreach ([null, 0] as $hours) {
+            $row = $hours === null ? new \stdClass() : (object) ['hours' => $hours];
+            $labels = $reader->labels((object) ['days' => [$row]], $schema);
+            static::assertSame($hours === null ? null : '0', $labels->{'form.days'}['columns'][0]['total']);
+        }
+    }
+
     public function testChoiceLabelsOnlyDescribeTheVisibleSelection(): void
     {
         $choices = ['oneOf' => [['const' => 'rail', 'title' => 'Train'], ['const' => 'air', 'title' => 'Flight']]];

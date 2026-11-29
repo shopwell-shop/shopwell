@@ -114,7 +114,7 @@ class ApprovalFormControllerTest extends TestCase
             'columns' => [
                 ['key' => 'date', 'kind' => 'date', 'label' => 'Expense date', 'required' => true],
                 ['key' => 'purpose', 'kind' => 'string', 'label' => 'Purpose', 'required' => false],
-                ['key' => 'amount', 'kind' => 'number', 'label' => 'Amount', 'required' => true],
+                ['key' => 'amount', 'kind' => 'number', 'label' => 'Amount', 'required' => true, 'showTotal' => true],
             ],
         ]]];
         $design['sections'] = [['id' => 'reason', 'title' => 'Leave reason', 'rowCount' => 2], ['id' => 'details', 'title' => 'Details', 'rowCount' => 6]];
@@ -222,6 +222,8 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame(['Medical leave', 'Annual leave'], $detail['formLabels']['form.categories']['selectedLabels']);
 
         static::assertSame(['Expense date', 'Purpose', 'Amount'], array_column($detail['formLabels']['form.expenses']['columns'], 'label'));
+
+        static::assertSame(['85.5'], array_column($detail['formLabels']['form.expenses']['columns'], 'total'));
 
         $handler = $container->get(ApprovalResultHandlerRegistry::class)->get($type, '1.0.0');
         static::assertSame($type, $handler->getType());

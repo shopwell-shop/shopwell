@@ -1,0 +1,10 @@
+.sw-form-design-line-items-reader {
+    display: grid;
+    gap: var(--scale-size-8);
+    min-width: 0;
+
+    > .mt-data-table.mt-data-table__layout-default {
+        height: auto;
+        margin: 0;
+    }
+}

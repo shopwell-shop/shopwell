@@ -1,0 +1,14 @@
+{% block sw_form_design_line_items_totals %}
+<dl
+    v-if="totals.length"
+    class="sw-form-design-line-items-totals"
+>
+    <div
+        v-for="column in totals"
+        :key="column.key"
+    >
+        <dt>{{ $t('sw-form-design.lineItems.columnTotal', { name: column.label }) }}</dt>
+        <dd>{{ column.total ?? '—' }}</dd>
+    </div>
+</dl>
+{% endblock %}

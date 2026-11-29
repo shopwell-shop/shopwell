@@ -1,8 +1,12 @@
 /** @sw-package framework */
+import Decimal from 'decimal.js';
 import { toRaw, type PropType } from 'vue';
 import type { LineItemInputColumn } from '../../line-items';
 import template from './sw-form-design-line-items-input.html.twig';
 import './sw-form-design-line-items-input.scss';
+
+// Accommodate the exponent range of finite JS numbers plus carry from adding up to 2^32 rows.
+const CellDecimal = Decimal.clone({ precision: 650 });
 
 type Row = Record<string, unknown>;
 
@@ -27,6 +31,22 @@ export default Shopwell.Component.wrapComponentConfig({
             return id;
         }
         return { ids, rowId };
+    },
+    computed: {
+        totals() {
+            return this.columns
+                .filter((column) => column.showTotal)
+                .map(({ key, label }) => {
+                    let sum: Decimal | undefined;
+                    for (const row of this.modelValue) {
+                        const amount = row[key];
+                        if (typeof amount === 'number' && Number.isFinite(amount)) {
+                            sum = sum ? sum.plus(amount) : new CellDecimal(amount);
+                        }
+                    }
+                    return { key, label, total: sum?.toFixed() ?? null };
+                });
+        },
     },
     methods: {
         updateCell(index: number, column: LineItemInputColumn, value: unknown) {

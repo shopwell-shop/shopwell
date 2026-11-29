@@ -12,7 +12,7 @@ component sw-form-design-line-items-settings  private  ts  [private]
   visibility-source export  [private]
 
 props
-  columnTypes: { value: string; snippet: string }[]  [private]
+  columnTypes: { value: string; snippet: string; numeric: boolean }[]  [private]
   disabled?: boolean  default=false  [private]
   modelValue: Record<string, unknown>  [private]
 
@@ -21,6 +21,7 @@ emits
 
 computed
   columns: any  [private]
+  numericKinds: any  [private]
   options: any  [private]
 
 methods

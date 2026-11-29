@@ -98,6 +98,7 @@
     "date-fns": "2.30.0",
     "date-fns-tz": "2.0.1",
     "debug": "4.4.3",
+    "decimal.js": "10.6.0",
     "dompurify": "3.4.17",
     "echarts": "6.1.0",
     "entities": "4.5.0",

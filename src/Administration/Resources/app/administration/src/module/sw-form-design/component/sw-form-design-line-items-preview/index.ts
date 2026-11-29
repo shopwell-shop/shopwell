@@ -13,6 +13,9 @@ export default Shopwell.Component.wrapComponentConfig({
         field: { type: Object as PropType<FormField>, required: true },
     },
     computed: {
+        totals() {
+            return this.columns.filter((column) => column.showTotal).map(({ key, label }) => ({ key, label, total: null }));
+        },
         columns() {
             return lineItemColumns(this.field.settings);
         },

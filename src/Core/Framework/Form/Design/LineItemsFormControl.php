@@ -41,7 +41,7 @@ final class LineItemsFormControl extends FormControl
     {
         $types = [];
         foreach ($this->columnControls as $control) {
-            $types[] = ['value' => $control->kind, 'snippet' => $control->labelSnippet];
+            $types[] = ['value' => $control->kind, 'snippet' => $control->labelSnippet, 'numeric' => $this->isNumeric($control)];
         }
 
         return ['columnTypes' => $types];
@@ -71,6 +71,14 @@ final class LineItemsFormControl extends FormControl
             }
             $control = $this->columnControls[$kind];
             $properties[$key] = [...$control->schema, ...$control->getConstraints([]), 'title' => $label, 'x-shopwell-control' => $kind];
+            if (\array_key_exists('showTotal', $column)) {
+                if (!\is_bool($column['showTotal']) || ($column['showTotal'] && !$this->isNumeric($control))) {
+                    throw FormException::invalidDesign('Only numeric line item columns can show a total.');
+                }
+                if ($column['showTotal']) {
+                    $properties[$key]['x-shopwell-show-total'] = true;
+                }
+            }
             if ($column['required']) {
                 $required[] = $key;
                 if ($properties[$key]['type'] === 'string') {
@@ -90,5 +98,10 @@ final class LineItemsFormControl extends FormControl
                 'x-shopwell-columns' => array_keys($properties),
             ],
         ];
+    }
+
+    private function isNumeric(FormControl $control): bool
+    {
+        return \in_array($control->schema['type'] ?? null, ['number', 'integer'], true);
     }
 }

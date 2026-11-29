@@ -27,7 +27,10 @@ describe('line item columns', () => {
         registry.registerReader('travel:airport', 'airport-name');
         const wrapper = mount(await wrapTestComponent('sw-form-design-line-items-reader', { sync: true }), {
             props: {
-                columns: [{ key: 'airport', label: 'Airport', control: 'travel:airport' }],
+                columns: [
+                    { key: 'airport', label: 'Airport', control: 'travel:airport' },
+                    { key: 'fare', label: 'Fare', total: '150.1' },
+                ],
                 value: [
                     'HKG',
                     'PVG',
@@ -40,6 +43,9 @@ describe('line item columns', () => {
             global: {
                 provide: { formControlRegistry: registry },
                 stubs: {
+                    'sw-form-design-line-items-totals': await wrapTestComponent('sw-form-design-line-items-totals', {
+                        sync: true,
+                    }),
                     'airport-name': { props: ['value'], template: '<strong>{{ value }}</strong>' },
                     'mt-data-table': {
                         props: ['dataSource'],
@@ -58,5 +64,6 @@ describe('line item columns', () => {
         ]);
         await wrapper.get('button').trigger('click');
         expect(wrapper.get('strong').text()).toBe('NRT');
+        expect(wrapper.get('dd').text()).toBe('150.1');
     });
 });

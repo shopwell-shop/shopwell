@@ -458,6 +458,10 @@
                                             },
                                             "control": {
                                                 "type": ["string", "null"]
+                                            },
+                                            "total": {
+                                                "type": ["string", "null"],
+                                                "description": "Exact decimal sum over the submitted rows when enabled in the frozen schema. Null when no cell was answered."
                                             }
                                         }
                                     }

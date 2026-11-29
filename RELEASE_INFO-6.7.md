@@ -184,6 +184,8 @@ Form designs can group consecutive layout rows into named sections with a stable
 The published schema records the order in `x-shopwell-sections`.
 The `lineItems` control accepts an ordered list of objects, validated against the column definitions in the published form.
 Extensions can offer a scalar control with default settings as a column by tagging its service with `shopwell.form.line_item_column` and registering its Administration input.
+Numeric columns can set `showTotal` to display their sum during entry and review.
+The frozen column schema records `x-shopwell-show-total`, independently of approval routing.
 Approval field permissions apply to the complete list.
 Control authors can supply configuration choices to their designer component through `FormControl::getSettingsProps()`.
 Administration inputs can optionally return a localized validation issue through `getError(value)` before submission.

@@ -5254,6 +5254,14 @@
                 "sw_form_design_line_items_settings"
             ]
         },
+        "sw-form-design-line-items-totals": {
+            "file": "module/sw-form-design/component/sw-form-design-line-items-totals",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_line_items_totals"
+            ]
+        },
         "sw-form-design-list": {
             "file": "module/sw-form-design/page/sw-form-design-list",
             "visibility": "private",

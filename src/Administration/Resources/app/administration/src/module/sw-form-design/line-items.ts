@@ -8,6 +8,7 @@ export interface LineItemColumn {
     kind: string;
     label: string;
     required: boolean;
+    showTotal?: boolean;
 }
 
 /** @private */
@@ -16,6 +17,7 @@ export interface LineItemInputColumn {
     label: string;
     required: boolean;
     input: FormInput;
+    showTotal?: boolean;
 }
 
 /** @private */
@@ -38,7 +40,13 @@ export function registerLineItems(controls: FormControlRegistry): void {
             if (!input) {
                 return undefined;
             }
-            columns.push({ key, label: property.title ?? key, required: items.required?.includes(key) ?? false, input });
+            columns.push({
+                key,
+                label: property.title ?? key,
+                required: items.required?.includes(key) ?? false,
+                showTotal: property['x-shopwell-show-total'],
+                input,
+            });
         }
         return {
             component: 'sw-form-design-line-items-input',

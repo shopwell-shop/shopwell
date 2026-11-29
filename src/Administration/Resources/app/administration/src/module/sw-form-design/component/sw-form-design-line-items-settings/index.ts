@@ -11,13 +11,16 @@ export default Shopwell.Component.wrapComponentConfig({
     inheritAttrs: false,
     props: {
         modelValue: { type: Object as PropType<Record<string, unknown>>, required: true },
-        columnTypes: { type: Array as PropType<{ value: string; snippet: string }[]>, required: true },
+        columnTypes: { type: Array as PropType<{ value: string; snippet: string; numeric: boolean }[]>, required: true },
         disabled: { type: Boolean, default: false },
     },
     emits: ['update:modelValue'],
     computed: {
         columns() {
             return lineItemColumns(this.modelValue);
+        },
+        numericKinds() {
+            return new Set(this.columnTypes.filter(({ numeric }) => numeric).map(({ value }) => value));
         },
         options() {
             return this.columnTypes.map(({ value, snippet }) => ({ value, label: this.$t(snippet) }));

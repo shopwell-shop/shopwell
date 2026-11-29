@@ -16,6 +16,7 @@ export interface PublishedField {
         'x-shopwell-columns'?: string[];
     };
     'x-shopwell-control'?: string;
+    'x-shopwell-show-total'?: boolean;
     'x-shopwell-label-snippet'?: string;
     'x-shopwell-placeholder'?: string;
     'x-shopwell-settings'?: Record<string, unknown>;

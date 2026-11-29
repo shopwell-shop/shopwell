@@ -39,6 +39,11 @@ Shopwell.Service('privileges').addPrivilegeMappingEntry({
 });
 
 /** @private */
+Shopwell.Component.register(
+    'sw-form-design-line-items-totals',
+    () => import('./component/sw-form-design-line-items-totals'),
+);
+/** @private */
 Shopwell.Component.register('sw-form-design-line-items-input', () => import('./component/sw-form-design-line-items-input'));
 /** @private */
 Shopwell.Component.register(

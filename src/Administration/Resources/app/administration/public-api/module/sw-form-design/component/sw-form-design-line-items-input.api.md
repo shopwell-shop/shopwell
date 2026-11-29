@@ -22,6 +22,9 @@ props
 emits
   update:modelValue(...args: any[])  [private]
 
+computed
+  totals: any  [private]
+
 methods
   updateCell(index: number, column: LineItemInputColumn, value: unknown): any  [private]
 

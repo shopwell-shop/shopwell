@@ -117,6 +117,8 @@
             "end": "Place at the end of {title}"
         },
         "lineItems": {
+            "showTotal": "Show total",
+            "columnTotal": "{name} total",
             "columns": "Columns",
             "addColumn": "Add a column",
             "removeColumn": "Remove {name}",
