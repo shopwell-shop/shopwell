@@ -44,7 +44,7 @@ methods
   operators(field?: string): any  [private]
   orderBranches(): void  [private]
   removeBranch(): void  [private]
-  ruleError(rule: ConditionRule): { detail: string } | undefined  [private]
+  ruleError(rule: ConditionRule, target: 'field' | 'value'): { detail: string } | undefined  [private]
   save(branches: ConditionBranch[]): void  [private]
   selectOutput(id: string): void  [private]
   setAmount(group: number, row: number, rule: ConditionRule, text: string): void  [private]

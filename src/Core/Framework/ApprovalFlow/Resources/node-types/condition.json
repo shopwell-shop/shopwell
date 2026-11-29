@@ -58,7 +58,9 @@
                         "<",
                         "<=",
                         ">",
-                        ">="
+                        ">=",
+                        "selected",
+                        "notSelected"
                     ]
                 },
                 "value": {
@@ -111,7 +113,9 @@
                             "operator": {
                                 "enum": [
                                     "=",
-                                    "!="
+                                    "!=",
+                                    "selected",
+                                    "notSelected"
                                 ]
                             }
                         },
@@ -119,6 +123,25 @@
                             "required": [
                                 "currency"
                             ]
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "operator": {
+                                "enum": [
+                                    "selected",
+                                    "notSelected"
+                                ]
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "value": {
+                                "type": "string"
+                            }
                         }
                     }
                 }

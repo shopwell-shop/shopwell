@@ -40,6 +40,25 @@ class ConditionNodeExecutorTest extends TestCase
         (new ConditionNodeExecutor())->enter($this->configuration(), new NodeExecutionContext('{"category":"equipment"}'));
     }
 
+    #[DataProvider('selections')]
+    public function testChoiceRouting(string $form, string $port): void
+    {
+        $configuration = new ConditionNodeConfiguration([
+            (object) ['id' => 'train', 'label' => 'Train', 'groups' => [[(object) ['field' => 'mode', 'operator' => 'selected', 'value' => 'rail']]]],
+            (object) ['id' => 'other', 'label' => 'Other', 'groups' => [[(object) ['field' => 'mode', 'operator' => 'notSelected', 'value' => 'rail']]]],
+        ]);
+        $effect = (new ConditionNodeExecutor())->enter($configuration, new NodeExecutionContext($form));
+        static::assertSame([$port], $effect->outputPorts);
+    }
+
+    public static function selections(): iterable
+    {
+        yield 'single selection' => ['{"mode":"rail"}', 'train'];
+        yield 'multiple selections' => ['{"mode":["air","rail"]}', 'train'];
+        yield 'different selection' => ['{"mode":["air"]}', 'other'];
+        yield 'unanswered' => ['{}', 'fallback'];
+    }
+
     private function configuration(): ConditionNodeConfiguration
     {
         $equipment = (object) ['field' => 'category', 'operator' => '=', 'value' => 'equipment'];

@@ -57,7 +57,9 @@
                         "<",
                         "<=",
                         ">",
-                        ">="
+                        ">=",
+                        "selected",
+                        "notSelected"
                     ]
                 },
                 "value": {

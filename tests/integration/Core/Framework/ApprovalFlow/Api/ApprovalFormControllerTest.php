@@ -8,6 +8,8 @@ use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormCompletedEvent;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeCompiler;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDesignCatalog;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
@@ -46,7 +48,7 @@ class ApprovalFormControllerTest extends TestCase
     protected function setUp(): void
     {
         $this->directory = sys_get_temp_dir() . '/form-submission-' . Uuid::randomHex();
-        $this->setEnvVars(['APPROVAL_FLOW_ARTIFACT_MANIFEST' => PublicationFixture::writeManifest(new Filesystem(), $this->directory)]);
+        $this->setEnvVars(['APPROVAL_FLOW_ARTIFACT_MANIFEST' => PublicationFixture::writeManifest(new Filesystem(), $this->directory, [ConditionNodeCompiler::class, ConditionNodeExecutor::class])]);
     }
 
     protected function tearDown(): void
@@ -105,7 +107,7 @@ class ApprovalFormControllerTest extends TestCase
             ['"formSchemaRef": "' . $original->id . '"', $type, $reviewer->getUserId()],
             GraphFixture::json(),
         );
-        $draft = $container->get(ApprovalDraftService::class)->create('Leave', $graph, $context);
+        $draft = $container->get(ApprovalDraftService::class)->create('Leave', $this->withMedicalReview($graph), $context);
         $releases = $container->get(ApprovalReleaseService::class);
         $flow = $releases->publish($draft->definitionId, 1, $releases->preview($draft, 1), $context);
         $container->get(ApprovalBindingService::class)->activateRelease($type, '1.0.0', $flow->id, 0, 0, $context);
@@ -139,6 +141,13 @@ class ApprovalFormControllerTest extends TestCase
         $employee->request('GET', '/api/_action/approval-flow/requests/' . $receipt['requestId']);
         $detail = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         static::assertEquals($values, $detail['form']);
+        static::assertSame(['start', 'route', 'review'], array_column($detail['executions'], 'nodeId'));
+        $employee->jsonRequest('PUT', $path . '/submissions/' . Uuid::randomHex(), ['bindingId' => $active['bindingId'], 'values' => ['category' => 'annual']]);
+        static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
+        $ordinary = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $employee->request('GET', '/api/_action/approval-flow/requests/' . $ordinary['requestId']);
+        $ordinaryDetail = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame(['start', 'route', 'ordinary-review'], array_column($ordinaryDetail['executions'], 'nodeId'));
         static::assertSame(['Annual leave'], $detail['formLabels']['form.category']['selectedLabels']);
         static::assertSame(['Medical leave', 'Annual leave'], $detail['formLabels']['form.categories']['selectedLabels']);
 
@@ -230,5 +239,49 @@ class ApprovalFormControllerTest extends TestCase
         );
         static::assertSame([[$receipt['requestId'], 'approved']], $completed);
         static::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM payment_transfer'));
+    }
+
+    private function withMedicalReview(string $graphJson): string
+    {
+        $graph = json_decode($graphJson, flags: \JSON_THROW_ON_ERROR);
+        static::assertInstanceOf(\stdClass::class, $graph);
+        static::assertIsArray($graph->connections);
+        static::assertInstanceOf(\stdClass::class, $graph->connections[0]);
+        static::assertIsArray($graph->nodes);
+        static::assertInstanceOf(\stdClass::class, $graph->nodes[2]);
+        static::assertIsArray($graph->nodes[2]->ports);
+        static::assertInstanceOf(\stdClass::class, $graph->nodes[2]->ports[0]);
+        $graph->nodes[2]->ports[0]->cardinality = 'many';
+        $graph->nodes[] = [
+            'id' => 'route', 'type' => 'core:condition', 'typeVersion' => '1.0.0',
+            'config' => ['branches' => [[
+                'id' => 'medical', 'label' => 'Medical review',
+                'groups' => [[['field' => 'categories', 'operator' => 'selected', 'value' => 'medical']]],
+            ]]],
+            'ports' => [
+                ['id' => 'in', 'direction' => 'input', 'channel' => 'control', 'cardinality' => 'one'],
+                ['id' => 'medical', 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'],
+                ['id' => 'fallback', 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'],
+            ],
+            'position' => ['x' => 0, 'y' => 100], 'extensions' => new \stdClass(),
+        ];
+        static::assertInstanceOf(\stdClass::class, $graph->nodes[1]);
+        static::assertInstanceOf(\stdClass::class, $graph->connections[1]);
+        $ordinaryReview = clone $graph->nodes[1];
+        $ordinaryReview->id = 'ordinary-review';
+        $graph->nodes[] = $ordinaryReview;
+        $toEnd = clone $graph->connections[1];
+        $toEnd->id = 'ordinary-end';
+        $toEnd->source = $ordinaryReview->id;
+        $graph->connections[] = $toEnd;
+        $graph->connections[0]->target = 'route';
+        foreach (['medical' => 'review', 'fallback' => 'ordinary-review'] as $port => $target) {
+            $graph->connections[] = [
+                'id' => 'route-' . $target, 'source' => 'route', 'sourcePort' => $port,
+                'target' => $target, 'targetPort' => 'in', 'condition' => ['kind' => 'always'], 'extensions' => new \stdClass(),
+            ];
+        }
+
+        return json_encode($graph, \JSON_THROW_ON_ERROR);
     }
 }

@@ -42,6 +42,35 @@ class ConditionBindingSubscriberTest extends TestCase
         $subscriber->validate(new ApprovalBindingValidationEvent($this->purchase('1.0.0', ['=']), $graph, $context));
     }
 
+    public function testAChoiceRuleUsesTheStableValueFromTheBoundFormVersion(): void
+    {
+        $graph = '{"nodes":[{"type":"core:condition","config":{"branches":[{"id":"travel","label":"Travel","groups":[[{"field":"mode","operator":"selected","value":"rail"}]]}]}}]}';
+        $subscriber = new ConditionBindingSubscriber();
+        $context = Context::createDefaultContext();
+        foreach (['Train', 'High speed rail'] as $title) {
+            $schema = ['type' => 'array', 'items' => ['type' => 'string', 'oneOf' => [['const' => 'rail', 'title' => $title]]]];
+            $subscriber->validate(new ApprovalBindingValidationEvent($this->travel($schema), $graph, $context));
+        }
+
+        $this->expectExceptionObject(ApprovalFlowException::invalidNodeConfiguration(
+            ConditionNodeConfiguration::TYPE,
+            ConditionNodeConfiguration::VERSION,
+            '/nodes/0/config/branches/0/groups/0/0',
+            'Unsupported condition for field "mode" in travel:request@1.0.0.',
+        ));
+        $subscriber->validate(new ApprovalBindingValidationEvent($this->travel(['type' => 'string', 'oneOf' => [['const' => 'air', 'title' => 'Flight']]]), $graph, $context));
+    }
+
+    /**
+     * @param array<string, mixed> $property
+     */
+    private function travel(array $property): ApprovalBusinessTypeSpecification
+    {
+        $schema = ['$id' => 'travel:form', 'type' => 'object', 'properties' => ['mode' => $property]];
+
+        return new ApprovalBusinessTypeSpecification('travel:request', '1.0.0', 'travel', 'test', json_encode($schema, \JSON_THROW_ON_ERROR));
+    }
+
     /**
      * @param list<string> $operators
      */

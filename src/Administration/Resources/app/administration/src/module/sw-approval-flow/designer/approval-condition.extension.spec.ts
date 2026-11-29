@@ -63,6 +63,17 @@ describe('conditional branch presentation', () => {
                 message: 'Capital expenditure · budget · sw-approval-flow.condition.fieldUnavailable',
             },
         ]);
+        node.config = {
+            branches: [
+                { id: branchId, label: 'Travel', groups: [[{ field: 'travel', operator: 'selected', value: 'abroad' }]] },
+            ],
+        };
+        const formSchema = JSON.stringify({
+            properties: { travel: { type: 'string', title: 'Trip', oneOf: [{ const: 'abroad', title: 'International' }] } },
+        });
+        const choice = designer.getNode(descriptor.key)?.view?.(node, (key) => key, { ...business, formSchema });
+        expect(choice?.outputDescriptions?.[branchId]).toBe('Trip sw-approval-flow.condition.selected International');
+        expect(choice?.configurationIssues).toEqual([]);
         expect(view?.outputLabels?.fallback).toBe('sw-approval-flow.condition.fallback');
     });
 });

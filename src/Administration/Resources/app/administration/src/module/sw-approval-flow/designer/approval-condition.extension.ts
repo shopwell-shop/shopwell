@@ -24,19 +24,45 @@ export type ConditionBranch = { id: string; label: string; groups: ConditionRule
 
 /** @private */
 export type ConditionField = {
-    type: 'integer' | 'string';
+    type: 'integer' | 'string' | 'array';
+    options?: { value: string; label: string }[];
     title?: string;
     'x-shopwell-label-snippet'?: string;
     'x-shopwell-condition'?: { operators: string[]; currencyField?: string; labelSnippet?: string };
 };
+
+type ChoiceSchema = { type?: string; oneOf?: { const?: unknown; title?: unknown }[] };
+type ConditionProperty = Omit<ConditionField, 'options'> & ChoiceSchema & { items?: ChoiceSchema };
+
+function conditionField(property: ConditionProperty): ConditionField {
+    const choices = property.type === 'array' ? property.items : property;
+    if (choices?.type !== 'string' || !Array.isArray(choices.oneOf) || !choices.oneOf.length) {
+        return property;
+    }
+    const options = [];
+    for (const choice of choices.oneOf) {
+        if (typeof choice?.const !== 'string' || typeof choice.title !== 'string') {
+            return property;
+        }
+        options.push({ value: choice.const, label: choice.title });
+    }
+
+    return {
+        ...property,
+        options,
+        'x-shopwell-condition': property['x-shopwell-condition'] ?? { operators: ['selected', 'notSelected'] },
+    };
+}
 
 /** @private */
 export function conditionFields(business?: ApprovalBusinessDescriptor): Record<string, ConditionField> {
     if (!business) {
         return {};
     }
-    const schema = JSON.parse(business.formSchema) as { properties?: Record<string, ConditionField> };
-    return schema.properties ?? {};
+    const schema = JSON.parse(business.formSchema) as { properties?: Record<string, ConditionProperty> };
+    return Object.fromEntries(
+        Object.entries(schema.properties ?? {}).map(([key, property]) => [key, conditionField(property)]),
+    );
 }
 
 /** @private */
@@ -50,7 +76,10 @@ export function conditionFieldLabel(
 }
 
 /** @private */
-export function conditionOperatorLabel(operator: string): string {
+export function conditionOperatorLabel(operator: string, translate: (key: string) => string): string {
+    if (operator === 'selected' || operator === 'notSelected') {
+        return translate(`sw-approval-flow.condition.${operator}`);
+    }
     const symbols: Record<string, string> = { '!=': '≠', '<=': '≤', '>=': '≥' };
     return symbols[operator] ?? operator;
 }
@@ -106,8 +135,8 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
                           }).format(Number(fromMinorUnits(rule.value, rule.currency))) +
                           ' ' +
                           rule.currency
-                        : rule.value;
-                return `${name} ${conditionOperatorLabel(rule.operator)} ${value}`;
+                        : (fields[rule.field]?.options?.find((option) => option.value === rule.value)?.label ?? rule.value);
+                return `${name} ${conditionOperatorLabel(rule.operator, translate)} ${value}`;
             }
             function describeBranch({ groups }: ConditionBranch): string {
                 const descriptions = groups.map((group) => group.map(describe));

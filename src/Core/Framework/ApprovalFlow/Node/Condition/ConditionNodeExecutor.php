@@ -34,10 +34,11 @@ class ConditionNodeExecutor implements NodeExecutor
             throw ApprovalFlowException::invalidNodeExecutor(self::class, 'Expected ConditionNodeConfiguration.');
         }
 
-        $form = json_decode($context->formJson, associative: true, flags: \JSON_THROW_ON_ERROR);
+        $form = json_decode($context->formJson, flags: \JSON_THROW_ON_ERROR);
+        $fields = get_object_vars($form);
         foreach ($configuration->branches as $branch) {
             foreach ($branch->groups as $group) {
-                if ($this->matchesGroup($form, $group)) {
+                if ($this->matchesGroup($fields, $group)) {
                     return new AdvanceEffect([$branch->id]);
                 }
             }
@@ -53,39 +54,50 @@ class ConditionNodeExecutor implements NodeExecutor
     private function matchesGroup(array $form, array $group): bool
     {
         foreach ($group as $rule) {
-            $field = $rule->field;
-            $actual = $form[$field] ?? null;
-            $expected = \is_string($rule->value) ? $rule->value : (int) $rule->value;
-            if (\is_float($actual) && (float) (int) $actual === $actual) {
-                $actual = (int) $actual;
-            }
-            if (\gettype($actual) !== \gettype($expected)) {
-                throw ApprovalFlowException::invalidRequestForm('/' . $field, 'Missing or invalid condition field.');
-            }
-
-            if (isset($rule->currencyField, $rule->currency)) {
-                $currency = $form[$rule->currencyField] ?? null;
-                if (!\is_string($currency)) {
-                    throw ApprovalFlowException::invalidRequestForm('/' . $rule->currencyField, 'Missing or invalid currency.');
-                }
-                if ($currency !== $rule->currency) {
-                    return false;
-                }
-            }
-
-            $matches = match ($rule->operator) {
-                Rule::OPERATOR_EQ => $actual === $expected,
-                Rule::OPERATOR_NEQ => $actual !== $expected,
-                Rule::OPERATOR_LT => $actual < $expected,
-                Rule::OPERATOR_LTE => $actual <= $expected,
-                Rule::OPERATOR_GT => $actual > $expected,
-                Rule::OPERATOR_GTE => $actual >= $expected,
-            };
-            if (!$matches) {
+            if (!$this->matches($rule, $form)) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * @param Comparison $rule
+     * @param array<string, mixed> $form
+     */
+    private function matches(object $rule, array $form): bool
+    {
+        $field = $rule->field;
+        $actual = $form[$field] ?? null;
+        $expected = \is_string($rule->value) ? $rule->value : (int) $rule->value;
+        if ($rule->operator === ConditionChoice::SELECTED || $rule->operator === ConditionChoice::NOT_SELECTED) {
+            return ConditionChoice::matches($rule->operator, $actual, (string) $expected, $field);
+        }
+        if (\is_float($actual) && (float) (int) $actual === $actual) {
+            $actual = (int) $actual;
+        }
+        if (\gettype($actual) !== \gettype($expected)) {
+            throw ApprovalFlowException::invalidRequestForm('/' . $field, 'Missing or invalid condition field.');
+        }
+
+        if (isset($rule->currencyField, $rule->currency)) {
+            $currency = $form[$rule->currencyField] ?? null;
+            if (!\is_string($currency)) {
+                throw ApprovalFlowException::invalidRequestForm('/' . $rule->currencyField, 'Missing or invalid currency.');
+            }
+            if ($currency !== $rule->currency) {
+                return false;
+            }
+        }
+
+        return match ($rule->operator) {
+            Rule::OPERATOR_EQ => $actual === $expected,
+            Rule::OPERATOR_NEQ => $actual !== $expected,
+            Rule::OPERATOR_LT => $actual < $expected,
+            Rule::OPERATOR_LTE => $actual <= $expected,
+            Rule::OPERATOR_GT => $actual > $expected,
+            Rule::OPERATOR_GTE => $actual >= $expected,
+        };
     }
 }

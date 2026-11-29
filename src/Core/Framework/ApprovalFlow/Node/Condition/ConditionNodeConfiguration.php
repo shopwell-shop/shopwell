@@ -6,7 +6,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\NodeConfiguration;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
- * @phpstan-type Comparison object{field: string, operator: '='|'!='|'<'|'<='|'>'|'>=', value: string|int|float, currencyField?: string, currency?: string}
+ * @phpstan-type Comparison object{field: string, operator: '='|'!='|'<'|'<='|'>'|'>='|'selected'|'notSelected', value: string|int|float, currencyField?: string, currency?: string}
  * @phpstan-type Branch object{id: string, label: string, groups: non-empty-list<non-empty-list<Comparison>>}
  *
  * @internal

@@ -8,6 +8,7 @@ use Shopwell\Core\Framework\Log\Package;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
+ * @phpstan-import-type Comparison from ConditionNodeConfiguration
  * @phpstan-import-type Branch from ConditionNodeConfiguration
  *
  * @internal
@@ -32,15 +33,7 @@ class ConditionBindingSubscriber implements EventSubscriberInterface
             }
             $configuration = new ConditionNodeConfiguration($node->config->branches);
             foreach ($configuration->comparisons() as $path => $rule) {
-                $property = $schema['properties'][$rule->field] ?? [];
-                $declaration = $property['x-shopwell-condition'] ?? [];
-                $currencyField = $rule->currencyField ?? null;
-                $type = \is_string($rule->value) ? 'string' : 'integer';
-                if (($property['type'] ?? null) === $type
-                    && \in_array($rule->operator, $declaration['operators'] ?? [], true)
-                    && $currencyField === ($declaration['currencyField'] ?? null)
-                    && ($currencyField === null || ($schema['properties'][$currencyField]['type'] ?? null) === 'string')
-                ) {
+                if ($this->supports($rule, $schema['properties'] ?? [])) {
                     continue;
                 }
 
@@ -52,5 +45,34 @@ class ConditionBindingSubscriber implements EventSubscriberInterface
                 );
             }
         }
+    }
+
+    /**
+     * @param Comparison $rule
+     * @param array<string, mixed> $properties
+     */
+    private function supports(object $rule, array $properties): bool
+    {
+        $property = $properties[$rule->field] ?? null;
+        if (!\is_array($property)) {
+            return false;
+        }
+        $declaration = $property['x-shopwell-condition'] ?? null;
+        $choices = ConditionChoice::values($property);
+        if (\in_array($rule->operator, [ConditionChoice::SELECTED, ConditionChoice::NOT_SELECTED], true)) {
+            return \in_array($rule->value, $choices, true)
+                && ($declaration === null || \in_array($rule->operator, $declaration['operators'] ?? [], true))
+                && !isset($declaration['currencyField'])
+                && !isset($rule->currencyField);
+        }
+
+        $currencyField = $rule->currencyField ?? null;
+        $type = \is_string($rule->value) ? 'string' : 'integer';
+
+        return ($property['type'] ?? null) === $type
+            && \in_array($rule->operator, $declaration['operators'] ?? [], true)
+            && ($choices === [] || \in_array($rule->value, $choices, true))
+            && $currencyField === ($declaration['currencyField'] ?? null)
+            && ($currencyField === null || ($properties[$currencyField]['type'] ?? null) === 'string');
     }
 }

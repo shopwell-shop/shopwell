@@ -175,6 +175,8 @@ Plugins can register an input for a published field with `Shopwell.Service('form
 The component receives its label, required state, disabled state and model value and emits `update:modelValue`.
 Single and multiple choice fields keep stable option values when their labels change.
 Approval details display the selected labels from the request’s frozen form version.
+Condition branches can match a selected or unselected option by its stable value on single and multiple choice fields.
+An unanswered choice matches neither comparison.
 Consumers can pass the published ID to `PublishedFormRegistry::get()` or pin it in an approval form entry.
 Register a `FormControl` with `shopwell.form.control` to add a field blueprint to the palette.
 A control can supply Administration preview and settings component names and implement `getConstraints()` to validate its settings and contribute JSON Schema keywords at save and publication.

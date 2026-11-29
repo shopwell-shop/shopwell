@@ -85,6 +85,44 @@ describe('approval condition settings', () => {
         wrapper.unmount();
     });
 
+    it('repairs a removed option using the labels and IDs of the pinned form', async () => {
+        const wrapper = await mountSettings();
+        await wrapper.setProps({
+            node: {
+                ...node,
+                config: {
+                    branches: [{ ...branches[0], groups: [[{ field: 'mode', operator: 'selected', value: 'removed' }]] }],
+                },
+            },
+            businessTypes: [
+                {
+                    type: 'purchasing:order',
+                    formSchemaId: 'order',
+                    formSchema: JSON.stringify({
+                        properties: {
+                            mode: {
+                                title: 'Transport',
+                                type: 'array',
+                                items: { type: 'string', oneOf: [{ const: 'rail', title: 'Train' }] },
+                            },
+                        },
+                    }),
+                },
+            ],
+        });
+        const value = wrapper.get('[aria-label="sw-approval-flow.condition.value"]');
+        expect(value.attributes('data-error')).toContain('optionUnavailable');
+        expect(value.get('option').text()).toBe('Train');
+        await value.setValue('rail');
+        const config = wrapper.emitted('update:configuration')?.at(-1)?.[0];
+        expect(config).toEqual({
+            branches: [{ ...branches[0], groups: [[{ field: 'mode', operator: 'selected', value: 'rail' }]] }],
+        });
+        await wrapper.setProps({ node: { ...node, config } });
+        expect(value.attributes('data-error')).toBeUndefined();
+        wrapper.unmount();
+    });
+
     it('keeps the branch being edited when a different branch becomes first', async () => {
         const wrapper = await mountSettings();
         await wrapper

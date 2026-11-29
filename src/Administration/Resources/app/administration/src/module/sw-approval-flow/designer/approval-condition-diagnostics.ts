@@ -20,7 +20,17 @@ export function conditionProblem(rule: ConditionRule, fields: Record<string, Con
     if (rule.operator && !declaration.operators.includes(rule.operator)) {
         return 'operatorUnavailable';
     }
-    if (rule.value !== undefined && (typeof rule.value === 'string' ? 'string' : 'integer') !== field.type) {
+    return valueProblem(rule.value, field);
+}
+
+function valueProblem(value: ConditionRule['value'], field: ConditionField): string | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    if (field.options) {
+        return field.options.some((option) => option.value === value) ? undefined : 'optionUnavailable';
+    }
+    if ((typeof value === 'string' ? 'string' : 'integer') !== field.type) {
         return 'valueTypeChanged';
     }
     return undefined;

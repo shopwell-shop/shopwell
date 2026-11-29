@@ -121,9 +121,17 @@ export default Shopwell.Component.wrapComponentConfig({
     },
 
     methods: {
-        ruleError(rule: ConditionRule): { detail: string } | undefined {
+        ruleError(rule: ConditionRule, target: 'field' | 'value'): { detail: string } | undefined {
             const problem = this.business ? conditionProblem(rule, this.fields) : undefined;
-            return problem ? { detail: `${rule.field} · ${this.$t(`sw-approval-flow.condition.${problem}`)}` } : undefined;
+            if (!problem || (target === 'value') !== (problem === 'optionUnavailable')) {
+                return undefined;
+            }
+            return {
+                detail:
+                    target === 'value'
+                        ? this.$t(`sw-approval-flow.condition.${problem}`)
+                        : `${rule.field} · ${this.$t(`sw-approval-flow.condition.${problem}`)}`,
+            };
         },
         save(branches: ConditionBranch[]): void {
             this.$emit('update:configuration', { branches });
@@ -168,7 +176,7 @@ export default Shopwell.Component.wrapComponentConfig({
         operators(field?: string) {
             return (this.fields[field ?? '']?.['x-shopwell-condition']?.operators ?? []).map((value) => ({
                 value,
-                label: conditionOperatorLabel(value),
+                label: conditionOperatorLabel(value, (key) => this.$t(key)),
             }));
         },
         setCurrency(group: number, row: number, rule: ConditionRule, input: string): void {
