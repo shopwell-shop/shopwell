@@ -46,17 +46,27 @@
         "actions": {
             "earlier": "Move earlier",
             "later": "Move later",
-            "join": "Join previous row",
-            "split": "Place on its own row",
             "remove": "Remove field"
         },
         "discard": "Discard unsaved changes?",
         "outline": "Fields in this form",
         "settings": "Settings",
         "formSettings": "Form settings",
-        "layout": "Field layout",
-        "shared": "Two columns",
-        "full": "Full row",
+        "row": {
+            "layout": "Row layout",
+            "equal": "Equal widths",
+            "resize": "Resize {left} and {right}",
+            "structure": "Arrangement",
+            "across": "Side by side",
+            "down": "One column",
+            "stackRight": "Stack on right",
+            "stackLeft": "Stack on left",
+            "balanced": "Balanced columns",
+            "columnWidth": "Selected column width",
+            "proportions": "Column widths",
+            "single": "This row has one field.",
+            "move": "Move on canvas"
+        },
         "placeholder": "Enter a value",
         "hint": "Placeholder",
         "devices": {
@@ -76,6 +86,7 @@
             "option": "Option {number}",
             "name": "Enter an option name",
             "remove": "Remove “{name}”",
+            "inUse": "Used in a visibility condition. Change the condition before removing this option.",
             "choose": "Select an option",
             "empty": "Add at least one option"
         },
@@ -84,6 +95,15 @@
             "always": "Always visible",
             "answer": "Show when the answer is",
             "required": "Required when visible"
+        },
+        "position": {
+            "pick": "Choose an insertion point for this field.",
+            "above": "New row before {field}",
+            "left": "Left of {field}",
+            "right": "Right of {field}",
+            "before": "Above {field} in this column",
+            "after": "Below {field} in this column",
+            "end": "New row at the end"
         }
     },
     "sw-privileges": {

@@ -1,0 +1,86 @@
+@use "../../../../app/assets/scss/form-row";
+
+.sw-form-design-row {
+    @include form-row.row;
+
+    position: relative;
+
+    &.is-stacked {
+        @include form-row.stacked;
+
+        padding-inline-start: var(--scale-size-12);
+    }
+
+    &__column {
+        @include form-row.column;
+
+        display: grid;
+        align-content: start;
+        align-self: stretch;
+        gap: var(--scale-size-8);
+        position: relative;
+    }
+
+    &__divider {
+        position: absolute;
+        z-index: 2;
+        inset-block: var(--scale-size-12);
+        inset-inline-end: -8px;
+        display: grid;
+        place-items: center;
+        width: 8px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        touch-action: none;
+        cursor: col-resize;
+
+        &::before {
+            width: 2px;
+            height: var(--scale-size-20);
+            background: var(--color-border-primary-default);
+            border-radius: var(--border-radius-round);
+            content: "";
+        }
+
+        &:hover::before,
+        &:focus-visible::before,
+        &:has(.sw-form-design-row__ratio)::before {
+            background: var(--color-border-brand-selected);
+        }
+    }
+
+    &__ratio {
+        position: absolute;
+        inset-block-start: -16px;
+        padding-inline: var(--scale-size-4);
+        font-size: var(--font-size-xs);
+        border-radius: var(--border-radius-xs);
+        background: var(--color-elevation-surface-default);
+        color: var(--color-text-brand-default);
+    }
+
+    &__preview {
+        @include form-row.row;
+
+        position: absolute;
+        z-index: 3;
+        inset: 0;
+        gap: inherit;
+        align-content: stretch;
+        pointer-events: none;
+
+        > span {
+            @include form-row.column;
+
+            align-self: stretch;
+        }
+
+        .is-inserted {
+            border: 1px dashed var(--color-border-brand-selected);
+            border-radius: var(--border-radius-card);
+            background: var(--color-background-brand-default);
+            opacity: 0.8;
+        }
+    }
+}

@@ -8,8 +8,8 @@ export interface ChoiceOption {
 }
 
 /** @private */
-export function choiceOptions(settings?: Record<string, unknown>): ChoiceOption[] {
-    return (settings?.options as ChoiceOption[] | undefined) ?? [];
+export function choiceOptions(settings?: Record<string, unknown>, setting = 'options'): ChoiceOption[] {
+    return (settings?.[setting] as ChoiceOption[] | undefined) ?? [];
 }
 
 /** @private */

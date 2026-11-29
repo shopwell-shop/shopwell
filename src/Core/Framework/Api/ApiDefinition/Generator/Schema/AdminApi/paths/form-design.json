@@ -81,6 +81,15 @@
                                                                         "type": "object",
                                                                         "additionalProperties": true
                                                                     },
+                                                                    "stacked": {
+                                                                        "type": "boolean",
+                                                                        "description": "Place the field below the preceding field in the same column and inherit its width."
+                                                                    },
+                                                                    "width": {
+                                                                        "type": "number",
+                                                                        "exclusiveMinimum": 0,
+                                                                        "description": "Relative width within the row. Defaults to 1."
+                                                                    },
                                                                     "visibleWhen": {
                                                                         "type": "object",
                                                                         "required": [
@@ -90,10 +99,14 @@
                                                                         "properties": {
                                                                             "source": {
                                                                                 "type": "string",
-                                                                                "description": "Stable key of a boolean field in this form."
+                                                                                "description": "Stable key of a yes/no or single-choice field in this form."
                                                                             },
                                                                             "equals": {
-                                                                                "type": "boolean"
+                                                                                "type": [
+                                                                                    "boolean",
+                                                                                    "string"
+                                                                                ],
+                                                                                "description": "Boolean answer or stable option value."
                                                                             }
                                                                         }
                                                                     }
@@ -152,6 +165,13 @@
                                                             "string",
                                                             "null"
                                                         ]
+                                                    },
+                                                    "visibilityOptionsSetting": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "description": "Field setting containing the value/label options offered for visibility conditions."
                                                     },
                                                     "previewComponent": {
                                                         "type": [
@@ -281,6 +301,15 @@
                                                         "type": "object",
                                                         "additionalProperties": true
                                                     },
+                                                    "stacked": {
+                                                        "type": "boolean",
+                                                        "description": "Place the field below the preceding field in the same column and inherit its width."
+                                                    },
+                                                    "width": {
+                                                        "type": "number",
+                                                        "exclusiveMinimum": 0,
+                                                        "description": "Relative width within the row. Defaults to 1."
+                                                    },
                                                     "visibleWhen": {
                                                         "type": "object",
                                                         "required": [
@@ -290,10 +319,14 @@
                                                         "properties": {
                                                             "source": {
                                                                 "type": "string",
-                                                                "description": "Stable key of a boolean field in this form."
+                                                                "description": "Stable key of a yes/no or single-choice field in this form."
                                                             },
                                                             "equals": {
-                                                                "type": "boolean"
+                                                                "type": [
+                                                                    "boolean",
+                                                                    "string"
+                                                                ],
+                                                                "description": "Boolean answer or stable option value."
                                                             }
                                                         }
                                                     }

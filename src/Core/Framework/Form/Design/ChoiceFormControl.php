@@ -22,6 +22,7 @@ final class ChoiceFormControl extends FormControl
             'sw-form-design-choice-settings',
             illustration: $illustration,
             groupSnippet: 'sw-form-design.groups.selection',
+            visibilityOptionsSetting: $multiple ? null : 'options',
         );
     }
 

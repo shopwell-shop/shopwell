@@ -21,10 +21,19 @@
             :label="$t('sw-form-design.visibility.source')"
             :placeholder="$t('sw-form-design.visibility.always')"
             :disabled="!editable"
-            @update:model-value="$emit('visibility', $event ? { source: $event, equals: field.visibleWhen?.equals ?? true } : undefined)"
+            @update:model-value="selectSource"
+        />
+        <mt-select
+            v-if="field?.visibleWhen && answerOptions.length"
+            :model-value="field.visibleWhen.equals"
+            :options="answerOptions"
+            :label="$t('sw-form-design.visibility.answer')"
+            :hide-clearable-button="true"
+            :disabled="!editable"
+            @update:model-value="$emit('visibility', { source: field.visibleWhen.source, equals: $event })"
         />
         <sw-boolean-select
-            v-if="field?.visibleWhen"
+            v-else-if="field?.visibleWhen"
             :model-value="field.visibleWhen.equals"
             :label="$t('sw-form-design.visibility.answer')"
             :hide-clearable-button="true"
@@ -44,32 +53,9 @@
         v-if="field && settingsComponent"
         :field="field"
         :model-value="field.settings ?? {}"
+        :referenced-answers="referencedAnswers"
         :disabled="!editable"
         @update:model-value="$emit('update:settings', $event)"
     />
-    <div
-        v-if="field && editable"
-        class="sw-form-design-editor__layout"
-    >
-        <h3>{{ $t('sw-form-design.layout') }}</h3>
-        <mt-button
-            v-for="mode in ['split', 'join']"
-            :key="mode"
-            size="small"
-            variant="secondary"
-            :aria-pressed="mode === (shared ? 'join' : 'split')"
-            :disabled="mode !== rowAction && mode !== (shared ? 'join' : 'split')"
-            :aria-label="$t('sw-form-design.actions.' + mode)"
-            @click="mode === rowAction && $emit('arrange', rowAction)"
-        >
-            <span class="sw-form-design-editor__layout-choice">
-                <span
-                    class="sw-form-design-editor__layout-example"
-                    aria-hidden="true"
-                ><i></i><i v-if="mode === 'join'"></i></span>
-                {{ $t(mode === 'split' ? 'sw-form-design.full' : 'sw-form-design.shared') }}
-            </span>
-        </mt-button>
-    </div>
 </div>
 {% endblock %}

@@ -1,0 +1,63 @@
+{% block sw_form_design_row %}
+<div
+    ref="row"
+    class="sw-form-design-row sw-form-design-editor__row"
+    :class="{ 'is-stacked': !desktop }"
+>
+    <div
+        v-for="(group, column) in columns"
+        :key="group.fields[0].key"
+        class="sw-form-design-row__column"
+        role="group"
+        :aria-label="group.fields[0].label"
+        :style="{ '--form-column-width': flexWeights[column] }"
+        @dragover.self="$emit('append-preview', $event, group.fields[group.fields.length - 1].key)"
+        @drop.self.prevent="$emit('drop-field')"
+    >
+        <template
+            v-for="field in group.fields"
+            :key="field.key"
+        >
+            <slot :field="field"></slot>
+        </template>
+        <button
+            v-if="active && desktop && column < columns.length - 1 && !lineEnds.includes(column)"
+            type="button"
+            class="sw-form-design-row__divider"
+            role="separator"
+            aria-orientation="vertical"
+            :aria-label="$t('sw-form-design.row.resize', { left: group.fields[0].label, right: columns[column + 1].fields[0].label })"
+            :aria-valuenow="Math.round(100 * (resizing?.column === column ? resizing.share : shareAt(column)))"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            @pointerdown.stop.prevent="startResize($event, column)"
+            @pointermove="moveResize"
+            @pointerup="finishResize"
+            @lostpointercapture="resizing = null"
+            @pointercancel="resizing = null"
+            @keydown.esc.prevent="resizing = null"
+            @keydown.left.prevent="stepResize(column, -1)"
+            @keydown.right.prevent="stepResize(column, 1)"
+        >
+            <span
+                v-if="resizing?.column === column"
+                class="sw-form-design-row__ratio"
+            >
+                {{ Math.round(100 * resizing.share) }}%
+            </span>
+        </button>
+    </div>
+    <div
+        v-if="insertion.length"
+        class="sw-form-design-row__preview"
+        aria-hidden="true"
+    >
+        <span
+            v-for="(slot, index) in insertion"
+            :key="index"
+            :class="{ 'is-inserted': slot.inserted }"
+            :style="{ '--form-column-width': slot.width }"
+        ></span>
+    </div>
+</div>
+{% endblock %}

@@ -30,6 +30,8 @@ class FormDesignCompiler
         $layout = [];
         $required = [];
         $visibility = [];
+        $widths = [];
+        $stacked = [];
         foreach ($rows as $row) {
             if (!\is_array($row) || !array_is_list($row) || $row === []) {
                 throw FormException::invalidDesign('Each row must contain fields.');
@@ -58,6 +60,24 @@ class FormDesignCompiler
                 if (\array_key_exists('visibleWhen', $field)) {
                     $visibility[$key] = $field['visibleWhen'];
                 }
+                if (\array_key_exists('stacked', $field)) {
+                    if (!\is_bool($field['stacked'])) {
+                        throw FormException::invalidDesign('The stacked setting must be a boolean: ' . $key);
+                    }
+                    if ($field['stacked']) {
+                        if ($keys === [] || \array_key_exists('width', $field)) {
+                            throw FormException::invalidDesign('A stacked field needs a preceding column and inherits its width: ' . $key);
+                        }
+                        $stacked[] = $key;
+                    }
+                }
+                if (\array_key_exists('width', $field)) {
+                    $width = $field['width'];
+                    if ((!\is_int($width) && !\is_float($width)) || !is_finite($width) || $width <= 0) {
+                        throw FormException::invalidDesign('Field width must be a positive number: ' . $key);
+                    }
+                    $widths[$key] = $width;
+                }
                 $keys[] = $key;
                 if ($field['required']) {
                     $required[] = $key;
@@ -82,6 +102,8 @@ class FormDesignCompiler
             'properties' => (object) $properties,
             'required' => array_values(array_diff($required, array_keys($visibility))),
             'x-shopwell-layout' => $layout,
+            ...($stacked === [] ? [] : ['x-shopwell-stacked-fields' => $stacked]),
+            ...($widths === [] ? [] : ['x-shopwell-column-widths' => (object) $widths]),
             ...FormVisibilityCompiler::compile($visibility, $properties, $required),
         ], \JSON_THROW_ON_ERROR));
     }

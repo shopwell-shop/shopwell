@@ -45,6 +45,12 @@ Shopwell.Component.register('sw-form-design-settings', () => import('./component
 /** @private */
 Shopwell.Component.register('sw-form-design-control-palette', () => import('./component/sw-form-design-control-palette'));
 /** @private */
+Shopwell.Component.register('sw-form-design-placement', () => import('./component/sw-form-design-placement'));
+/** @private */
+Shopwell.Component.register('sw-form-design-row-settings', () => import('./component/sw-form-design-row-settings'));
+/** @private */
+Shopwell.Component.register('sw-form-design-row', () => import('./component/sw-form-design-row'));
+/** @private */
 Shopwell.Component.register('sw-form-design-field', () => import('./component/sw-form-design-field'));
 /** @private */
 Shopwell.Component.register('sw-form-design-list', () => import('./page/sw-form-design-list'));

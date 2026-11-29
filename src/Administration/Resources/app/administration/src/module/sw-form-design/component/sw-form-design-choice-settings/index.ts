@@ -11,6 +11,7 @@ export default Shopwell.Component.wrapComponentConfig({
     inheritAttrs: false,
     props: {
         modelValue: { type: Object as PropType<Record<string, unknown>>, required: true },
+        referencedAnswers: { type: Array as PropType<string[]>, default: () => [] },
         disabled: { type: Boolean, default: false },
     },
     emits: ['update:modelValue'],

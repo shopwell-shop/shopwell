@@ -1,0 +1,70 @@
+{% block sw_form_design_placement %}
+<section
+    ref="picker"
+    class="sw-form-design-placement"
+    tabindex="-1"
+    :aria-label="$t('sw-form-design.row.move')"
+    @keydown.esc.stop="$emit('cancel')"
+>
+    <header>
+        <mt-icon
+            name="regular-arrows"
+            size="16px"
+            decorative
+        />
+        <strong>{{ field.label }}</strong>
+        <mt-button
+            size="small"
+            variant="tertiary"
+            @click="$emit('cancel')"
+        >
+            {{ $t('global.default.cancel') }}
+        </mt-button>
+    </header>
+    <p>{{ $t('sw-form-design.position.pick') }}</p>
+    <template
+        v-for="columns in destinations"
+        :key="columns[0].fields[0].key"
+    >
+        <button
+            class="is-row"
+            v-bind="target(columns[0].fields[0], 'above')"
+        ></button>
+        <div class="sw-form-design-placement__row">
+            <template
+                v-for="column in columns"
+                :key="column.fields[0].key"
+            >
+                <button
+                    class="is-column"
+                    v-bind="target(column.fields[0], 'left')"
+                ></button>
+                <div
+                    class="sw-form-design-placement__column"
+                    :style="{ flexGrow: column.width }"
+                >
+                    <template
+                        v-for="item in column.fields"
+                        :key="item.key"
+                    >
+                        <button v-bind="target(item, 'before')"></button>
+                        <span>{{ item.label }}</span>
+                    </template>
+                    <button v-bind="target(column.fields[column.fields.length - 1], 'after')"></button>
+                </div>
+            </template>
+            <button
+                class="is-column"
+                v-bind="target(columns[columns.length - 1].fields[0], 'right')"
+            ></button>
+        </div>
+    </template>
+    <button
+        type="button"
+        class="sw-form-design-placement__target is-row"
+        :title="$t('sw-form-design.position.end')"
+        :aria-label="$t('sw-form-design.position.end')"
+        @click="$emit('place', 'end')"
+    ></button>
+</section>
+{% endblock %}

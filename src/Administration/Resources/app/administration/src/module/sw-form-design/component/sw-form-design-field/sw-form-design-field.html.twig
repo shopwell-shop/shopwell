@@ -3,8 +3,15 @@
     class="sw-form-design-editor__field"
     :class="{ 'is-selected': selected }"
 >
-    <span class="sw-form-design-editor__grip" aria-hidden="true">
-        <mt-icon name="regular-grip-vertical-s" size="14px" decorative />
+    <span
+        class="sw-form-design-editor__grip"
+        aria-hidden="true"
+    >
+        <mt-icon
+            name="regular-grip-vertical-s"
+            size="14px"
+            decorative
+        />
     </span>
     <div
         v-if="desktop || previewComponent"
@@ -61,6 +68,21 @@
         v-if="selected && actions.length"
         class="sw-form-design-editor__field-tools"
     >
+        <mt-button
+            v-if="actions.includes('earlier') || actions.includes('later')"
+            square
+            size="small"
+            variant="tertiary"
+            :title="$t('sw-form-design.row.move')"
+            :aria-label="$t('sw-form-design.row.move')"
+            @click="$emit('move')"
+        >
+            <mt-icon
+                name="regular-arrows"
+                size="14px"
+                decorative
+            />
+        </mt-button>
         <mt-button
             v-for="action in actions"
             :key="action"

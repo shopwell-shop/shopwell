@@ -1,6 +1,11 @@
 /** @sw-package framework */
 import { isAxiosError } from 'axios';
-import { evaluateForm, formRows, type PublishedField } from 'src/app/service/form-control-registry';
+import {
+    evaluateForm,
+    formColumnWeights,
+    visibleFormColumns,
+    type PublishedField,
+} from 'src/app/service/form-control-registry';
 import type { ActiveApprovalForm, ApprovalFormEntry } from '../../service/approval-flow.api.service';
 import template from './sw-approval-flow-submit.html.twig';
 import './sw-approval-flow-submit.scss';
@@ -42,21 +47,29 @@ export default Shopwell.Component.wrapComponentConfig({
 
             const { hidden, required } = evaluateForm(schema, this.values);
 
-            return formRows(schema, hidden).map((row) =>
-                row.map((key) => {
-                    const field = properties[key];
-                    return {
-                        key,
-                        label: this.fieldLabel(key, field),
-                        required: required.has(key),
-                        placeholder: field['x-shopwell-placeholder'],
-                        input: this.formControlRegistry.getInput(field),
-                    };
-                }),
-            );
+            return visibleFormColumns(schema, hidden).map((columns) => {
+                const widths = formColumnWeights(columns.map((column) => column.width));
+                return columns.map((column, index) => ({
+                    key: column.key,
+                    width: widths[index],
+                    fields: column.fields.map((key) => {
+                        const field = properties[key];
+                        return {
+                            key,
+                            label: this.fieldLabel(key, field),
+                            required: required.has(key),
+                            placeholder: field['x-shopwell-placeholder'],
+                            input: this.formControlRegistry.getInput(field),
+                        };
+                    }),
+                }));
+            });
+        },
+        visibleFields() {
+            return this.rows.flatMap((row) => row.flatMap((column) => column.fields));
         },
         unsupported(): string | undefined {
-            return this.rows.flat().find((field) => !field.input)?.label;
+            return this.visibleFields.find((field) => !field.input)?.label;
         },
     },
     created() {
@@ -138,7 +151,7 @@ export default Shopwell.Component.wrapComponentConfig({
             if (!this.form || !this.entry || this.saving || this.unsupported || this.error === 'changed') {
                 return;
             }
-            const missing = this.rows.flat().filter((field) => field.required && !Object.hasOwn(this.values, field.key));
+            const missing = this.visibleFields.filter((field) => field.required && !Object.hasOwn(this.values, field.key));
             if (missing.length) {
                 this.error = 'required';
                 this.detail = missing.map((field) => field.label).join(', ');

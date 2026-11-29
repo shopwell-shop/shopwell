@@ -15,7 +15,7 @@ export default Shopwell.Component.wrapComponentConfig({
         selected: { type: Boolean, required: true },
         actions: { type: Array as PropType<LayoutAction[]>, required: true },
     },
-    emits: ['select', 'arrange'],
+    emits: ['select', 'arrange', 'move'],
     data() {
         return {
             actionIcons: {

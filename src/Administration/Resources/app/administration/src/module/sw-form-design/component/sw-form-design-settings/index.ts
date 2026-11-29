@@ -1,6 +1,7 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
-import type { FormField, LayoutAction } from '../../form-layout';
+import type { ChoiceOption } from '../../choice-controls';
+import type { FormField } from '../../form-layout';
 import template from './sw-form-design-settings.html.twig';
 
 /** @private */
@@ -9,19 +10,34 @@ export default Shopwell.Component.wrapComponentConfig({
     template,
     props: {
         field: { type: Object as PropType<FormField | null>, default: null },
-        sources: { type: Array as PropType<{ value: string; label: string }[]>, default: () => [] },
+        sources: { type: Array as PropType<(ChoiceOption & { options: ChoiceOption[] })[]>, default: () => [] },
+        referencedAnswers: { type: Array as PropType<string[]>, default: () => [] },
         editable: { type: Boolean, required: true },
         label: { type: String, required: true },
         settingsComponent: { type: String, default: null },
-        rowAction: { type: String as PropType<LayoutAction>, default: undefined },
-        shared: { type: Boolean, required: true },
     },
     emits: [
         'label',
         'placeholder',
         'required',
         'visibility',
-        'arrange',
         'update:settings',
     ],
+    computed: {
+        answerOptions(): ChoiceOption[] {
+            return this.sources.find((source) => source.value === this.field?.visibleWhen?.source)?.options ?? [];
+        },
+    },
+    methods: {
+        selectSource(key: string | null) {
+            const source = this.sources.find(({ value }) => value === key);
+            if (key === this.field?.visibleWhen?.source) {
+                return;
+            }
+            this.$emit(
+                'visibility',
+                source ? { source: source.value, equals: source.options[0]?.value ?? true } : undefined,
+            );
+        },
+    },
 });

@@ -21,6 +21,7 @@ props
 
 emits
   arrange(...args: any[])  [private]
+  move(...args: any[])  [private]
   select(...args: any[])  [private]
 
 data

@@ -5222,6 +5222,30 @@
                 "sw_form_design_list"
             ]
         },
+        "sw-form-design-placement": {
+            "file": "module/sw-form-design/component/sw-form-design-placement",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_placement"
+            ]
+        },
+        "sw-form-design-row": {
+            "file": "module/sw-form-design/component/sw-form-design-row",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_row"
+            ]
+        },
+        "sw-form-design-row-settings": {
+            "file": "module/sw-form-design/component/sw-form-design-row-settings",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_row_settings"
+            ]
+        },
         "sw-form-design-settings": {
             "file": "module/sw-form-design/component/sw-form-design-settings",
             "visibility": "private",

@@ -15,6 +15,7 @@ const catalog = {
     },
     controls: {
         string: { type: 'string' },
+        'travel#purpose': { type: 'string', visibilityOptionsSetting: 'choices' },
         'travel:flag': { type: 'boolean' },
         'travel:airport': {
             type: 'string',
@@ -41,21 +42,35 @@ async function createEditor(rows: FormField[][] = [[{ ...field }]]) {
                 'mt-button': { template: '<button><slot/></button>' },
                 'mt-icon': true,
                 'mt-text-field': true,
+                'mt-number-field': {
+                    props: ['size', 'modelValue'],
+                    template: `<input class="column-width" :value="modelValue"
+                        @change="$emit('update:modelValue', Number($event.target.value))" />`,
+                },
                 'mt-switch': true,
                 'mt-search': {
                     props: ['size', 'modelValue'],
                     template: `<input class="control-search" @input="$emit('update:modelValue', $event.target.value)" />`,
                 },
                 'mt-select': {
-                    props: ['modelValue'],
-                    template: `<button class="choose-source" @click="$emit('update:modelValue', 'seal')" />`,
+                    props: ['modelValue', 'options', 'label'],
+                    template: `<select :aria-label="label" :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
+                        <option value=""></option><option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+                    </select>`,
                 },
                 'sw-boolean-select': {
                     props: ['modelValue'],
-                    template: `<button class="choose-answer" @click="$emit('update:modelValue', false)" />`,
+                    template: `<button class="choose-answer" :data-answer="String(modelValue)" @click="$emit('update:modelValue', false)" />`,
                 },
-                'mt-tabs': { template: `<button @click="$emit('new-item-active', 'outline')">Structure</button>` },
+                'mt-tabs': {
+                    props: ['items'],
+                    template: `<div><button v-for="item in items" :key="item.name" :data-tab="item.name"
+                        @click="$emit('new-item-active', item.name)">{{ item.label }}</button></div>`,
+                },
+                'sw-form-design-placement': await wrapTestComponent('sw-form-design-placement', { sync: true }),
+                'sw-form-design-row-settings': await wrapTestComponent('sw-form-design-row-settings', { sync: true }),
                 'sw-form-design-control-palette': await wrapTestComponent('sw-form-design-control-palette', { sync: true }),
+                'sw-form-design-row': await wrapTestComponent('sw-form-design-row', { sync: true }),
                 'sw-form-design-field': await wrapTestComponent('sw-form-design-field', { sync: true }),
                 'sw-form-design-settings': await wrapTestComponent('sw-form-design-settings', { sync: true }),
                 'travel-airport-preview': {
@@ -79,7 +94,7 @@ describe('form design workspace', () => {
         expect(wrapper.get('main').classes()).toContain('is-desktop');
         await wrapper.get('.sw-form-design-editor__inspector button').trigger('click');
         expect(wrapper.find('.sw-form-design-editor__inspector').exists()).toBe(false);
-        await wrapper.get('.sw-form-design-editor__library-tabs').trigger('click');
+        await wrapper.get('[data-tab="outline"]').trigger('click');
         await wrapper.get('.sw-form-design-editor__outline button').trigger('click');
         expect(wrapper.get('.sw-form-design-editor__properties mt-text-field-stub').attributes('model-value')).toBe(
             field.label,
@@ -87,17 +102,120 @@ describe('form design workspace', () => {
         wrapper.unmount();
     });
 
+    it('stacks an extension field and sets its shared column width without changing its settings', async () => {
+        const airport = { ...field, key: 'airport', kind: 'travel:airport', settings: { airports: ['SHA'] } };
+        const city = { ...field, key: 'city' };
+        const { wrapper, save } = await createEditor([[field, city, airport]]);
+        await wrapper.get('[aria-label="Recipient"].sw-form-design-editor__select').trigger('click');
+        await wrapper.get('[data-tab="layout"]').trigger('click');
+        const layout = wrapper.get('.sw-form-design-row-settings');
+        await layout.get('[data-preset="stackRight"]').trigger('click');
+        const columns = wrapper.findAll('.sw-form-design-row__column');
+        expect(columns).toHaveLength(2);
+        expect(columns[1].findAll('.sw-form-design-editor__field')).toHaveLength(2);
+        await layout.get('.column-width').setValue('60');
+        await wrapper.get('.sw-form-design-editor__document-actions button').trigger('click');
+        expect(save).toHaveBeenCalledWith('draft', 2, {
+            name: 'Travel',
+            rows: [
+                [
+                    { ...field, width: 60 },
+                    { ...city, width: 40 },
+                    { ...airport, stacked: true },
+                ],
+            ],
+        });
+        wrapper.unmount();
+    });
+
+    it('places the selected field from the canvas and cancels without changing the draft', async () => {
+        const note = { ...field, key: 'notes', label: 'Notes' };
+        const { wrapper, save } = await createEditor([[field], [note]]);
+        const move = () => wrapper.get('button[aria-label="sw-form-design.row.move"]');
+        await move().trigger('click');
+        const picker = () => wrapper.get('.sw-form-design-placement');
+        await picker().trigger('keydown.esc');
+        expect(wrapper.find('.sw-form-design-placement').exists()).toBe(false);
+        expect(wrapper.get('.sw-form-design-editor__document-actions button').attributes('disabled')).toBeDefined();
+        await move().trigger('click');
+        await picker().get('button[aria-label="sw-form-design.position.after"]').trigger('click');
+        expect(wrapper.findAll('.sw-form-design-row__column')).toHaveLength(1);
+        await wrapper.get('.sw-form-design-editor__document-actions button').trigger('click');
+        expect(save).toHaveBeenCalledWith('draft', 2, { name: 'Travel', rows: [[note, { ...field, stacked: true }]] });
+        wrapper.unmount();
+    });
+
+    it('resizes a desktop row in one undo step and saves its proportions', async () => {
+        const pair = [{ ...field }, { ...field, key: 'currency', label: 'Currency' }];
+        const { wrapper, save } = await createEditor([pair]);
+        const divider = wrapper.get('[role="separator"]');
+        await divider.trigger('keydown.right');
+        expect(divider.attributes('aria-valuenow')).toBe('58');
+        await wrapper.get('button[aria-label="sw-form-design.undo"]').trigger('click');
+        expect(divider.attributes('aria-valuenow')).toBe('50');
+        await wrapper.get('button[aria-label="sw-form-design.redo"]').trigger('click');
+        await wrapper.get('.sw-form-design-editor__document-actions button').trigger('click');
+        expect(save).toHaveBeenCalledWith('draft', 2, {
+            name: 'Travel',
+            rows: [
+                [
+                    { ...pair[0], width: 2 * (7 / 12) },
+                    { ...pair[1], width: 2 - 2 * (7 / 12) },
+                ],
+            ],
+        });
+        wrapper.unmount();
+    });
+
     it('saves a visibility condition using a registered boolean field as its source', async () => {
         const flag = { key: 'seal', label: 'Requires seal', kind: 'travel:flag', required: false };
         const { wrapper, save } = await createEditor([[{ ...field }], [flag]]);
         const settings = wrapper.get('.sw-form-design-editor__settings');
-        await settings.get('.choose-source').trigger('click');
+        await settings.get('select').setValue('seal');
         await settings.get('.choose-answer').trigger('click');
         await wrapper.get('.sw-form-design-editor__document-actions button').trigger('click');
         expect(save).toHaveBeenCalledWith('draft', 2, {
             name: 'Travel',
             rows: [[{ ...field, visibleWhen: { source: 'seal', equals: false } }], [flag]],
         });
+        wrapper.unmount();
+    });
+
+    it('switches between boolean and choice sources and saves the selected option value', async () => {
+        const purpose = {
+            key: 'purpose',
+            label: 'Purpose',
+            kind: 'travel#purpose',
+            required: true,
+            settings: {
+                choices: [
+                    { value: 'work', label: 'Work' },
+                    { value: 'other', label: 'Other reason' },
+                ],
+            },
+        };
+        const flag = { key: 'seal', label: 'Requires seal', kind: 'travel:flag', required: false };
+        const { wrapper, save } = await createEditor([
+            [{ ...field, visibleWhen: { source: 'seal', equals: false } }],
+            [flag],
+            [purpose],
+        ]);
+        const settings = wrapper.get('.sw-form-design-editor__settings');
+        const source = settings.get('select[aria-label="sw-form-design.visibility.source"]');
+        await source.setValue('purpose');
+        const answer = wrapper.get<HTMLSelectElement>('select[aria-label="sw-form-design.visibility.answer"]');
+        expect(answer.element.value).toBe('work');
+        expect(answer.text()).toContain('Other reason');
+        await answer.setValue('other');
+        await wrapper.get('.sw-form-design-editor__document-actions button').trigger('click');
+        expect(save).toHaveBeenCalledWith('draft', 2, {
+            name: 'Travel',
+            rows: [[{ ...field, visibleWhen: { source: 'purpose', equals: 'other' } }], [flag], [purpose]],
+        });
+        await source.setValue('seal');
+        expect(settings.get('.choose-answer').attributes('data-answer')).toBe('true');
+        await source.setValue('');
+        expect(settings.find('.choose-answer').exists()).toBe(false);
         wrapper.unmount();
     });
 

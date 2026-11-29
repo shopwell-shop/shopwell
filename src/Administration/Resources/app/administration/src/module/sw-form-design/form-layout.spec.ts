@@ -9,17 +9,17 @@ describe('form design layout', () => {
         const child = { ...rows[1][0], visibleWhen: { source: root.key, equals: false } };
         const leaf = { ...rows[2][0], visibleWhen: { source: child.key, equals: true } };
         const fields = [leaf, child, root];
-        expect(visibilitySources(fields, root.key, () => true)).toEqual([]);
-        expect(visibilitySources(fields, child.key, () => true)).toEqual([root]);
-        expect(layoutActions([fields], { row: 0, column: 2 })).not.toContain('remove');
-        expect(layoutActions([fields], { row: 0, column: 0 })).toContain('remove');
+        expect(visibilitySources(fields, root.key)).toEqual([]);
+        expect(visibilitySources(fields, child.key)).toEqual([root]);
+        expect(layoutActions([fields], { row: 0, index: 2 })).not.toContain('remove');
+        expect(layoutActions([fields], { row: 0, index: 0 })).toContain('remove');
     });
 
     it('joins and separates fields without changing their keys or the original rows', () => {
-        const joined = changeLayout(rows, { row: 1, column: 0 }, 'join');
+        const joined = placeField(rows, rows[1][0], { anchor: 'amount', edge: 'right' });
         expect(joined).toEqual([[rows[0][0], rows[1][0]], rows[2]]);
-        expect(locateField(joined, 'currency')).toEqual({ row: 0, column: 1 });
-        expect(changeLayout(joined, { row: 0, column: 1 }, 'split')).toEqual(rows);
+        expect(locateField(joined, 'currency')).toEqual({ row: 0, index: 1 });
+        expect(placeField(joined, rows[1][0], { anchor: 'amount', edge: 'below' })).toEqual(rows);
         expect(rows).toHaveLength(3);
     });
 
@@ -38,15 +38,28 @@ describe('form design layout', () => {
         const swapped = placeField(paired, notes, { anchor: 'amount', edge: 'right' });
         expect(swapped).toEqual([[amount, notes], [currency]]);
         expect(placeField(swapped, notes, 'end')).toEqual(rows);
-        expect(placeField(paired, currency, { anchor: 'amount', edge: 'right' })).toBe(paired);
+        expect(placeField(paired, currency, { anchor: 'amount', edge: 'right' })).toEqual([[notes, amount, currency]]);
+        expect(placeField(paired, currency, { anchor: 'notes', edge: 'right' })).toEqual([[notes, currency, amount]]);
+        expect(placeField(rows, amount, { anchor: 'currency', edge: 'left' })).toEqual([[amount, currency], [notes]]);
         expect(placeField(rows, amount, { anchor: 'currency', edge: 'above' })).toBe(rows);
         expect(placeField(rows, amount, { anchor: 'amount', edge: 'below' })).toBe(rows);
     });
 
+    it('moves a column head while keeping the width and order of its remaining fields', () => {
+        const [amount, currency, notes] = rows.flat();
+        const stacked = placeField([[amount, { ...currency, width: 2 }]], notes, { anchor: 'currency', edge: 'after' });
+        expect(stacked[0][2]).toEqual({ ...notes, stacked: true });
+        expect(placeField(stacked, stacked[0][1], 'end')).toEqual([[amount, { ...notes, width: 2 }], [currency]]);
+        expect(changeLayout(stacked, { row: 0, index: 1 }, 'remove')).toEqual([[amount, { ...notes, width: 2 }]]);
+        expect(placeField(stacked, stacked[0][2], { anchor: 'currency', edge: 'right' })).toEqual([
+            [amount, { ...currency, width: 2 }, notes],
+        ]);
+    });
+
     it('reorders across row boundaries and removes an empty row', () => {
-        const moved = changeLayout(rows, { row: 1, column: 0 }, 'earlier');
+        const moved = changeLayout(rows, { row: 1, index: 0 }, 'earlier');
         expect(moved).toEqual([rows[1], rows[0], rows[2]]);
-        expect(changeLayout(moved, { row: 0, column: 0 }, 'remove')).toEqual([rows[0], rows[2]]);
-        expect(layoutActions(moved, { row: 0, column: 0 })).not.toContain('earlier');
+        expect(changeLayout(moved, { row: 0, index: 0 }, 'remove')).toEqual([rows[0], rows[2]]);
+        expect(layoutActions(moved, { row: 0, index: 0 })).not.toContain('earlier');
     });
 });

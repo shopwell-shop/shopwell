@@ -174,7 +174,14 @@ Activate the flow release to enable employee submissions through the form’s de
 Employees with the approval creator role can start an active form from **My approvals**.
 Plugins can register an input for a published field with `Shopwell.Service('formControlRegistry').registerInput(kind, field => ({ component, props }))`.
 The component receives its label, required state, disabled state and model value and emits `update:modelValue`.
-Fields can use a yes/no answer to control visibility by stable field key.
+Designers can arrange multiple fields in a row and set their relative widths.
+Published forms expose optional weights by field key in `x-shopwell-column-widths`.
+In a draft row, set `stacked: true` on a field to place it below the preceding field in the same column.
+Published forms list these keys in `x-shopwell-stacked-fields`.
+Renderers group columns before filtering hidden fields so that the first field determines the width even when hidden.
+A missing weight defaults to 1.
+Fields can use a yes/no answer or a single-choice option’s stable value to control visibility.
+Custom single-choice controls can expose a list of `{ value, label }` options from their settings with `FormControl::$visibilityOptionsSetting` and publish the corresponding values as JSON Schema `oneOf` constants.
 A conditional field can be required while visible, and hidden answers are removed before submission.
 Single and multiple choice fields keep stable option values when their labels change.
 Approval details display the selected labels from the request’s frozen form version.

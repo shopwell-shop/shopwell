@@ -255,40 +255,56 @@
                                 />
                             </mt-button>
                         </header>
+                        <sw-form-design-placement
+                            v-if="choosingPosition && field && editable"
+                            :rows="design.rows"
+                            :field="field"
+                            @place="finishPlacement"
+                            @cancel="finishPlacement()"
+                        />
                         <div
+                            v-else
                             class="sw-form-design-editor__body"
                             @dragover.self="previewRowGap"
                             @dragleave.self="leaveTarget"
                             @drop.self.prevent="drop"
                         >
-                            <div
-                                v-for="row in design.rows"
+                            <sw-form-design-row
+                                v-for="(row, rowIndex) in design.rows"
                                 :key="row[0].key"
-                                class="sw-form-design-editor__row"
+                                :fields="row"
+                                :desktop="desktopCanvas"
+                                :active="editable && position?.row === rowIndex"
+                                :placement="dropPreview === 'end' ? null : dropPreview"
+                                :moving-field="movingField"
                                 :data-first-field="row[0].key"
                                 @dragover.self="previewField($event, row[0], row)"
                                 @dragleave.self="leaveTarget"
                                 @drop.self.prevent="drop"
+                                @resize="setRowWidths(row, $event)"
+                                @append-preview="(event, anchor) => previewDrop(event, { anchor, edge: 'after' })"
+                                @drop-field="drop"
                             >
-                                <sw-form-design-field
-                                    v-for="item in row"
-                                    :key="item.key"
-                                    :draggable="editable && !compact"
-                                    :data-drop-edge="dropPreview && dropPreview !== 'end' && dropPreview.anchor === item.key ? dropPreview.edge : null"
-                                    @dragstart="startDrag($event, { field: item.key })"
-                                    @dragover="previewField($event, item, row)"
-                                    @dragleave="leaveTarget"
-                                    @drop.prevent.stop="drop"
-                                    :field="item"
-                                    :preview-component="catalog?.controls[item.kind]?.previewComponent"
-                                    :desktop="desktopCanvas"
-                                    :type="fieldType(item.kind)"
-                                    :selected="selected === item.key"
-                                    :actions="editable && selected === item.key ? fieldActions : []"
-                                    @select="selectField(item.key)"
-                                    @arrange="arrange"
-                                />
-                            </div>
+                                <template #default="{ field: item }">
+                                    <sw-form-design-field
+                                        :draggable="editable && !compact"
+                                        :data-drop-edge="dropPreview && dropPreview !== 'end' && dropPreview.anchor === item.key ? dropPreview.edge : null"
+                                        :field="item"
+                                        :preview-component="catalog?.controls[item.kind]?.previewComponent"
+                                        :desktop="desktopCanvas"
+                                        :type="fieldType(item.kind)"
+                                        :selected="selected === item.key"
+                                        :actions="editable && selected === item.key ? actions : []"
+                                        @dragstart="startDrag($event, { field: item.key })"
+                                        @dragover="previewField($event, item, row)"
+                                        @dragleave="leaveTarget"
+                                        @drop.prevent.stop="drop"
+                                        @move="choosePosition"
+                                        @select="selectField(item.key)"
+                                        @arrange="arrange"
+                                    />
+                                </template>
+                            </sw-form-design-row>
                             <div
                                 v-if="editable && !compact"
                                 class="sw-form-design-editor__drop-area"
@@ -320,8 +336,13 @@
                     v-if="!compact && inspectorOpen"
                     class="sw-form-design-editor__inspector"
                 >
-                    <header class="sw-form-design-editor__panel-heading">
-                        <h3>{{ $t(field ? 'sw-form-design.properties' : 'sw-form-design.formSettings') }}</h3>
+                    <header
+                        class="sw-form-design-editor__panel-heading"
+                        :class="{ 'has-field': field }"
+                    >
+                        <h3 :title="field?.label">
+                            {{ field ? field.label : $t('sw-form-design.formSettings') }}
+                        </h3>
                         <span
                             v-if="field"
                             class="sw-form-design-editor__field-type"
@@ -348,7 +369,23 @@
                             />
                         </mt-button>
                     </header>
+                    <mt-tabs
+                        v-if="field && editable"
+                        :items="inspectorTabs"
+                        :default-item="inspectorTab"
+                        @new-item-active="inspectorTab = $event"
+                    />
+                    <sw-form-design-row-settings
+                        v-if="field && editable && inspectorTab === 'layout'"
+                        :selected="selected"
+                        :row="selectedRow"
+                        :choosing-position="choosingPosition"
+                        :movable="design.rows.flat().length > 1"
+                        @layout="setRowLayout"
+                        @move="choosePosition"
+                    />
                     <sw-form-design-settings
+                        v-else
                         :key="selected"
                         v-bind="settings"
                         @update:settings="setFieldSettings"
@@ -356,7 +393,6 @@
                         @placeholder="setPlaceholder"
                         @visibility="setVisibility"
                         @required="setRequired"
-                        @arrange="arrange"
                     />
                 </aside>
                 <mt-modal-root
@@ -368,7 +404,23 @@
                         width="s"
                         :title="$t(field ? 'sw-form-design.properties' : 'sw-form-design.formSettings')"
                     >
+                        <mt-tabs
+                            v-if="field && editable"
+                            :items="inspectorTabs"
+                            :default-item="inspectorTab"
+                            @new-item-active="inspectorTab = $event"
+                        />
+                        <sw-form-design-row-settings
+                            v-if="field && editable && inspectorTab === 'layout'"
+                            :selected="selected"
+                            :row="selectedRow"
+                            :choosing-position="choosingPosition"
+                            :movable="design.rows.flat().length > 1"
+                            @layout="setRowLayout"
+                            @move="choosePosition"
+                        />
                         <sw-form-design-settings
+                            v-else
                             :key="selected"
                             v-bind="settings"
                             @update:settings="setFieldSettings"
@@ -376,7 +428,6 @@
                             @placeholder="setPlaceholder"
                             @visibility="setVisibility"
                             @required="setRequired"
-                            @arrange="arrange"
                         />
                         <template #footer>
                             <mt-button

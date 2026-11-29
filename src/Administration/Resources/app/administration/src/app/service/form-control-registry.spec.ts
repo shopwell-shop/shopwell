@@ -1,7 +1,29 @@
 /** @sw-package framework */
-import FormControlRegistry, { formRows } from './form-control-registry';
+import FormControlRegistry, { formRows, visibleFormColumns } from './form-control-registry';
 
 describe('published form inputs', () => {
+    it('preserves the width of a hidden column head and removes a fully hidden column', () => {
+        const schema = {
+            properties: { a: {}, b: {}, c: {}, d: {} },
+            'x-shopwell-layout': [
+                [
+                    'a',
+                    'b',
+                    'c',
+                    'd',
+                ],
+            ],
+            'x-shopwell-column-widths': { b: 2 },
+            'x-shopwell-stacked-fields': ['c'],
+        };
+        expect(visibleFormColumns(schema, new Set(['a', 'b']))).toEqual([
+            [
+                { key: 'b', width: 2, fields: ['c'] },
+                { key: 'd', fields: ['d'] },
+            ],
+        ]);
+    });
+
     it('uses the published row order and keeps fields outside the layout editable', () => {
         expect(
             formRows({

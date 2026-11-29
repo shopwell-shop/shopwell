@@ -1,0 +1,77 @@
+{% block sw_form_design_row_settings %}
+<div class="sw-form-design-row-settings">
+    <section v-if="presets.length">
+        <h4>{{ $t('sw-form-design.row.structure') }}</h4>
+        <div class="sw-form-design-row-settings__presets">
+            <mt-button
+                v-for="preset in presets"
+                :key="preset.name"
+                :data-preset="preset.name"
+                variant="secondary"
+                size="small"
+                :aria-pressed="matches(preset.sizes)"
+                @click="applyPreset(preset)"
+            >
+                <span
+                    class="sw-form-design-row-settings__diagram"
+                    aria-hidden="true"
+                >
+                    <span
+                        v-for="(size, i) in preset.sizes"
+                        :key="i"
+                    >
+                        <i
+                            v-for="n in size"
+                            :key="n"
+                        ></i>
+                    </span>
+                </span>
+                {{ $t('sw-form-design.row.' + preset.name) }}
+            </mt-button>
+        </div>
+    </section>
+    <section v-if="ratios.length">
+        <h4>{{ $t('sw-form-design.row.proportions') }}</h4>
+        <div class="sw-form-design-row-settings__ratios">
+            <mt-button
+                v-for="ratio in ratios"
+                :key="ratio.join('-')"
+                size="small"
+                variant="secondary"
+                :aria-pressed="matchesRatio(ratio)"
+                @click="applyWidths(ratio)"
+            >
+                {{ ratio.length === 2 ? ratio.join(' : ') : $t('sw-form-design.row.equal') }}
+            </mt-button>
+        </div>
+        <mt-number-field
+            class="sw-form-design-row-settings__width"
+            size="small"
+            number-type="int"
+            :min="1"
+            :max="99"
+            :model-value="percent"
+            :label="$t('sw-form-design.row.columnWidth')"
+            @update:model-value="setPercent"
+        >
+            <template #suffix>
+                %
+            </template>
+        </mt-number-field>
+    </section>
+    <mt-button
+        v-if="movable && !choosingPosition"
+        variant="secondary"
+        size="small"
+        @click="$emit('move')"
+    >
+        <mt-icon
+            name="regular-arrows"
+            size="16px"
+            decorative
+        />
+        {{ $t('sw-form-design.row.move') }}
+    </mt-button>
+    <span v-if="!movable">{{ $t('sw-form-design.row.single') }}</span>
+</div>
+{% endblock %}

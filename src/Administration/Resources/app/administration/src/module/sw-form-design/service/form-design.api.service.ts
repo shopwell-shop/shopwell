@@ -15,6 +15,7 @@ export interface FormCatalog {
             snippet: string | null;
             previewComponent: string | null;
             settingsComponent: string | null;
+            visibilityOptionsSetting: string | null;
         }
     >;
 }

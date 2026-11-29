@@ -46,17 +46,27 @@
         "actions": {
             "earlier": "前移",
             "later": "后移",
-            "join": "与上一行并排",
-            "split": "独占一行",
             "remove": "删除字段"
         },
         "discard": "放弃未保存的修改？",
         "outline": "表单结构",
         "settings": "设置",
         "formSettings": "表单设置",
-        "layout": "字段布局",
-        "shared": "两栏并排",
-        "full": "独占整行",
+        "row": {
+            "layout": "行布局",
+            "equal": "等宽",
+            "resize": "调整「{left}」与「{right}」的宽度",
+            "structure": "排列方式",
+            "across": "横向并排",
+            "down": "纵向排列",
+            "stackRight": "右侧叠放",
+            "stackLeft": "左侧叠放",
+            "balanced": "均分两列",
+            "columnWidth": "当前列宽度",
+            "proportions": "列宽比例",
+            "single": "当前行只有一个字段。",
+            "move": "在画布上移动"
+        },
         "placeholder": "请输入",
         "hint": "提示文字",
         "devices": {
@@ -76,6 +86,7 @@
             "option": "选项 {number}",
             "name": "请输入选项名称",
             "remove": "删除「{name}」",
+            "inUse": "此选项已用于显示条件，请先修改条件再删除。",
             "choose": "请选择",
             "empty": "至少添加一个选项"
         },
@@ -84,6 +95,15 @@
             "always": "始终显示",
             "answer": "回答为以下值时显示",
             "required": "显示时必填"
+        },
+        "position": {
+            "pick": "点选虚线上的加号，放置该字段。",
+            "above": "在「{field}」前另起一行",
+            "left": "放到「{field}」左侧",
+            "right": "放到「{field}」右侧",
+            "before": "放到「{field}」上方",
+            "after": "放到「{field}」下方",
+            "end": "放到末尾并独占一行"
         }
     },
     "sw-privileges": {

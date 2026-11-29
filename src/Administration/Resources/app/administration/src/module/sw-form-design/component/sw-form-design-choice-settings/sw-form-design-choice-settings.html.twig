@@ -21,7 +21,8 @@
             square
             variant="tertiary"
             size="small"
-            :disabled="disabled"
+            :disabled="disabled || referencedAnswers.includes(option.value)"
+            :title="referencedAnswers.includes(option.value) ? $t('sw-form-design.choice.inUse') : undefined"
             :aria-label="$t('sw-form-design.choice.remove', { name: option.label })"
             @click="removeOption(option.value)"
         >

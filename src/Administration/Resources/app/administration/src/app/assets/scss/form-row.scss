@@ -1,0 +1,15 @@
+@mixin row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+@mixin column {
+    flex: var(--form-column-width, 1) 1 0;
+    min-inline-size: min(100%, 8rem);
+}
+
+@mixin stacked {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}

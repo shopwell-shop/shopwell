@@ -26,6 +26,8 @@ class FormDesignControllerTest extends TestCase
         static::assertSame('sw-form-design.groups.input', $catalog['palette']['integer']['groupSnippet']);
         static::assertStringEndsWith('/form-integer.svg', $catalog['palette']['integer']['illustration']);
         $design = ['name' => 'My transfer', 'rows' => $catalog['templates'][0]['rows']];
+        $design['rows'][1][0]['width'] = 2;
+        $design['rows'][1][] = ['key' => 'paymentDate', 'kind' => 'date', 'label' => 'Payment date', 'required' => false, 'stacked' => true];
         $id = Uuid::randomHex();
         $path = '/api/_action/form-design/' . $id;
         $browser->jsonRequest('PUT', $path . '/0', $design);

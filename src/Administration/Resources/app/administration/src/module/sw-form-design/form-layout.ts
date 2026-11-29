@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import { groupFormColumns } from 'src/app/service/form-control-registry';
 
 /** @private */
 export interface FormField {
@@ -6,7 +7,9 @@ export interface FormField {
     label: string;
     kind: string;
     required: boolean;
-    visibleWhen?: { source: string; equals: boolean };
+    visibleWhen?: { source: string; equals: boolean | string };
+    width?: number;
+    stacked?: boolean;
     placeholder?: string;
     settings?: Record<string, unknown>;
 }
@@ -18,14 +21,10 @@ export interface FormDesign {
 }
 
 /** @private */
-export function visibilitySources(fields: FormField[], target: string, isBoolean: (field: FormField) => boolean) {
+export function visibilitySources(fields: FormField[], target: string) {
     const byKey = new Map(fields.map((field) => [field.key, field]));
 
     return fields.filter((field) => {
-        if (!isBoolean(field)) {
-            return false;
-        }
-
         const visited = new Set([target]);
         let source: FormField | undefined = field;
         while (source) {
@@ -40,14 +39,14 @@ export function visibilitySources(fields: FormField[], target: string, isBoolean
     });
 }
 
-type Position = { row: number; column: number };
+type Position = { row: number; index: number };
 
 /** @private */
 export function locateField(rows: FormField[][], key: string): Position | null {
     for (const [row, fields] of rows.entries()) {
-        const column = fields.findIndex((field) => field.key === key);
-        if (column >= 0) {
-            return { row, column };
+        const index = fields.findIndex((field) => field.key === key);
+        if (index >= 0) {
+            return { row, index };
         }
     }
 
@@ -55,28 +54,78 @@ export function locateField(rows: FormField[][], key: string): Position | null {
 }
 
 /** @private */
-export type LayoutAction = 'earlier' | 'later' | 'join' | 'split' | 'remove';
+export type LayoutAction = 'earlier' | 'later' | 'remove';
 
 /** @private */
-export function layoutActions(rows: FormField[][], { row, column }: Position): LayoutAction[] {
+export function layoutActions(rows: FormField[][], { row, index }: Position): LayoutAction[] {
     const fields = rows[row];
     const actions: LayoutAction[] = [];
-    if (row > 0 || column > 0) {
+    if (row > 0 || index > 0) {
         actions.push('earlier');
     }
-    if (row < rows.length - 1 || column < fields.length - 1) {
+    if (row < rows.length - 1 || index < fields.length - 1) {
         actions.push('later');
     }
-    if (row > 0 && rows[row - 1].length === 1 && fields.length === 1) {
-        actions.push('join');
-    }
-    if (fields.length > 1) {
-        actions.push('split');
-    }
-
-    const referenced = rows.some((group) => group.some((field) => field.visibleWhen?.source === fields[column].key));
+    const referenced = rows.some((group) => group.some((field) => field.visibleWhen?.source === fields[index].key));
 
     return referenced ? actions : [...actions, 'remove'];
+}
+
+type Column = { fields: FormField[]; width: number };
+
+/** @private */
+export function rowColumns(row: FormField[]): Column[] {
+    return groupFormColumns(row, (field) => !!field.stacked).map((fields) => ({ fields, width: fields[0].width ?? 1 }));
+}
+
+function writeColumn({ fields, width }: Column): FormField[] {
+    return fields.map((field, index) => {
+        const stacked = index > 0;
+        const weight = stacked ? 1 : width;
+        if (!!field.stacked === stacked && (field.width ?? 1) === weight) {
+            return field;
+        }
+
+        const result = { ...field };
+        delete result.stacked;
+        delete result.width;
+        if (stacked) {
+            result.stacked = true;
+        } else if (weight !== 1) {
+            result.width = weight;
+        }
+        return result;
+    });
+}
+
+/** @private */
+export function applyRowLayout(row: FormField[], sizes: number[], widths: number[]): FormField[] {
+    let offset = 0;
+    return sizes.flatMap((size, index) => {
+        const fields = row.slice(offset, offset + size);
+        offset += size;
+        return writeColumn({ fields, width: widths[index] });
+    });
+}
+
+function findCell(rows: Column[][], key: string) {
+    for (const [row, columns] of rows.entries()) {
+        for (const [column, group] of columns.entries()) {
+            const index = group.fields.findIndex((field) => field.key === key);
+            if (index >= 0) {
+                return { row, column, group, index };
+            }
+        }
+    }
+    return null;
+}
+
+function writeRows(columns: Column[][], original: FormField[][]): FormField[][] {
+    const rows = columns.map((row) => row.flatMap(writeColumn)).filter((row) => row.length);
+    const unchanged =
+        rows.length === original.length &&
+        rows.every((row, i) => row.length === original[i].length && row.every((field, j) => field === original[i][j]));
+    return unchanged ? original : rows;
 }
 
 /** @private */
@@ -84,35 +133,24 @@ export function changeLayout(rows: FormField[][], position: Position, action: La
     if (!layoutActions(rows, position).includes(action)) {
         return rows;
     }
-    const result = rows.map((fields) => [...fields]);
-    const { row, column } = position;
-    const fields = result[row];
-
-    if (action === 'earlier' || action === 'later') {
-        const delta = action === 'earlier' ? -1 : 1;
-        const neighbor = column + delta;
-        if (neighbor >= 0 && neighbor < fields.length) {
-            [fields[column], fields[neighbor]] = [fields[neighbor], fields[column]];
-        } else {
-            const target = result[row + delta];
-            const index = delta < 0 ? target.length - 1 : 0;
-            [fields[column], target[index]] = [target[index], fields[column]];
-        }
-        return result;
+    const { row, index } = position;
+    const columns = rows.map(rowColumns);
+    const cells = columns.map((groups) => groups.flatMap((group) => group.fields.map((_, offset) => ({ group, offset }))));
+    const cell = cells[row][index];
+    if (action === 'remove') {
+        cell.group.fields.splice(cell.offset, 1);
+    } else {
+        const ordered = cells.flat();
+        const neighbor = ordered[ordered.indexOf(cell) + (action === 'earlier' ? -1 : 1)];
+        const field = cell.group.fields[cell.offset];
+        cell.group.fields[cell.offset] = neighbor.group.fields[neighbor.offset];
+        neighbor.group.fields[neighbor.offset] = field;
     }
-
-    const [field] = fields.splice(column, 1);
-    if (action === 'join') {
-        result[row - 1].push(field);
-    } else if (action === 'split') {
-        result.splice(column === 0 ? row : row + 1, 0, [field]);
-    }
-
-    return result.filter((group) => group.length);
+    return writeRows(columns, rows);
 }
 
 /** @private */
-export type FieldPlacement = { anchor: string; edge: 'above' | 'below' | 'left' | 'right' };
+export type FieldPlacement = { anchor: string; edge: 'above' | 'below' | 'left' | 'right' | 'before' | 'after' };
 
 /** @private */
 export function placeField(rows: FormField[][], field: FormField, placement: FieldPlacement | 'end'): FormField[][] {
@@ -120,37 +158,31 @@ export function placeField(rows: FormField[][], field: FormField, placement: Fie
         return rows;
     }
 
-    const next = rows.map((row) => row.filter((item) => item.key !== field.key)).filter((row) => row.length);
+    const columns = rows.map(rowColumns);
+    const source = findCell(columns, field.key);
+    const detached = { fields: [field], width: source?.group.fields.length === 1 ? source.group.width : 1 };
+    source?.group.fields.splice(source.index, 1);
     if (placement === 'end') {
-        next.push([field]);
+        columns.push([detached]);
     } else {
-        const position = locateField(next, placement.anchor);
-        if (!position) {
+        const target = findCell(columns, placement.anchor);
+        if (!target) {
             return rows;
         }
-        const { row } = position;
         switch (placement.edge) {
             case 'above':
-                next.splice(row, 0, [field]);
-                break;
             case 'below':
-                next.splice(row + 1, 0, [field]);
+                columns.splice(target.row + Number(placement.edge === 'below'), 0, [detached]);
                 break;
             case 'left':
             case 'right':
-                if (next[row].length !== 1) {
-                    return rows;
-                }
-                next[row].splice(placement.edge === 'left' ? 0 : 1, 0, field);
+                columns[target.row].splice(target.column + Number(placement.edge === 'right'), 0, detached);
+                break;
+            case 'before':
+            case 'after':
+                target.group.fields.splice(target.index + Number(placement.edge === 'after'), 0, field);
                 break;
         }
     }
-
-    const unchanged =
-        rows.length === next.length &&
-        rows.every(
-            (row, index) => row.length === next[index].length && row.every((item, column) => item === next[index][column]),
-        );
-
-    return unchanged ? rows : next;
+    return writeRows(columns, rows);
 }

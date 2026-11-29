@@ -22,6 +22,7 @@ class FormControl
         public readonly ?string $settingsComponent = null,
         public readonly ?string $illustration = null,
         public readonly string $groupSnippet = 'sw-form-design.groups.input',
+        public readonly ?string $visibilityOptionsSetting = null,
     ) {
     }
 

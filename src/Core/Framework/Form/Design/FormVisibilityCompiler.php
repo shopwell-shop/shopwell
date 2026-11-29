@@ -8,7 +8,7 @@ use Shopwell\Core\Framework\Log\Package;
 /**
  * @internal
  *
- * @phpstan-type Rule array{field: string, source: string, equals: bool, required: bool}
+ * @phpstan-type Rule array{field: string, source: string, equals: string|bool, required: bool}
  */
 #[Package('framework')]
 final class FormVisibilityCompiler
@@ -65,10 +65,11 @@ final class FormVisibilityCompiler
                 }
                 $condition = $conditions[$field];
                 $source = $condition['source'] ?? null;
-                if (!\is_string($source) || ($properties[$source]->type ?? null) !== 'boolean' || !\is_bool($condition['equals'] ?? null)) {
-                    throw FormException::invalidDesign('Visibility requires a yes/no field and a boolean answer: ' . $field);
+                if (!\is_string($source) || !isset($properties[$source])) {
+                    throw FormException::invalidDesign('Unknown visibility source for field: ' . $field);
                 }
-                $chain[$field] = ['field' => $field, 'source' => $source, 'equals' => $condition['equals'], 'required' => \in_array($field, $required, true)];
+                $answer = self::comparisonValue($properties[$source], $condition['equals'] ?? null, $field);
+                $chain[$field] = ['field' => $field, 'source' => $source, 'equals' => $answer, 'required' => \in_array($field, $required, true)];
                 $field = $source;
             }
 
@@ -76,5 +77,18 @@ final class FormVisibilityCompiler
         }
 
         return array_values($rules);
+    }
+
+    private static function comparisonValue(\stdClass $source, mixed $answer, string $field): bool|string
+    {
+        if ($source->type === 'boolean' && \is_bool($answer)) {
+            return $answer;
+        }
+
+        if ($source->type === 'string' && \is_string($answer) && \in_array($answer, array_column($source->oneOf ?? [], 'const'), true)) {
+            return $answer;
+        }
+
+        throw FormException::invalidDesign('Visibility requires a yes/no answer or an existing single-choice value: ' . $field);
     }
 }

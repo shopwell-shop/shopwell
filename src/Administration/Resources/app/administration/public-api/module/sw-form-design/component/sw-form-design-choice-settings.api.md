@@ -14,6 +14,7 @@ component sw-form-design-choice-settings  private  ts  [private]
 props
   disabled?: boolean  default=false  [private]
   modelValue: Record<string, unknown>  [private]
+  referencedAnswers?: string[]  default=factory  [private]
 
 emits
   update:modelValue(...args: any[])  [private]

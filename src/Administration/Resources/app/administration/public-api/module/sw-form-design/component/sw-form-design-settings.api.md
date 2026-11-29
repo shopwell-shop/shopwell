@@ -15,18 +15,22 @@ props
   editable: boolean  [private]
   field?: FormField | null  default=null  [private]
   label: string  [private]
-  rowAction?: LayoutAction  default=undefined  [private]
+  referencedAnswers?: string[]  default=factory  [private]
   settingsComponent?: string  default=null  [private]
-  shared: boolean  [private]
-  sources?: { value: string; label: string }[]  default=factory  [private]
+  sources?: (ChoiceOption & { options: ChoiceOption[] })[]  default=factory  [private]
 
 emits
-  arrange(...args: any[])  [private]
   label(...args: any[])  [private]
   placeholder(...args: any[])  [private]
   required(...args: any[])  [private]
   update:settings(...args: any[])  [private]
   visibility(...args: any[])  [private]
+
+computed
+  answerOptions: ChoiceOption[]  [private]
+
+methods
+  selectSource(key: string | null): any  [private]
 
 blocks
   sw_form_design_settings  [private]

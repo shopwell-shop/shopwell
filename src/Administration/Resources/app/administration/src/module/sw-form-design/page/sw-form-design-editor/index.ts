@@ -4,7 +4,16 @@ import MtTabs from '@shopwell-ag/meteor-component-library/dist/esm/MtTabs';
 import MtSegmentedControl from '@shopwell-ag/meteor-component-library/dist/esm/MtSegmentedControl';
 import { useElementSize, useManualRefHistory } from '@vueuse/core';
 import { isAxiosError } from 'axios';
-import { changeLayout, layoutActions, locateField, placeField, visibilitySources } from '../../form-layout';
+import { choiceOptions } from '../../choice-controls';
+import {
+    applyRowLayout,
+    rowColumns,
+    changeLayout,
+    layoutActions,
+    locateField,
+    placeField,
+    visibilitySources,
+} from '../../form-layout';
 import type { FieldPlacement, FormDesign, FormField, LayoutAction } from '../../form-layout';
 import type { FormCatalog } from '../../service/form-design.api.service';
 import template from './sw-form-design-editor.html.twig';
@@ -50,6 +59,8 @@ export default Shopwell.Component.wrapComponentConfig({
             dropPreview: null as FieldPlacement | 'end' | null,
             mobilePanel: null as 'fields' | 'settings' | null,
             inspectorOpen: true,
+            inspectorTab: 'field',
+            choosingPosition: false,
             device: 'desktop',
             libraryTab: 'palette',
             catalog: null as FormCatalog | null,
@@ -62,6 +73,15 @@ export default Shopwell.Component.wrapComponentConfig({
     computed: {
         desktopCanvas(): boolean {
             return !this.compact && this.device === 'desktop';
+        },
+        inspectorTabs() {
+            return [
+                { name: 'field', label: this.$t('sw-form-design.properties') },
+                { name: 'layout', label: this.$t('sw-form-design.row.layout') },
+            ];
+        },
+        selectedRow(): FormField[] {
+            return this.design && this.position ? this.design.rows[this.position.row] : [];
         },
         libraryTabs() {
             return [
@@ -84,31 +104,40 @@ export default Shopwell.Component.wrapComponentConfig({
             return this.design ? locateField(this.design.rows, this.selected) : null;
         },
         field(): FormField | null {
-            return this.position && this.design ? this.design.rows[this.position.row][this.position.column] : null;
+            return this.position && this.design ? this.design.rows[this.position.row][this.position.index] : null;
         },
         actions(): LayoutAction[] {
             return this.position && this.design ? layoutActions(this.design.rows, this.position) : [];
         },
         settings() {
+            const fields = this.design?.rows.flat() ?? [];
+            const sources = visibilitySources(fields, this.selected).map((field) => {
+                const control = this.catalog?.controls[field.kind];
+                const setting = control?.visibilityOptionsSetting;
+                const options = setting ? choiceOptions(field.settings, setting) : [];
+                return { value: field.key, label: field.label, options, type: control?.type };
+            });
+
             return {
                 settingsComponent: this.field ? this.catalog?.controls[this.field.kind]?.settingsComponent : null,
                 field: this.field,
-                sources: visibilitySources(
-                    this.design?.rows.flat() ?? [],
-                    this.selected,
-                    (field) => this.fieldType(field.kind) === 'boolean',
-                ).map((field) => ({ value: field.key, label: field.label })),
+                sources: sources.filter(
+                    (source) => source.type === 'boolean' || (source.type === 'string' && source.options.length > 0),
+                ),
+                referencedAnswers: fields.flatMap(({ visibleWhen }) =>
+                    visibleWhen?.source === this.selected && typeof visibleWhen.equals === 'string'
+                        ? [visibleWhen.equals]
+                        : [],
+                ),
                 label: this.field?.label ?? this.design?.name ?? '',
                 editable: this.editable,
-                shared: this.position && this.design ? this.design.rows[this.position.row].length > 1 : false,
-                rowAction: this.rowAction,
             };
         },
-        fieldActions(): LayoutAction[] {
-            return this.actions.filter((action) => ['earlier', 'later', 'remove'].includes(action));
-        },
-        rowAction(): LayoutAction | undefined {
-            return this.actions.find((action) => action === 'join' || action === 'split');
+        movingField(): FormField | undefined {
+            const source = this.dragSource;
+            return source && 'field' in source
+                ? this.design?.rows.flat().find((field) => field.key === source.field)
+                : undefined;
         },
         editable(): boolean {
             return !this.busy && this.acl.can('form_design.editor');
@@ -134,6 +163,7 @@ export default Shopwell.Component.wrapComponentConfig({
             return !this.dirty || (!this.busy && window.confirm(this.$t('sw-form-design.discard')));
         },
         async load() {
+            this.choosingPosition = false;
             this.endDrag();
             const sequence = ++this.loadSequence;
             this.busy = true;
@@ -227,6 +257,23 @@ export default Shopwell.Component.wrapComponentConfig({
                 this.selected = this.design.rows[Math.min(row, this.design.rows.length - 1)]?.[0]?.key ?? '';
             }
         },
+        setRowWidths(row: FormField[], widths: number[]) {
+            this.setRowLayout(
+                rowColumns(row).map((column) => column.fields.length),
+                widths,
+            );
+        },
+        setRowLayout(sizes: number[], widths: number[]) {
+            if (!this.editable || !this.design || !this.position) {
+                return;
+            }
+            const row = this.selectedRow;
+            const next = applyRowLayout(row, sizes, widths);
+            if (next.some((field, index) => field !== row[index])) {
+                this.design.rows[this.position.row] = next;
+                this.remember();
+            }
+        },
         startDrag(event: DragEvent, source: DragSource) {
             if (!this.editable || !event.dataTransfer) {
                 event.preventDefault();
@@ -250,9 +297,13 @@ export default Shopwell.Component.wrapComponentConfig({
             const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
             const x = (event.clientX - rect.left) / rect.width;
             const y = (event.clientY - rect.top) / rect.height;
-            const canPair = row.length === 1 || ('field' in source && row.some((item) => item.key === source.field));
-            let edge: FieldPlacement['edge'] = y < 0.5 ? 'above' : 'below';
-            if (this.desktopCanvas && canPair && y > 0.2 && y < 0.8) {
+            let edge: FieldPlacement['edge'];
+            if (this.desktopCanvas && row.length > 1) {
+                edge = y < 0.5 ? 'before' : 'after';
+            } else {
+                edge = y < 0.5 ? 'above' : 'below';
+            }
+            if (this.desktopCanvas && y > 0.2 && y < 0.8) {
                 if (x < 0.25) {
                     edge = 'left';
                 } else if (x > 0.75) {
@@ -298,7 +349,25 @@ export default Shopwell.Component.wrapComponentConfig({
             this.dragSource = null;
             this.dropPreview = null;
         },
+        choosePosition() {
+            this.choosingPosition = true;
+            this.mobilePanel = null;
+        },
+        finishPlacement(target?: FieldPlacement | 'end') {
+            const key = this.selected;
+            this.choosingPosition = false;
+            if (target) {
+                this.place({ field: key }, target);
+            }
+            this.mobilePanel = null;
+            void this.$nextTick(() => {
+                (this.$el as HTMLElement)
+                    .querySelector<HTMLElement>('.sw-form-design-editor__select[aria-pressed="true"]')
+                    ?.focus();
+            });
+        },
         selectField(key: string, scroll = false) {
+            this.choosingPosition = false;
             this.inspectorOpen = true;
             this.selected = key;
             this.mobilePanel = this.compact ? 'settings' : null;
@@ -311,6 +380,7 @@ export default Shopwell.Component.wrapComponentConfig({
             }
         },
         editTitle() {
+            this.choosingPosition = false;
             this.inspectorOpen = true;
             this.selected = '';
             this.mobilePanel = 'settings';

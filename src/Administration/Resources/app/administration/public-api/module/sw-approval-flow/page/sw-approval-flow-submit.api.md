@@ -31,6 +31,7 @@ computed
   options: any  [private]
   rows: any  [private]
   unsupported: string | undefined  [private]
+  visibleFields: any  [private]
 
 methods
   fieldLabel(key: string, field: PublishedField): string  [private]

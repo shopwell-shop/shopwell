@@ -2,6 +2,8 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import FormControlRegistry, { type PublishedSchema } from 'src/app/service/form-control-registry';
 
+import { registerChoiceInputs } from 'src/module/sw-form-design/choice-controls';
+
 const entry = { type: 'form:leave', version: '2.0.0', label: 'Leave', labelSnippet: '' };
 const schema: PublishedSchema = {
     properties: { reason: { type: 'string', title: 'Reason' }, paid: { type: 'boolean', title: 'Paid' } },
@@ -14,10 +16,12 @@ async function openForm(publishedSchema = schema, entries = [entry]) {
         activeForm: jest.fn().mockResolvedValue({ bindingId: 'binding', schema: publishedSchema }),
         submitForm: jest.fn().mockResolvedValue({ requestId: 'request' }),
     };
+    const controls = new FormControlRegistry();
+    registerChoiceInputs(controls);
     const replace = jest.fn();
     const wrapper = mount(await wrapTestComponent('sw-approval-flow-submit', { sync: true }), {
         global: {
-            provide: { approvalFlowApiService: service, formControlRegistry: new FormControlRegistry() },
+            provide: { approvalFlowApiService: service, formControlRegistry: controls },
             mocks: { $router: { replace } },
             stubs: {
                 'sw-boolean-select': await wrapTestComponent('sw-boolean-select', { sync: true }),
@@ -117,6 +121,62 @@ describe('employee form submission', () => {
         await seal.setValue('false');
         await wrapper.get('button').trigger('click');
         expect(service.submitForm).toHaveBeenCalledWith(entry, expect.any(String), 'binding', { seal: false });
+    });
+
+    it('requires an explanation for Other and discards it when the selected purpose changes', async () => {
+        const { wrapper, service } = await openForm({
+            properties: {
+                purpose: {
+                    type: 'string',
+                    title: 'Purpose',
+                    'x-shopwell-control': 'singleChoice',
+                    'x-shopwell-settings': {
+                        options: [
+                            { value: 'purchase', label: 'Purchase' },
+                            { value: 'other', label: 'Other' },
+                        ],
+                    },
+                },
+                notes: { type: 'string', title: 'Explanation' },
+            },
+            'x-shopwell-visibility': [{ field: 'notes', source: 'purpose', equals: 'other', required: true }],
+        });
+        const purpose = wrapper.get('select[aria-label="Purpose"]');
+        expect(wrapper.find('input').exists()).toBe(false);
+        await purpose.setValue('other');
+        await wrapper.get('button').trigger('click');
+        expect(wrapper.get('[role="alert"]').text()).toContain('Explanation');
+        expect(service.submitForm).not.toHaveBeenCalled();
+        await wrapper.get('input').setValue('Travel');
+        await purpose.setValue('purchase');
+        expect(wrapper.find('input').exists()).toBe(false);
+        await purpose.setValue('other');
+        expect(wrapper.get('input').element.value).toBe('');
+        await purpose.setValue('purchase');
+        await wrapper.get('button').trigger('click');
+        expect(service.submitForm).toHaveBeenCalledWith(entry, expect.any(String), 'binding', { purpose: 'purchase' });
+    });
+
+    it('fills the available row when a weighted sibling is hidden', async () => {
+        const { wrapper } = await openForm({
+            properties: {
+                show: { type: 'boolean', title: 'Show' },
+                amount: { type: 'number' },
+                currency: { type: 'string' },
+            },
+            'x-shopwell-layout': [['show'], ['amount', 'currency']],
+            'x-shopwell-column-widths': { amount: 0.5, currency: 1 },
+            'x-shopwell-visibility': [{ field: 'currency', source: 'show', equals: true, required: false }],
+        });
+        const row = wrapper.findAll('.sw-approval-flow-submit__row')[1];
+        const weights = () =>
+            row
+                .findAll<HTMLElement>('.sw-approval-flow-submit__column')
+                .map(({ element }) => element.style.getPropertyValue('--form-column-width'));
+        expect(weights()).toEqual(['1']);
+        await wrapper.get('select[aria-label="Show"]').setValue('true');
+        expect(weights()).toEqual(['1', '2']);
+        wrapper.unmount();
     });
 
     it('requires an explicit reload when the flow binding changes', async () => {

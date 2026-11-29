@@ -101,6 +101,7 @@ class ApprovalFormControllerTest extends TestCase
         $options = ['options' => [['value' => 'annual', 'label' => 'Annual leave'], ['value' => 'medical', 'label' => 'Medical leave'], ['value' => 'unpaid', 'label' => 'Unpaid leave']]];
         $design = ['name' => 'Leave request', 'rows' => [
             [['key' => 'category', 'kind' => 'singleChoice', 'label' => 'Category', 'required' => true, 'settings' => $options]],
+            [['key' => 'medicalNotes', 'kind' => 'string', 'label' => 'Medical notes', 'required' => true, 'visibleWhen' => ['source' => 'category', 'equals' => 'medical']]],
             [['key' => 'departure', 'kind' => 'date', 'label' => 'Departure', 'required' => false]],
             [['key' => 'requiresSeal', 'kind' => 'boolean', 'label' => 'Requires seal', 'required' => false]],
             [['key' => 'sealNotes', 'kind' => 'string', 'label' => 'Seal notes', 'required' => true, 'visibleWhen' => ['source' => 'requiresSeal', 'equals' => true]]],
@@ -131,6 +132,7 @@ class ApprovalFormControllerTest extends TestCase
         $container->get(ApprovalBindingService::class)->activateRelease($type, '1.0.0', $flow->id, 0, 0, $context);
 
         $design['rows'][0][0]['settings']['options'][0]['label'] = 'Paid time off';
+        $design['rows'][1][0]['visibleWhen']['equals'] = 'annual';
         $forms->save($id, 1, $design);
         $updated = $forms->publish($id, 2);
         $entries = array_column($catalog->read()['businessTypes'], null, 'key');
@@ -150,6 +152,7 @@ class ApprovalFormControllerTest extends TestCase
         $submit = $path . '/submissions/' . Uuid::randomHex();
         foreach ([
             ['category' => 'other'],
+            ['category' => 'medical'],
             ['category' => 'annual', 'requiresSeal' => true],
             ['category' => 'annual', 'requiresSeal' => true, 'sealNotes' => ''],
             ['category' => 'annual', 'categories' => ['annual', 'annual']],
@@ -160,7 +163,7 @@ class ApprovalFormControllerTest extends TestCase
             static::assertSame(422, $employee->getResponse()->getStatusCode());
         }
         $values = ['category' => 'annual', 'categories' => ['medical', 'annual']];
-        $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $values + ['sealNotes' => 'Hidden answer']]);
+        $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $values + ['sealNotes' => 'Hidden answer', 'medicalNotes' => 'No longer applicable']]);
         static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
         $receipt = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $values]);
@@ -171,6 +174,7 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame(['start', 'route', 'review'], array_column($detail['executions'], 'nodeId'));
         foreach ([
             [[], 'missing-review'],
+            [['category' => 'medical', 'medicalNotes' => 'Clinic appointment'], 'missing-review'],
             [['categories' => ['medical']], 'seal-review'],
             [['categories' => ['unpaid']], 'missing-review'],
             [['days' => 0], 'provided-review'],
@@ -183,13 +187,13 @@ class ApprovalFormControllerTest extends TestCase
         ] as [$fields, $expectedNode]) {
             $employee->jsonRequest('PUT', $path . '/submissions/' . Uuid::randomHex(), [
                 'bindingId' => $active['bindingId'],
-                'values' => ['category' => 'annual'] + $fields,
+                'values' => $fields + ['category' => 'annual'],
             ]);
             static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
             $request = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
             $employee->request('GET', '/api/_action/approval-flow/requests/' . $request['requestId']);
             $requestDetail = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-            static::assertSame($fields['requiresSeal'] ?? null, $requestDetail['form']['requiresSeal'] ?? null);
+            static::assertEquals($fields + ['category' => 'annual'], $requestDetail['form']);
             static::assertSame(['start', 'route', $expectedNode], array_column($requestDetail['executions'], 'nodeId'));
         }
         static::assertSame(['Annual leave'], $detail['formLabels']['form.category']['selectedLabels']);

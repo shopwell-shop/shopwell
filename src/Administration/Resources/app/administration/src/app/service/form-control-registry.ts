@@ -20,7 +20,9 @@ export interface PublishedSchema {
     properties?: Record<string, PublishedField>;
     required?: string[];
     'x-shopwell-layout'?: string[][];
-    'x-shopwell-visibility'?: { field: string; source: string; equals: boolean; required: boolean }[];
+    'x-shopwell-stacked-fields'?: string[];
+    'x-shopwell-column-widths'?: Record<string, number>;
+    'x-shopwell-visibility'?: { field: string; source: string; equals: boolean | string; required: boolean }[];
 }
 
 interface FormInput {
@@ -109,6 +111,44 @@ export default class FormControlRegistry {
 
         return factory?.(field);
     }
+}
+
+/** @private */
+export function groupFormColumns<T>(row: T[], continuesColumn: (field: T) => boolean): T[][] {
+    const columns: T[][] = [];
+    for (const field of row) {
+        const previous = columns.at(-1);
+        if (previous && continuesColumn(field)) {
+            previous.push(field);
+        } else {
+            columns.push([field]);
+        }
+    }
+    return columns;
+}
+
+/** @private */
+export function visibleFormColumns(schema: PublishedSchema, hidden: Set<string>) {
+    const stacked = new Set(schema['x-shopwell-stacked-fields']);
+    return formRows(schema)
+        .map((row) =>
+            groupFormColumns(row, (key) => stacked.has(key))
+                .map((column) => ({
+                    key: column[0],
+                    width: schema['x-shopwell-column-widths']?.[column[0]],
+                    fields: column.filter((key) => !hidden.has(key)),
+                }))
+                .filter((column) => column.fields.length),
+        )
+        .filter((row) => row.length);
+}
+
+/** @private */
+export function formColumnWeights(widths: (number | undefined)[]): number[] {
+    const weights = widths.map((width) => width ?? 1);
+    // Flex factors below one can leave unused space after a sibling is hidden.
+    const smallest = Math.min(...weights);
+    return weights.map((weight) => weight / smallest);
 }
 
 /** @private */

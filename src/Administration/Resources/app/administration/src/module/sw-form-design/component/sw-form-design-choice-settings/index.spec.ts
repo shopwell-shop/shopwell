@@ -28,7 +28,11 @@ describe('form choice controls', () => {
         const added = wrapper.emitted<[typeof initial]>('update:modelValue')?.[1][0];
         expect(added?.options[0]).toEqual(renamed.options[0]);
         expect(added?.options[1].value).toMatch(/^[0-9a-f]{32}$/);
-        await wrapper.get('.sw-form-design-choice-settings__option button').trigger('click');
+        await wrapper.setProps({ referencedAnswers: ['rail'] });
+        const remove = wrapper.get('.sw-form-design-choice-settings__option button');
+        expect(remove.attributes('disabled')).toBeDefined();
+        await wrapper.setProps({ referencedAnswers: [] });
+        await remove.trigger('click');
         expect(wrapper.emitted('update:modelValue')?.[2]).toEqual([{ options: [] }]);
     });
 

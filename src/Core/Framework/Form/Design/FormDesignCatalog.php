@@ -9,7 +9,7 @@ use Shopwell\Core\Framework\Log\Package;
 /**
  * @internal
  *
- * @phpstan-type Field array{key: string, kind: string, label: string, required: bool, visibleWhen?: array{source: string, equals: bool}, settings?: array<string, mixed>}
+ * @phpstan-type Field array{key: string, kind: string, label: string, required: bool, width?: int|float, stacked?: bool, visibleWhen?: array{source: string, equals: bool|string}, settings?: array<string, mixed>}
  * @phpstan-type Template array{id: string, name: string, snippet: ?string, rows: list<list<Field>>}
  */
 #[Package('framework')]
@@ -60,6 +60,8 @@ class FormDesignCatalog
             if (!$schema instanceof \stdClass || !($schema->properties ?? null) instanceof \stdClass || !\is_array($schema->{'x-shopwell-layout'} ?? null)) {
                 throw FormException::invalidDesign('A template needs properties and a row layout: ' . $template->id);
             }
+            $stacked = array_flip($schema->{'x-shopwell-stacked-fields'} ?? []);
+            $widths = $schema->{'x-shopwell-column-widths'} ?? null;
             $visibility = array_column($schema->{'x-shopwell-visibility'} ?? [], null, 'field');
             $rows = [];
             foreach ($schema->{'x-shopwell-layout'} as $keys) {
@@ -71,6 +73,12 @@ class FormDesignCatalog
                     }
                     $kind = $template->id . '#' . $key;
                     $item = ['key' => $key, 'kind' => $kind, 'label' => $property->title, 'required' => \in_array($key, $schema->required ?? [], true)];
+                    if ($widths instanceof \stdClass && isset($widths->{$key})) {
+                        $item['width'] = $widths->{$key};
+                    }
+                    if (isset($stacked[$key])) {
+                        $item['stacked'] = true;
+                    }
                     $rule = $visibility[$key] ?? null;
                     if ($rule instanceof \stdClass) {
                         $item['visibleWhen'] = ['source' => $rule->source, 'equals' => $rule->equals];
@@ -139,7 +147,7 @@ class FormDesignCatalog
     }
 
     /**
-     * @return array<string, array{type: string, snippet: ?string, previewComponent: ?string, settingsComponent: ?string}>
+     * @return array<string, array{type: string, snippet: ?string, previewComponent: ?string, settingsComponent: ?string, visibilityOptionsSetting: ?string}>
      */
     public function controls(): array
     {
@@ -151,6 +159,7 @@ class FormDesignCatalog
                 'snippet' => $schema->{'x-shopwell-label-snippet'} ?? null,
                 'previewComponent' => $control?->previewComponent,
                 'settingsComponent' => $control?->settingsComponent,
+                'visibilityOptionsSetting' => $control?->visibilityOptionsSetting,
             ];
         }
 
