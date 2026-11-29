@@ -8,7 +8,6 @@ use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
-use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
 use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResult;
 use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultEntity;
@@ -134,14 +133,16 @@ class ApprovalReleaseControllerTest extends TestCase
     {
         $container = static::getContainer();
         $connection = $container->get(Connection::class);
-        $reviewer = TestUser::createNewTestUser($connection, [ApprovalInstanceService::DECIDE_PRIVILEGE, 'approval_flow:access']);
+        $permissions = [ApprovalInstanceService::DECIDE_PRIVILEGE, 'approval_flow:access'];
+        $manager = TestUser::createNewTestUser($connection, $permissions);
+        $financeReviewer = TestUser::createNewTestUser($connection, $permissions);
         $publisher = $this->getBrowser(permissions: [
             'approval_flow_release:create', 'approval_flow_binding:activate', 'approval_flow_binding:create',
             'payment_transfer:create', 'payment_transfer:read', 'approval_flow:access',
         ]);
         $context = Context::createDefaultContext();
         $drafts = $container->get(ApprovalDraftService::class);
-        $graph = str_replace('finance-user', $reviewer->getUserId(), GraphFixture::json());
+        $graph = str_replace('finance-user', $manager->getUserId(), GraphFixture::json());
         $draft = $drafts->create('Transfer approval', $graph, $context);
         $first = $this->publishAndActivate($publisher, $draft->definitionId, 1);
 
@@ -151,7 +152,19 @@ class ApprovalReleaseControllerTest extends TestCase
         static::assertSame('pending', $firstTransfer['status']);
 
         $edited = GraphFixture::codec()->decodeWritable(new DraftGraph($graph));
-        $edited->meta->name = 'Transfer approval v2';
+        $finance = clone $edited->nodes[1];
+        $finance->id = 'finance';
+        $finance->config = clone $finance->config;
+        $finance->config->assignees = [['kind' => 'core:users', 'userIds' => [$financeReviewer->getUserId()]]];
+        $edited->nodes[] = $finance;
+
+        $toEnd = $edited->connections[1];
+        $toFinance = clone $toEnd;
+        $toFinance->id = 'review-finance';
+        $toFinance->target = $finance->id;
+        $toEnd->id = 'finance-end';
+        $toEnd->source = $finance->id;
+        $edited->connections[] = $toFinance;
         $drafts->save($draft->definitionId, 1, json_encode($edited, \JSON_THROW_ON_ERROR), $context);
         $second = $this->publishAndActivate($publisher, $draft->definitionId, 2);
         static::assertNotSame($first, $second);
@@ -159,25 +172,49 @@ class ApprovalReleaseControllerTest extends TestCase
         $secondTransfer = $this->bookTransfer($publisher, $payload);
         static::assertSame($second, $secondTransfer['releaseId']);
 
-        $task = $connection->fetchAssociative(
-            'SELECT t.id, t.execution_id FROM approval_flow_task t
-             INNER JOIN approval_flow_execution e ON e.id = t.execution_id WHERE e.instance_id = :id',
-            ['id' => Uuid::fromHexToBytes($firstTransfer['instanceId'])],
-        );
-        static::assertNotFalse($task);
         $this->resetBrowser();
         $review = $this->getBrowser(authorized: false);
-        $reviewer->authorizeBrowser($review);
-        $review->request('GET', '/api/_action/approval-flow/requests?view=todo');
-        static::assertSame(200, $review->getResponse()->getStatusCode());
-        $inbox = json_decode((string) $review->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        static::assertContains($firstTransfer['instanceId'], array_column($inbox['data'], 'instanceId'));
-        $request = $this->decideAndDeliver($review, $firstTransfer, $task, 'approved');
-        $publisher->request('GET', '/api/_action/payment/transfers/' . $request->getBusinessId() . '/approval');
-        $approved = json_decode((string) $publisher->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        static::assertSame('approved', $approved['status']);
-        static::assertSame($first, $approved['releaseId']);
-        static::assertSame(0, $container->get(PaymentTransferService::class)->getById($request->getBusinessId())->submitAttempts);
+        $manager->authorizeBrowser($review);
+        $todo = '/api/_action/approval-flow/requests?view=todo';
+        $inbox = $this->getJson($review, $todo);
+        static::assertEqualsCanonicalizing([$firstTransfer['instanceId'], $secondTransfer['instanceId']], array_column($inbox['data'], 'instanceId'));
+
+        $requests = '/api/_action/approval-flow/requests/';
+        $oldRequest = $requests . $firstTransfer['detailRoute']['params']['id'];
+        $newRequest = $requests . $secondTransfer['detailRoute']['params']['id'];
+        $this->decidePendingTask($review, $this->getJson($review, $oldRequest), 'approved');
+        $this->decidePendingTask($review, $this->getJson($review, $newRequest), 'approved');
+
+        $completed = $this->getJson($review, $oldRequest);
+        static::assertSame('completed', $completed['request']['status']);
+        static::assertSame('approved', $completed['request']['outcome']);
+        static::assertSame([$manager->getUserId()], array_column($completed['tasks'], 'assigneeId'));
+        static::assertNotContains('finance', array_column($completed['diagrams'][0]['nodes'], 'id'));
+        $this->deliverResult($firstTransfer);
+
+        $financeReviewer->authorizeBrowser($review);
+        $inbox = $this->getJson($review, $todo);
+        static::assertSame([$secondTransfer['instanceId']], array_column($inbox['data'], 'instanceId'));
+        $waiting = $this->getJson($review, $newRequest);
+        static::assertSame('running', $waiting['request']['status']);
+        static::assertContains('finance', array_column($waiting['diagrams'][0]['nodes'], 'id'));
+        $tasks = $waiting['tasks'];
+        static::assertSame(['approved', 'pending'], array_column($tasks, 'status'));
+        static::assertSame($financeReviewer->getUserId(), $tasks[1]['assigneeId']);
+        static::assertSame('finance', array_column($waiting['executions'], 'nodeId', 'id')[$tasks[1]['executionId']]);
+        $approval = $this->getJson($publisher, '/api/_action/payment/transfers/' . $secondTransfer['transferId'] . '/approval');
+        static::assertSame('pending', $approval['status']);
+
+        $this->decidePendingTask($review, $waiting, 'approved');
+        $this->deliverResult($secondTransfer);
+
+        foreach ([1 => $firstTransfer, 2 => $secondTransfer] as $revision => $transfer) {
+            $approval = $this->getJson($publisher, '/api/_action/payment/transfers/' . $transfer['transferId'] . '/approval');
+            static::assertSame('approved', $approval['status']);
+            static::assertSame($transfer['releaseId'], $approval['releaseId']);
+            static::assertSame($revision, $approval['revision']);
+            static::assertSame(0, $container->get(PaymentTransferService::class)->getById($transfer['transferId'])->submitAttempts);
+        }
     }
 
     #[DataProvider('reapplicationReasons')]
@@ -201,17 +238,17 @@ class ApprovalReleaseControllerTest extends TestCase
         $original = $this->bookTransfer($initiator, $payload);
         $path = '/api/_action/payment/transfers/' . $original['transferId'];
         $instanceId = Uuid::fromHexToBytes($original['instanceId']);
-        $task = $connection->fetchAssociative(
-            'SELECT t.id, t.execution_id FROM approval_flow_task t
-             INNER JOIN approval_flow_execution e ON e.id = t.execution_id WHERE e.instance_id = :id',
-            ['id' => $instanceId],
-        );
-        static::assertNotFalse($task);
 
         $this->resetBrowser();
         $review = $this->getBrowser(authorized: false);
         $reviewer->authorizeBrowser($review);
         if ($withdraw) {
+            $task = $connection->fetchAssociative(
+                'SELECT t.id, t.execution_id FROM approval_flow_task t
+                 INNER JOIN approval_flow_execution e ON e.id = t.execution_id WHERE e.instance_id = :id',
+                ['id' => $instanceId],
+            );
+            static::assertNotFalse($task);
             $review->jsonRequest('POST', $path . '/approval/cancel', ['reason' => 'Wrong amount']);
             static::assertSame(403, $review->getResponse()->getStatusCode());
             $initiator->jsonRequest('POST', $path . '/approval/cancel', ['reason' => 'Wrong amount']);
@@ -226,7 +263,9 @@ class ApprovalReleaseControllerTest extends TestCase
             $inbox = json_decode((string) $review->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
             static::assertNotContains($original['instanceId'], array_column($inbox['data'], 'instanceId'));
         } else {
-            $this->decideAndDeliver($review, $original, $task, 'rejected');
+            $detail = $this->getJson($review, '/api/_action/approval-flow/requests/' . $original['detailRoute']['params']['id']);
+            $this->decidePendingTask($review, $detail, 'rejected');
+            $this->deliverResult($original);
         }
 
         $edited = GraphFixture::codec()->decodeWritable(new DraftGraph($graph));
@@ -275,20 +314,41 @@ class ApprovalReleaseControllerTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $transfer
-     * @param array<string, mixed> $task
+     * @return array<string, mixed>
      */
-    private function decideAndDeliver(TestBrowser $reviewer, array $transfer, array $task, string $outcome): ApprovalRequestEntity
+    private function getJson(TestBrowser $browser, string $path): array
+    {
+        $browser->request('GET', $path);
+        static::assertSame(200, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+
+        return json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param array<string, mixed> $detail
+     */
+    private function decidePendingTask(TestBrowser $reviewer, array $detail, string $outcome): void
+    {
+        $pending = array_values(array_filter($detail['tasks'], static fn (array $task): bool => $task['status'] === 'pending'));
+        static::assertCount(1, $pending);
+        $task = $pending[0];
+        $instanceId = $detail['request']['instanceId'];
+        $reviewer->jsonRequest('POST', '/api/_action/approval-flow/instances/' . $instanceId . '/tasks/' . $task['id'] . '/decide', [
+            'commandId' => Uuid::randomHex(), 'expectedVersion' => $detail['request']['aggregateVersion'], 'outcome' => $outcome,
+        ]);
+        static::assertSame(200, $reviewer->getResponse()->getStatusCode(), (string) $reviewer->getResponse()->getContent());
+        $receipt = json_decode((string) $reviewer->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::getContainer()->get(ApprovalInstanceService::class)->progress($instanceId, $task['executionId'], Uuid::randomHex(), $receipt['aggregateVersion'], Context::createDefaultContext());
+    }
+
+    /**
+     * @param array<string, mixed> $transfer
+     */
+    private function deliverResult(array $transfer): void
     {
         $container = static::getContainer();
         $context = Context::createDefaultContext();
         $instanceId = $transfer['instanceId'];
-        $reviewer->jsonRequest('POST', '/api/_action/approval-flow/instances/' . $instanceId . '/tasks/' . Uuid::fromBytesToHex($task['id']) . '/decide', [
-            'commandId' => Uuid::randomHex(), 'expectedVersion' => 2, 'outcome' => $outcome,
-        ]);
-        static::assertSame(200, $reviewer->getResponse()->getStatusCode(), (string) $reviewer->getResponse()->getContent());
-        $container->get(ApprovalInstanceService::class)->progress($instanceId, Uuid::fromBytesToHex($task['execution_id']), Uuid::randomHex(), 3, $context);
-
         $result = $container->get('approval_flow_result.repository')->search((new Criteria())->addFilter(new EqualsFilter('instanceId', $instanceId)), $context)->first();
         static::assertInstanceOf(ApprovalResultEntity::class, $result);
         static::assertSame($transfer['releaseId'], $result->getReleaseId());
@@ -298,8 +358,6 @@ class ApprovalReleaseControllerTest extends TestCase
             $request,
             $context,
         );
-
-        return $request;
     }
 
     /**
