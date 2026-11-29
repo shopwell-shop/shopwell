@@ -1,16 +1,13 @@
 /** @sw-package framework */
 import { fromMinorUnits } from 'src/core/service/utils/currency.utils';
-import type {
-    ApprovalBusinessDescriptor,
-    ApprovalDesignGraph,
-    ApprovalJsonValue,
-} from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalJsonValue } from '../service/approval-flow-design.api.service';
 import type ApprovalConditionRegistry from './approval-condition-registry';
 import type ApprovalDesignerService from './approval-designer.service';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
 import { registerConditionBranchActions } from './approval-condition-branch';
 import { registerConditionBranchOrder } from './approval-condition-branch-order';
 import { registerConditionBranchRemoval } from './approval-condition-branch-removal';
+import { conditionFieldLabel, conditionFields } from './approval-condition-fields';
 import { conditionDiagnostics } from './approval-condition-diagnostics';
 import { insertApprovalNode } from './approval-editing.extension';
 import { findApprovalBranchPlacement, insertApprovalBranch } from './approval-branch-insertion';
@@ -41,57 +38,6 @@ export type ConditionField = {
     'x-shopwell-label-snippet'?: string;
     'x-shopwell-condition'?: { operators: string[]; currencyField?: string; labelSnippet?: string };
 };
-
-type ChoiceSchema = { type?: string; oneOf?: { const?: unknown; title?: unknown }[] };
-type ConditionProperty = Omit<ConditionField, 'options'> & ChoiceSchema & { items?: ChoiceSchema };
-
-function choiceOptions(property: ConditionProperty): ConditionField['options'] {
-    const choices = property.type === 'array' ? property.items : property;
-    if (choices?.type !== 'string' || !Array.isArray(choices.oneOf) || !choices.oneOf.length) {
-        return undefined;
-    }
-    const options = [];
-    for (const choice of choices.oneOf) {
-        if (typeof choice?.const !== 'string' || typeof choice.title !== 'string') {
-            return undefined;
-        }
-        options.push({ value: choice.const, label: choice.title });
-    }
-    return options;
-}
-
-/** @private */
-export function conditionFields(
-    registry: ApprovalConditionRegistry,
-    business?: ApprovalBusinessDescriptor,
-): Record<string, ConditionField> {
-    if (!business) {
-        return {};
-    }
-    const schema = JSON.parse(business.formSchema) as { properties?: Record<string, ConditionProperty> };
-    return Object.fromEntries(
-        Object.entries(schema.properties ?? {}).map(([key, property]) => {
-            const field = { ...property, options: choiceOptions(property) };
-            return [
-                key,
-                {
-                    ...field,
-                    'x-shopwell-condition': { ...field['x-shopwell-condition'], operators: registry.available(field) },
-                },
-            ];
-        }),
-    );
-}
-
-/** @private */
-export function conditionFieldLabel(
-    name: string,
-    field: ConditionField | undefined,
-    translate: (key: string) => string,
-): string {
-    const snippet = field?.['x-shopwell-condition']?.labelSnippet ?? field?.['x-shopwell-label-snippet'];
-    return snippet ? translate(snippet) : (field?.title ?? name);
-}
 
 function createConditionBranch(): ConditionBranch {
     return { id: Shopwell.Utils.createId(), label: '', groups: [[{}]] };

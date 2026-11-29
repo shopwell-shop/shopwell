@@ -8,13 +8,8 @@ import { conditionProblem } from '../../designer/approval-condition-diagnostics'
 import { fromMinorUnits, parseMinorUnits } from 'src/core/service/utils/currency.utils';
 import type { ApprovalBusinessDescriptor } from '../../service/approval-flow-design.api.service';
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
-import {
-    conditionFieldLabel,
-    conditionFields,
-    type ConditionField,
-    type ConditionBranch,
-    type ConditionRule,
-} from '../../designer/approval-condition.extension';
+import { conditionFieldLabel, conditionFields } from '../../designer/approval-condition-fields';
+import type { ConditionField, ConditionBranch, ConditionRule } from '../../designer/approval-condition.extension';
 import template from './sw-approval-flow-condition-settings.html.twig';
 import './sw-approval-flow-condition-settings.scss';
 

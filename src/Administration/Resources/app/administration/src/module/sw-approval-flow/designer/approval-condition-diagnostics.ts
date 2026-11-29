@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import { conditionFieldLabel } from './approval-condition-fields';
 import type ApprovalConditionRegistry from './approval-condition-registry';
 import type { ConditionBranch, ConditionField, ConditionRule } from './approval-condition.extension';
 
@@ -73,11 +74,12 @@ export function conditionDiagnostics(
         branch.groups.forEach((group, groupIndex) => {
             group.forEach((rule, row) => {
                 const problem = conditionProblem(rule, fields, registry);
-                if (problem) {
+                if (problem && rule.field) {
                     const label = branch.label || `${translate('sw-approval-flow.node.condition')} ${index + 1}`;
+                    const fieldLabel = conditionFieldLabel(rule.field, fields[rule.field], translate);
                     issues.push({
                         path: `/branches/${index}/groups/${groupIndex}/${row}`,
-                        message: `${label} · ${rule.field} · ${translate(`sw-approval-flow.condition.${problem}`)}`,
+                        message: `${label} · ${fieldLabel} · ${translate(`sw-approval-flow.condition.${problem}`)}`,
                     });
                 }
             });

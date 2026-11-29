@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import { MtCollapsible, MtCollapsibleContent, MtCollapsibleTrigger } from '@shopwell-ag/meteor-component-library';
 import { approvalEntryLabel } from '../../designer/approval-design-graph';
 import type { PropType } from 'vue';
 import type Repository from 'src/core/data/repository.data';
@@ -45,6 +46,7 @@ function formFields(
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
     template,
+    components: { MtCollapsible, MtCollapsibleContent, MtCollapsibleTrigger },
     inject: ['repositoryFactory', 'acl', 'approvalDesignerService'],
     props: {
         node: { type: Object as PropType<ApprovalDesignNode>, required: true },

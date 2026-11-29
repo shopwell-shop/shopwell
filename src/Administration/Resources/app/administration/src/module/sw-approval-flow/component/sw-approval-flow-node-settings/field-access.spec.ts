@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import { shallowMount, type VueWrapper } from '@vue/test-utils';
+import { mount, type VueWrapper } from '@vue/test-utils';
 
 describe('approval node field permissions', () => {
     it('edits a field from the selected schema and preserves the other rules', async () => {
@@ -8,7 +8,7 @@ describe('approval node field permissions', () => {
         const config = { fields: [parent, legacy], assignees: [{ kind: 'core:initiator' }] };
         const node = { type: 'core:approval', config };
         const descriptor = { type: 'purchase:request', formSchemaId: 'purchase:v1' };
-        const wrapper: VueWrapper = shallowMount(await wrapTestComponent('sw-approval-flow-node-settings', { sync: true }), {
+        const wrapper: VueWrapper = mount(await wrapTestComponent('sw-approval-flow-node-settings', { sync: true }), {
             props: {
                 node,
                 businessType: descriptor.type,
@@ -34,9 +34,7 @@ describe('approval node field permissions', () => {
                     repositoryFactory: { create: () => ({}) },
                 },
                 stubs: {
-                    'mt-collapsible': { template: '<div><slot :open="true"/></div>' },
-                    'mt-collapsible-trigger': true,
-                    'mt-collapsible-content': { template: '<section><slot/></section>' },
+                    'mt-button': { template: '<button><slot/></button>' },
                     'mt-number-field': true,
                     'mt-select': true,
                     'mt-badge': true,
@@ -50,6 +48,10 @@ describe('approval node field permissions', () => {
         });
         const column = (field: string, access: string) =>
             wrapper.get<HTMLInputElement>(`input[name="approval-field-${field}-${access}"]`);
+        const trigger = wrapper.get('button');
+        expect(trigger.attributes('aria-expanded')).toBe('false');
+        await trigger.trigger('click');
+        expect(trigger.attributes('aria-expanded')).toBe('true');
         const account = column('form.vendor.account', 'readOnly');
         expect(wrapper.text()).not.toContain('obsolete');
         expect(wrapper.text()).not.toContain('Ambiguous');

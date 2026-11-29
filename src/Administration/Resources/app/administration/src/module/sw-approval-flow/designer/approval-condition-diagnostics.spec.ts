@@ -1,6 +1,6 @@
 /** @sw-package framework */
 import { createConditionRegistry } from './approval-condition-registry';
-import { conditionProblem } from './approval-condition-diagnostics';
+import { conditionDiagnostics, conditionProblem } from './approval-condition-diagnostics';
 import type { ConditionField, ConditionRule } from './approval-condition.extension';
 
 const fields: Record<string, ConditionField> = {
@@ -11,6 +11,21 @@ const fields: Record<string, ConditionField> = {
 };
 
 describe('condition diagnostics for the selected business form', () => {
+    it('names the selected form field in a branch diagnostic', () => {
+        const field = 'field_abc';
+        const branches = [{ id: 'finance', label: 'Finance', groups: [[{ field, operator: 'columnSum' }]] }];
+        const schema = {
+            [field]: {
+                type: 'array' as const,
+                title: 'Purchase items',
+                'x-shopwell-condition': { operators: ['columnSum'] },
+            },
+        };
+        const [issue] = conditionDiagnostics(branches, schema, (key) => key, createConditionRegistry());
+        expect(issue.message).toContain('Finance · Purchase items ·');
+        expect(issue.path).toBe('/branches/0/groups/0/0');
+    });
+
     it.each<[ConditionRule, string | undefined]>([
         [{ field: 'memo' }, 'fieldUnavailable'],
         [{ field: 'amount', currencyField: 'unit' }, 'currencyChanged'],
