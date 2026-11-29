@@ -81,10 +81,10 @@ class ConditionBindingSubscriberTest extends TestCase
     /**
      * @param array<string, mixed> $property
      */
-    #[DataProvider('incompatibleDateRules')]
-    public function testRejectsIncompatibleDateRules(array $property, string $value): void
+    #[DataProvider('incompatibleRules')]
+    public function testRejectsIncompatibleRules(array $property, string|bool $value, string $operator): void
     {
-        $rule = ['field' => 'mode', 'operator' => 'before', 'value' => $value];
+        $rule = ['field' => 'mode', 'operator' => $operator, 'value' => $value];
         $graph = ['nodes' => [['type' => ConditionNodeConfiguration::TYPE, 'config' => ['branches' => [
             ['id' => 'early', 'label' => 'Early', 'groups' => [[$rule]]],
         ]]]]];
@@ -96,12 +96,16 @@ class ConditionBindingSubscriberTest extends TestCase
         ));
     }
 
-    public static function incompatibleDateRules(): iterable
+    public static function incompatibleRules(): iterable
     {
-        yield 'plain text field' => [['type' => 'string'], '2028-02-29'];
-        yield 'date and time field' => [['type' => 'string', 'format' => 'date-time'], '2028-02-29'];
-        yield 'impossible calendar date' => [['type' => 'string', 'format' => 'date'], '2027-02-29'];
-        yield 'explicit operators exclude before' => [['type' => 'string', 'format' => 'date', 'x-shopwell-condition' => ['operators' => ['on']]], '2028-02-29'];
+        yield 'boolean cannot use an ordered comparison' => [['type' => 'boolean'], false, '>'];
+        yield 'boolean threshold is not text' => [['type' => 'boolean'], 'false', '='];
+        yield 'boolean threshold is not a number' => [['type' => 'number'], true, '='];
+        yield 'disabled boolean comparison' => [['type' => 'boolean', 'x-shopwell-condition' => ['operators' => []]], true, '='];
+        yield 'plain text field' => [['type' => 'string'], '2028-02-29', 'before'];
+        yield 'date and time field' => [['type' => 'string', 'format' => 'date-time'], '2028-02-29', 'before'];
+        yield 'impossible calendar date' => [['type' => 'string', 'format' => 'date'], '2027-02-29', 'before'];
+        yield 'explicit operators exclude before' => [['type' => 'string', 'format' => 'date', 'x-shopwell-condition' => ['operators' => ['on']]], '2028-02-29', 'before'];
     }
 
     /**

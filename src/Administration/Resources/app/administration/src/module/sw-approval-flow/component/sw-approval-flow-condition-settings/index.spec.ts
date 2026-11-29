@@ -33,6 +33,7 @@ async function mountSettings(readOnly = false): Promise<VueWrapper> {
         global: {
             provide: { formControlRegistry: new FormControlRegistry() },
             stubs: {
+                'sw-boolean-select': await wrapTestComponent('sw-boolean-select', { sync: true }),
                 'mt-text-field': {
                     inheritAttrs: false,
                     props: ['modelValue', 'disabled', 'label'],
@@ -49,7 +50,7 @@ async function mountSettings(readOnly = false): Promise<VueWrapper> {
                         'disabled',
                     ],
                     template:
-                        '<select :data-error="error?.detail" :aria-label="label" :disabled="disabled" :value="modelValue" @change="$emit(\'update:model-value\', $event.target.value)"><option v-for="option in options" :value="option.value">{{ option.label }}</option></select>',
+                        '<select :data-error="error?.detail" :aria-label="label" :disabled="disabled" :value="modelValue" @change="$emit(\'update:model-value\', options.find(option => String(option.value) === $event.target.value)?.value)"><option v-for="option in options" :value="option.value">{{ option.label }}</option></select>',
                 },
                 'mt-datepicker': {
                     inheritAttrs: false,
@@ -119,6 +120,27 @@ describe('approval condition settings', () => {
         await number.setValue('-0.25');
         expect(wrapper.emitted('update:configuration')?.at(-1)).toEqual([
             { branches: [{ ...branch, groups: [[{ field: 'days', operator: '>=', value: -0.25 }]] }] },
+        ]);
+        wrapper.unmount();
+    });
+
+    it('writes a negative boolean condition as false', async () => {
+        const wrapper = await mountSettings();
+        const branch = { ...branches[0], groups: [[{ field: 'seal', operator: '=' }]] };
+        await wrapper.setProps({
+            node: { ...node, config: { branches: [branch] } },
+            businessTypes: [
+                {
+                    type: 'purchasing:order',
+                    formSchemaId: 'order',
+                    formSchema: JSON.stringify({ properties: { seal: { type: 'boolean', title: 'Seal' } } }),
+                },
+            ],
+        });
+        expect(wrapper.find('[aria-label="sw-approval-flow.condition.operator"]').exists()).toBe(false);
+        await wrapper.get('select[aria-label="sw-approval-flow.condition.value"]').setValue('false');
+        expect(wrapper.emitted('update:configuration')?.at(-1)).toEqual([
+            { branches: [{ ...branch, groups: [[{ field: 'seal', operator: '=', value: false }]] }] },
         ]);
         wrapper.unmount();
     });

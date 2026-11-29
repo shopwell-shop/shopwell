@@ -29,7 +29,7 @@
         "controls": {
             "string": "Text",
             "integer": "Integer",
-            "boolean": "Checkbox",
+            "boolean": "Yes / No",
             "email": "Email",
             "date": "Date",
             "number": "Decimal",

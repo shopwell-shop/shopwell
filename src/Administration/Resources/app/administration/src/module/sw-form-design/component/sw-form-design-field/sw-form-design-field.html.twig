@@ -15,9 +15,10 @@
             :field="field"
             :desktop="desktop"
         />
-        <mt-checkbox
+        <sw-boolean-select
             v-else-if="type === 'boolean'"
-            :model-value="false"
+            :required="field.required"
+            :placeholder="field.placeholder || $t('sw-form-design.choice.choose')"
             :label="field.label"
         />
         <mt-text-field
@@ -49,12 +50,7 @@
             v-if="!desktop && !previewComponent"
             class="sw-form-design-editor__hint"
         >
-            <mt-icon
-                v-if="type === 'boolean'"
-                name="regular-square"
-                size="17px"
-                decorative
-            />
+            <template v-if="type === 'boolean'">{{ field.placeholder || $t('sw-form-design.choice.choose') }}</template>
             <template v-else>{{ field.placeholder || (type === 'integer' || type === 'number' ? '0' : $t('sw-form-design.placeholder')) }}</template>
         </span>
     </button>

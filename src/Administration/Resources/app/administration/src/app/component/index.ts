@@ -297,6 +297,7 @@ export default () => {
         () => import('src/app/component/form/sw-checkbox-field-deprecated/index'),
     );
     Shopwell.Component.register('sw-checkbox-field', () => import('src/app/component/form/sw-checkbox-field/index'));
+    Shopwell.Component.register('sw-boolean-select', () => import('src/app/component/form/sw-boolean-select'));
     Shopwell.Component.register(
         'sw-boolean-radio-group',
         () => import('src/app/component/form/sw-boolean-radio-group/index'),

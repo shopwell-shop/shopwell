@@ -99,11 +99,6 @@ export default Shopwell.Component.wrapComponentConfig({
             try {
                 this.form = await this.approvalFlowApiService.activeForm(entry);
                 this.submissionId = Shopwell.Utils.createId();
-                for (const [key, field] of Object.entries(this.form.schema.properties ?? {})) {
-                    if (field.type === 'boolean' && this.form.schema.required?.includes(key)) {
-                        this.values[key] = false;
-                    }
-                }
             } catch (error) {
                 this.error =
                     isAxiosError(error) && [404, 409].includes(error.response?.status ?? 0) ? 'changed' : 'loadError';

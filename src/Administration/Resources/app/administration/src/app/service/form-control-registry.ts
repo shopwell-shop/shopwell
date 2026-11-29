@@ -67,7 +67,7 @@ export default class FormControlRegistry {
         ['email', scalarInput],
         ['number', scalarInput],
         ['integer', scalarInput],
-        ['boolean', () => ({ component: 'mt-checkbox' })],
+        ['boolean', () => ({ component: 'sw-boolean-select' })],
         [
             'date',
             () => ({

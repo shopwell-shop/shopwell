@@ -60,11 +60,14 @@ final readonly class ConditionMatcher
             return !$this->isUnanswered($rule->field) && ConditionDate::matches($rule, $actual);
         }
 
-        if (!\is_string($rule->value)) {
+        if (\is_int($rule->value) || \is_float($rule->value)) {
             return !$this->isUnanswered($rule->field) && ConditionNumber::matches($rule, $this->fields);
         }
 
-        if (!\is_string($actual)) {
+        if (\is_bool($rule->value) && $this->isUnanswered($rule->field)) {
+            return false;
+        }
+        if (\gettype($actual) !== \gettype($rule->value)) {
             throw ApprovalFlowException::invalidRequestForm('/' . $rule->field, 'Missing or invalid condition field.');
         }
 

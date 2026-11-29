@@ -76,6 +76,9 @@
                         {
                             "type": "string",
                             "minLength": 1
+                        },
+                        {
+                            "type": "boolean"
                         }
                     ]
                 },
@@ -184,6 +187,22 @@
                                 "format": "date",
                                 "minLength": 10,
                                 "maxLength": 10
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "value": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "operator": {
+                                "const": "="
                             }
                         }
                     }

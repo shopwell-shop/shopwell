@@ -20,10 +20,12 @@ async function openForm(publishedSchema = schema, entries = [entry]) {
             provide: { approvalFlowApiService: service, formControlRegistry: new FormControlRegistry() },
             mocks: { $router: { replace } },
             stubs: {
+                'sw-boolean-select': await wrapTestComponent('sw-boolean-select', { sync: true }),
                 'sw-page': { template: '<main><slot name="smart-bar-actions"/><slot name="content"/></main>' },
                 'mt-select': {
-                    props: ['options', 'modelValue'],
-                    template: `<select @change="$emit('update:modelValue', $event.target.value)">
+                    props: ['options', 'modelValue', 'label'],
+                    template: `<select :aria-label="label" :value="modelValue ?? ''" @change="$emit('update:modelValue', options.find(option => String(option.value) === $event.target.value)?.value ?? null)">
+                        <option value=""></option>
                         <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
                     </select>`,
                 },
@@ -57,6 +59,10 @@ describe('employee form submission', () => {
         service.submitForm.mockRejectedValueOnce(new Error('Connection lost'));
         await wrapper.get('input').setValue('Annual leave');
         await submit.trigger('click');
+        expect(service.submitForm).not.toHaveBeenCalled();
+        expect(wrapper.get('[role="alert"]').text()).toContain('Paid');
+        await wrapper.get('select[aria-label="Paid"]').setValue('false');
+        await submit.trigger('click');
         await flushPromises();
         expect(wrapper.get('input').attributes('disabled')).toBeDefined();
         await submit.trigger('click');
@@ -73,10 +79,20 @@ describe('employee form submission', () => {
         expect(replace).toHaveBeenCalledWith({ name: 'sw.approval.flow.detail', params: { id: 'request' } });
     });
 
+    it('omits a cleared optional answer from the submission', async () => {
+        const { wrapper, service } = await openForm({ properties: { seal: { type: 'boolean', title: 'Seal' } } });
+        const answer = wrapper.get('select[aria-label="Seal"]');
+        await answer.setValue('false');
+        await answer.setValue('');
+        await wrapper.get('button').trigger('click');
+        expect(service.submitForm).toHaveBeenCalledWith(entry, expect.any(String), 'binding', {});
+    });
+
     it('requires an explicit reload when the flow binding changes', async () => {
         const { wrapper, service } = await openForm();
         service.submitForm.mockRejectedValueOnce({ isAxiosError: true, response: { status: 409 } });
         await wrapper.get('input').setValue('Leave');
+        await wrapper.get('select[aria-label="Paid"]').setValue('true');
         await wrapper.get('button').trigger('click');
         await flushPromises();
         expect(wrapper.get('button').attributes('disabled')).toBeDefined();

@@ -74,6 +74,17 @@ describe('conditional branch presentation', () => {
         const choice = designer.getNode(descriptor.key)?.view?.(node, (key) => key, { ...business, formSchema });
         expect(choice?.outputDescriptions?.[branchId]).toBe('Trip sw-approval-flow.condition.selected International');
         expect(choice?.configurationIssues).toEqual([]);
+        node.config = {
+            branches: [
+                { id: branchId, label: 'Ordinary review', groups: [[{ field: 'seal', operator: '=', value: false }]] },
+            ],
+        };
+        const booleanView = designer.getNode(descriptor.key)?.view?.(node, (key) => key, {
+            ...business,
+            formSchema: '{"properties":{"seal":{"type":"boolean","title":"Seal"}}}',
+        });
+        expect(booleanView?.outputDescriptions?.[branchId]).toBe('Seal = global.default.no');
+        expect(booleanView?.configurationIssues).toEqual([]);
         expect(view?.outputLabels?.fallback).toBe('sw-approval-flow.condition.fallback');
     });
 });

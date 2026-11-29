@@ -88,6 +88,7 @@ class ApprovalFormControllerTest extends TestCase
         $design = ['name' => 'Leave request', 'rows' => [
             [['key' => 'category', 'kind' => 'singleChoice', 'label' => 'Category', 'required' => true, 'settings' => $options]],
             [['key' => 'departure', 'kind' => 'date', 'label' => 'Departure', 'required' => false]],
+            [['key' => 'requiresSeal', 'kind' => 'boolean', 'label' => 'Requires seal', 'required' => false]],
             [['key' => 'days', 'kind' => 'number', 'label' => 'Days', 'required' => false]],
             [['key' => 'categories', 'kind' => 'multiChoice', 'label' => 'Categories', 'required' => false, 'settings' => $options]],
         ]];
@@ -109,7 +110,7 @@ class ApprovalFormControllerTest extends TestCase
             ['"formSchemaRef": "' . $original->id . '"', $type, $reviewer->getUserId()],
             GraphFixture::json(),
         );
-        $draft = $container->get(ApprovalDraftService::class)->create('Leave', $this->withMedicalReview($graph), $context);
+        $draft = $container->get(ApprovalDraftService::class)->create('Leave', $this->withReviewBranches($graph), $context);
         $releases = $container->get(ApprovalReleaseService::class);
         $flow = $releases->publish($draft->definitionId, 1, $releases->preview($draft, 1), $context);
         $container->get(ApprovalBindingService::class)->activateRelease($type, '1.0.0', $flow->id, 0, 0, $context);
@@ -132,7 +133,12 @@ class ApprovalFormControllerTest extends TestCase
         $active = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         static::assertSame($original->id, $active['schema']['$id']);
         $submit = $path . '/submissions/' . Uuid::randomHex();
-        foreach ([['category' => 'other'], ['category' => 'annual', 'categories' => ['annual', 'annual']]] as $invalid) {
+        foreach ([
+            ['category' => 'other'],
+            ['category' => 'annual', 'categories' => ['annual', 'annual']],
+            ['category' => 'annual', 'requiresSeal' => 'false'],
+            ['category' => 'annual', 'requiresSeal' => 0],
+        ] as $invalid) {
             $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $invalid]);
             static::assertSame(422, $employee->getResponse()->getStatusCode());
         }
@@ -146,6 +152,8 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame(['start', 'route', 'review'], array_column($detail['executions'], 'nodeId'));
         foreach ([
             [[], 'ordinary-review'],
+            [['requiresSeal' => true], 'seal-review'],
+            [['requiresSeal' => false], 'standard-review'],
             [['days' => 2.499], 'ordinary-review'],
             [['days' => 2.5], 'review'],
             [['departure' => '2028-02-29'], 'review'],
@@ -159,6 +167,7 @@ class ApprovalFormControllerTest extends TestCase
             $request = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
             $employee->request('GET', '/api/_action/approval-flow/requests/' . $request['requestId']);
             $requestDetail = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+            static::assertSame($fields['requiresSeal'] ?? null, $requestDetail['form']['requiresSeal'] ?? null);
             static::assertSame(['start', 'route', $expectedNode], array_column($requestDetail['executions'], 'nodeId'));
         }
         static::assertSame(['Annual leave'], $detail['formLabels']['form.category']['selectedLabels']);
@@ -254,7 +263,7 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM payment_transfer'));
     }
 
-    private function withMedicalReview(string $graphJson): string
+    private function withReviewBranches(string $graphJson): string
     {
         $graph = json_decode($graphJson, flags: \JSON_THROW_ON_ERROR);
         static::assertInstanceOf(\stdClass::class, $graph);
@@ -267,32 +276,40 @@ class ApprovalFormControllerTest extends TestCase
         $graph->nodes[2]->ports[0]->cardinality = 'many';
         $graph->nodes[] = [
             'id' => 'route', 'type' => 'core:condition', 'typeVersion' => '1.0.0',
-            'config' => ['branches' => [[
-                'id' => 'medical', 'label' => 'Medical review',
-                'groups' => [
-                    [['field' => 'categories', 'operator' => 'selected', 'value' => 'medical']],
-                    [['field' => 'departure', 'operator' => 'before', 'value' => '2028-03-01']],
-                    [['field' => 'days', 'operator' => '>=', 'value' => 2.5]],
+            'config' => ['branches' => [
+                [
+                    'id' => 'medical', 'label' => 'Medical review',
+                    'groups' => [
+                        [['field' => 'categories', 'operator' => 'selected', 'value' => 'medical']],
+                        [['field' => 'departure', 'operator' => 'before', 'value' => '2028-03-01']],
+                        [['field' => 'days', 'operator' => '>=', 'value' => 2.5]],
+                    ],
                 ],
-            ]]],
+                ['id' => 'sealed', 'label' => 'Use seal', 'groups' => [[['field' => 'requiresSeal', 'operator' => '=', 'value' => true]]]],
+                ['id' => 'unsealed', 'label' => 'No seal', 'groups' => [[['field' => 'requiresSeal', 'operator' => '=', 'value' => false]]]],
+            ]],
             'ports' => [
                 ['id' => 'in', 'direction' => 'input', 'channel' => 'control', 'cardinality' => 'one'],
                 ['id' => 'medical', 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'],
+                ['id' => 'sealed', 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'],
+                ['id' => 'unsealed', 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'],
                 ['id' => 'fallback', 'direction' => 'output', 'channel' => 'control', 'cardinality' => 'one'],
             ],
             'position' => ['x' => 0, 'y' => 100], 'extensions' => new \stdClass(),
         ];
         static::assertInstanceOf(\stdClass::class, $graph->nodes[1]);
         static::assertInstanceOf(\stdClass::class, $graph->connections[1]);
-        $ordinaryReview = clone $graph->nodes[1];
-        $ordinaryReview->id = 'ordinary-review';
-        $graph->nodes[] = $ordinaryReview;
-        $toEnd = clone $graph->connections[1];
-        $toEnd->id = 'ordinary-end';
-        $toEnd->source = $ordinaryReview->id;
-        $graph->connections[] = $toEnd;
+        foreach (['ordinary-review', 'seal-review', 'standard-review'] as $target) {
+            $review = clone $graph->nodes[1];
+            $review->id = $target;
+            $graph->nodes[] = $review;
+            $toEnd = clone $graph->connections[1];
+            $toEnd->id = $target . '-end';
+            $toEnd->source = $target;
+            $graph->connections[] = $toEnd;
+        }
         $graph->connections[0]->target = 'route';
-        foreach (['medical' => 'review', 'fallback' => 'ordinary-review'] as $port => $target) {
+        foreach (['medical' => 'review', 'sealed' => 'seal-review', 'unsealed' => 'standard-review', 'fallback' => 'ordinary-review'] as $port => $target) {
             $graph->connections[] = [
                 'id' => 'route-' . $target, 'source' => 'route', 'sourcePort' => $port,
                 'target' => $target, 'targetPort' => 'in', 'condition' => ['kind' => 'always'], 'extensions' => new \stdClass(),

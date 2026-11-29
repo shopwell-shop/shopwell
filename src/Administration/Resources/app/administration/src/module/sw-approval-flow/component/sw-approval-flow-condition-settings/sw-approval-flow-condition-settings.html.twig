@@ -76,6 +76,7 @@
                 />
                 <template v-if="rule.field">
                     <mt-select
+                        v-if="fields[rule.field]?.type !== 'boolean' || rule.operator !== '='"
                         size="small"
                         :model-value="rule.operator"
                         :label="$t('sw-approval-flow.condition.operator')"

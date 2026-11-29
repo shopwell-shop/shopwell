@@ -29,7 +29,7 @@
         "controls": {
             "string": "文本",
             "integer": "整数",
-            "boolean": "勾选项",
+            "boolean": "是否",
             "email": "邮箱",
             "date": "日期",
             "number": "小数",

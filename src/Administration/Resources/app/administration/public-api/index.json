@@ -801,6 +801,14 @@
             "extends": null,
             "blocks": []
         },
+        "sw-boolean-select": {
+            "file": "app/component/form/sw-boolean-select",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_boolean_select"
+            ]
+        },
         "sw-bulk-edit-change-type": {
             "file": "module/sw-bulk-edit/component/sw-bulk-edit-change-type",
             "visibility": "public",

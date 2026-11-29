@@ -14,7 +14,7 @@ import { findApprovalBranchPlacement, insertApprovalBranch } from './approval-br
 export type ConditionRule = {
     field?: string;
     operator?: string;
-    value?: number | string;
+    value?: number | string | boolean;
     currencyField?: string;
     currency?: string;
 };
@@ -24,7 +24,7 @@ export type ConditionBranch = { id: string; label: string; groups: ConditionRule
 
 /** @private */
 export type ConditionField = {
-    type: 'integer' | 'number' | 'string' | 'array';
+    type: 'integer' | 'number' | 'string' | 'array' | 'boolean';
     format?: string;
     options?: { value: string; label: string }[];
     title?: string;
@@ -57,6 +57,15 @@ function conditionField(property: ConditionProperty): ConditionField {
     let operators: string[];
     if (options) {
         operators = ['selected', 'notSelected'];
+    } else if (property.type === 'boolean') {
+        const declaration = property['x-shopwell-condition'];
+        return {
+            ...property,
+            'x-shopwell-condition': {
+                ...declaration,
+                operators: !declaration || declaration.operators.includes('=') ? ['='] : [],
+            },
+        };
     } else if (property.type === 'number' || property.type === 'integer') {
         operators = [
             '=',
@@ -149,6 +158,9 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
                     return '';
                 }
                 const name = conditionFieldLabel(rule.field, fields[rule.field], translate);
+                if (typeof rule.value === 'boolean') {
+                    return `${name} ${conditionOperatorLabel(rule.operator, translate)} ${translate(rule.value ? 'global.default.yes' : 'global.default.no')}`;
+                }
                 const value =
                     rule.currency && typeof rule.value === 'number'
                         ? new Intl.NumberFormat(Shopwell.Store.get('session').currentLocale ?? 'en-US', {

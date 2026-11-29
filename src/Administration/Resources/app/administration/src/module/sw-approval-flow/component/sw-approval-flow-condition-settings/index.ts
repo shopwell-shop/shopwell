@@ -194,7 +194,8 @@ export default Shopwell.Component.wrapComponentConfig({
             const value = normalize ? normalize(input) : input;
             this.setRule(group, row, {
                 ...rule,
-                value: typeof value === 'string' || typeof value === 'number' ? value : undefined,
+                value:
+                    typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : undefined,
             });
         },
         setCurrency(group: number, row: number, rule: ConditionRule, input: string): void {

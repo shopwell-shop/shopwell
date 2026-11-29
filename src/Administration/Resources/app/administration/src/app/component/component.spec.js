@@ -136,6 +136,7 @@ const componentNames = [
     'sw-colorpicker',
     'sw-checkbox-field-deprecated',
     'sw-checkbox-field',
+    'sw-boolean-select',
     'sw-boolean-radio-group',
     'sw-entity-single-select',
     'sw-entity-multi-select',

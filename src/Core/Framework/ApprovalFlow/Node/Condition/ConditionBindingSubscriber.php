@@ -5,6 +5,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Node\Condition;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingValidationEvent;
 use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Rule\Rule;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
@@ -78,13 +79,16 @@ class ConditionBindingSubscriber implements EventSubscriberInterface
             return $type === 'string' && ($property['format'] ?? null) === 'date' && $currencyField === null
                 && ($choices === [] || $declaration !== null) && ConditionDate::isValid($rule->value);
         }
+        if ($type === 'boolean') {
+            return $rule->operator === Rule::OPERATOR_EQ && \is_bool($rule->value) && $currencyField === null;
+        }
         if ($type === 'string') {
             return $declaration !== null && \is_string($rule->value) && $currencyField === null;
         }
 
         return \in_array($rule->operator, ConditionNumber::OPERATORS, true) && match ($type) {
             'integer' => \is_int($rule->value) || (\is_float($rule->value) && floor($rule->value) === $rule->value),
-            'number' => $currencyField === null && !\is_string($rule->value),
+            'number' => $currencyField === null && (\is_int($rule->value) || \is_float($rule->value)),
             default => false,
         };
     }

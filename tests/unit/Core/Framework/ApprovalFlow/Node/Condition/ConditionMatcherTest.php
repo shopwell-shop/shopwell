@@ -39,6 +39,7 @@ class ConditionMatcherTest extends TestCase
     public static function unansweredComparisons(): iterable
     {
         yield 'an unanswered number is not unequal' => [(object) ['field' => 'field', 'operator' => '!=', 'value' => 0], '{"type":"number"}'];
+        yield 'an unanswered boolean does not mean no' => [(object) ['field' => 'field', 'operator' => '=', 'value' => false], '{"type":"boolean"}'];
         yield 'an unanswered date is not before the deadline' => [(object) ['field' => 'field', 'operator' => 'before', 'value' => '2028-03-01'], '{"type":"string","format":"date"}'];
     }
 }
