@@ -86,6 +86,7 @@
             "filtered": "没有符合筛选条件的申请"
         },
         "detail": {
+            "choiceSeparator": "、",
             "addedPostSigner": "请{name}后续审批",
             "addedSigner": "请{name}先审批",
             "transferredTo": "转交给{name}",

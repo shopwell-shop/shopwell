@@ -1,0 +1,8 @@
+{% block sw_form_design_choice_preview %}
+<mt-select
+    :label="field.label"
+    :required="field.required"
+    :placeholder="field.placeholder || $t('sw-form-design.choice.choose')"
+    :options="options"
+/>
+{% endblock %}

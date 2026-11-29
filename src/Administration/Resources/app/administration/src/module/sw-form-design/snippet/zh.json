@@ -32,7 +32,9 @@
             "boolean": "勾选项",
             "email": "邮箱",
             "date": "日期",
-            "number": "小数"
+            "number": "小数",
+            "singleChoice": "单选",
+            "multiChoice": "多选"
         },
         "actions": {
             "earlier": "前移",
@@ -60,7 +62,16 @@
         "palette": "控件库",
         "canvas": "设计画布",
         "fieldCount": "{count} 个字段",
-        "unsaved": "未保存"
+        "unsaved": "未保存",
+        "choice": {
+            "options": "选项",
+            "add": "添加选项",
+            "option": "选项 {number}",
+            "name": "请输入选项名称",
+            "remove": "删除「{name}」",
+            "choose": "请选择",
+            "empty": "至少添加一个选项"
+        }
     },
     "sw-privileges": {
         "permissions": {

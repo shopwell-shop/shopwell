@@ -106,6 +106,17 @@ describe('approval detail', () => {
         expect(wrapper.find('a').attributes('data-route')).toBe('sw.approval.flow.done');
     });
 
+    it('displays frozen choice labels in submission order', async () => {
+        const load = jest.fn().mockResolvedValue({
+            ...detail,
+            form: { travel: ['train-id', 'air-id'] },
+            formLabels: { 'form.travel': { title: 'Transport', labelSnippet: null, selectedLabels: ['Train', 'Flight'] } },
+        });
+        const { wrapper } = await createWrapper(load);
+        expect(wrapper.text()).toMatch(/Train.*Flight/);
+        expect(wrapper.text()).not.toContain('train-id');
+    });
+
     it('uses the registered reader for a plugin field and preserves visible data when the plugin is absent', async () => {
         const controls = new FormControlRegistry();
         const key = 'org:department@1.0.0';

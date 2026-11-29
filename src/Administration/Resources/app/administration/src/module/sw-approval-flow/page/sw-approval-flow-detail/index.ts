@@ -92,6 +92,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 const label = labels[row.path];
                 return {
                     ...row,
+                    selectedLabels: label?.selectedLabels,
                     label:
                         label?.labelSnippet && this.$te(label.labelSnippet)
                             ? this.$t(label.labelSnippet)

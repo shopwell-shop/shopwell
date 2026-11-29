@@ -32,7 +32,9 @@
             "boolean": "Checkbox",
             "email": "Email",
             "date": "Date",
-            "number": "Decimal"
+            "number": "Decimal",
+            "singleChoice": "Single choice",
+            "multiChoice": "Multiple choice"
         },
         "actions": {
             "earlier": "Move earlier",
@@ -60,7 +62,16 @@
         "palette": "Controls",
         "canvas": "Canvas",
         "fieldCount": "{count} field | {count} fields",
-        "unsaved": "Unsaved changes"
+        "unsaved": "Unsaved changes",
+        "choice": {
+            "options": "Options",
+            "add": "Add option",
+            "option": "Option {number}",
+            "name": "Enter an option name",
+            "remove": "Remove “{name}”",
+            "choose": "Select an option",
+            "empty": "Add at least one option"
+        }
     },
     "sw-privileges": {
         "permissions": {

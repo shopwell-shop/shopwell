@@ -82,7 +82,11 @@ class ApprovalFormControllerTest extends TestCase
         $id = Uuid::randomHex();
         $type = 'form:design-' . $id;
         $key = $type . '@1.0.0';
-        $design = ['name' => 'Leave request', 'rows' => [[['key' => 'days', 'kind' => 'integer', 'label' => 'Days', 'required' => true]]]];
+        $options = ['options' => [['value' => 'annual', 'label' => 'Annual leave'], ['value' => 'medical', 'label' => 'Medical leave']]];
+        $design = ['name' => 'Leave request', 'rows' => [
+            [['key' => 'category', 'kind' => 'singleChoice', 'label' => 'Category', 'required' => true, 'settings' => $options]],
+            [['key' => 'categories', 'kind' => 'multiChoice', 'label' => 'Categories', 'required' => false, 'settings' => $options]],
+        ]];
         $forms->save($id, 0, $design);
         static::assertNotContains($key, array_column($catalog->read()['businessTypes'], 'key'));
         $original = $forms->publish($id, 1);
@@ -91,7 +95,7 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame('Leave request', $entries[$key]['label']);
         static::assertSame($original->id, $entries[$key]['formSchemaId']);
 
-        $employee = $this->getBrowser(permissions: ['approval_flow:submit']);
+        $employee = $this->getBrowser(permissions: ['approval_flow:submit', 'approval_flow:access']);
         $employee->request('GET', self::FORMS);
         static::assertJsonStringEqualsJsonString('{"data":[]}', (string) $employee->getResponse()->getContent());
 
@@ -106,7 +110,7 @@ class ApprovalFormControllerTest extends TestCase
         $flow = $releases->publish($draft->definitionId, 1, $releases->preview($draft, 1), $context);
         $container->get(ApprovalBindingService::class)->activateRelease($type, '1.0.0', $flow->id, 0, 0, $context);
 
-        $design['rows'][0][0]['label'] = 'Working days';
+        $design['rows'][0][0]['settings']['options'][0]['label'] = 'Paid time off';
         $forms->save($id, 1, $design);
         $updated = $forms->publish($id, 2);
         $entries = array_column($catalog->read()['businessTypes'], null, 'key');
@@ -123,8 +127,21 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame(200, $employee->getResponse()->getStatusCode());
         $active = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         static::assertSame($original->id, $active['schema']['$id']);
-        $employee->jsonRequest('PUT', $path . '/submissions/' . Uuid::randomHex(), ['bindingId' => $active['bindingId'], 'values' => ['days' => 3]]);
+        $submit = $path . '/submissions/' . Uuid::randomHex();
+        foreach ([['category' => 'other'], ['category' => 'annual', 'categories' => ['annual', 'annual']]] as $invalid) {
+            $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $invalid]);
+            static::assertSame(422, $employee->getResponse()->getStatusCode());
+        }
+        $values = ['category' => 'annual', 'categories' => ['medical', 'annual']];
+        $employee->jsonRequest('PUT', $submit, ['bindingId' => $active['bindingId'], 'values' => $values]);
         static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
+        $receipt = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $employee->request('GET', '/api/_action/approval-flow/requests/' . $receipt['requestId']);
+        $detail = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertEquals($values, $detail['form']);
+        static::assertSame(['Annual leave'], $detail['formLabels']['form.category']['selectedLabels']);
+        static::assertSame(['Medical leave', 'Annual leave'], $detail['formLabels']['form.categories']['selectedLabels']);
+
         $handler = $container->get(ApprovalResultHandlerRegistry::class)->get($type, '1.0.0');
         static::assertSame($type, $handler->getType());
         static::assertSame('1.0.0', $handler->getVersion());

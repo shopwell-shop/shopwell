@@ -78,8 +78,17 @@
                         >
                             <dt>{{ field.label }}</dt>
                             <dd>
-                                <component v-if="field.component" :is="field.component" :value="field.value" />
-                                <template v-else>{{ formValue(field.value) }}</template>
+                                <component
+                                    :is="field.component"
+                                    v-if="field.component"
+                                    :value="field.value"
+                                />
+                                <template v-else-if="field.selectedLabels">
+                                    {{ field.selectedLabels.join($t('sw-approval-flow.detail.choiceSeparator')) }}
+                                </template>
+                                <template v-else>
+                                    {{ formValue(field.value) }}
+                                </template>
                             </dd>
                         </div>
                     </dl>

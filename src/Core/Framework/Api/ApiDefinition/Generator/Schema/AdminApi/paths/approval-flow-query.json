@@ -439,6 +439,13 @@
                                 "control": {
                                     "type": "string",
                                     "description": "Exact form control identifier for a registered read-only component."
+                                },
+                                "selectedLabels": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "description": "Titles of the selected values from the frozen field schema, in submission order."
                                 }
                             }
                         }

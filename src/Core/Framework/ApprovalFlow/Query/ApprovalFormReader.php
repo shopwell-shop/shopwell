@@ -88,10 +88,46 @@ class ApprovalFormReader
             if (\is_string($property['x-shopwell-control'] ?? null)) {
                 $labels->{$path}['control'] = $property['x-shopwell-control'];
             }
+            $selection = $this->selectedLabels($property, $value);
+            if ($selection !== []) {
+                $labels->{$path}['selectedLabels'] = $selection;
+            }
             if ($value instanceof \stdClass) {
                 $this->collectLabels($value, $property, $path, $labels);
             }
         }
+    }
+
+    /**
+     * Resolve titled JSON Schema choices against the submitted selection only.
+     *
+     * @param array<string, mixed> $property
+     *
+     * @return list<string>
+     */
+    private function selectedLabels(array $property, mixed $value): array
+    {
+        $choices = \is_array($value) ? ($property['items']['oneOf'] ?? null) : ($property['oneOf'] ?? null);
+        if (!\is_array($choices)) {
+            return [];
+        }
+
+        $titles = [];
+        foreach ($choices as $choice) {
+            if (\is_string($choice['const'] ?? null) && \is_string($choice['title'] ?? null)) {
+                $titles[$choice['const']] = $choice['title'];
+            }
+        }
+
+        $labels = [];
+        foreach (\is_array($value) ? $value : [$value] as $selected) {
+            if (!\is_string($selected) || !isset($titles[$selected])) {
+                return [];
+            }
+            $labels[] = $titles[$selected];
+        }
+
+        return $labels;
     }
 
     /**

@@ -5166,6 +5166,22 @@
                 "sw_flow_trigger_tree_search"
             ]
         },
+        "sw-form-design-choice-preview": {
+            "file": "module/sw-form-design/component/sw-form-design-choice-preview",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_choice_preview"
+            ]
+        },
+        "sw-form-design-choice-settings": {
+            "file": "module/sw-form-design/component/sw-form-design-choice-settings",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_choice_settings"
+            ]
+        },
         "sw-form-design-editor": {
             "file": "module/sw-form-design/page/sw-form-design-editor",
             "visibility": "private",

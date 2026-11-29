@@ -86,6 +86,7 @@
             "filtered": "No requests match these filters"
         },
         "detail": {
+            "choiceSeparator": ", ",
             "addedPostSigner": "Added {name} for a follow-up review",
             "addedSigner": "Added {name} for preliminary review",
             "transferredTo": "Transferred to {name}",

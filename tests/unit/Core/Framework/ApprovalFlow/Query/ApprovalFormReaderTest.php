@@ -96,6 +96,16 @@ class ApprovalFormReaderTest extends TestCase
         static::assertFalse(property_exists($labels, 'form.secret'));
     }
 
+    public function testChoiceLabelsOnlyDescribeTheVisibleSelection(): void
+    {
+        $choices = ['oneOf' => [['const' => 'rail', 'title' => 'Train'], ['const' => 'air', 'title' => 'Flight']]];
+        $schema = json_encode(['properties' => ['travel' => ['items' => $choices], 'hidden' => $choices]], \JSON_THROW_ON_ERROR);
+        $labels = (new ApprovalFormReader())->labels((object) ['travel' => ['rail']], $schema);
+
+        static::assertSame(['Train'], $labels->{'form.travel'}['selectedLabels']);
+        static::assertFalse(property_exists($labels, 'form.hidden'));
+    }
+
     public function testBooleanPropertySchemasUseFieldNamesForNestedLabels(): void
     {
         $form = (object) ['open' => (object) ['note' => 'Visible']];

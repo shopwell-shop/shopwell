@@ -1,0 +1,32 @@
+.sw-form-design-choice-settings {
+    display: grid;
+    gap: var(--scale-size-12);
+    padding-block: var(--scale-size-20);
+    border-block-start: 1px solid var(--color-border-secondary-default);
+
+    p {
+        margin: 0;
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-xs);
+    }
+
+    &__option {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--scale-size-4);
+    }
+
+    .mt-field {
+        margin: 0;
+    }
+
+    // Each native input carries its own accessible name.
+    .mt-field__label {
+        display: none;
+    }
+
+    > .mt-button {
+        justify-self: start;
+    }
+}

@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import type { SubContainer } from 'src/global.types';
+import { registerChoiceInputs } from './choice-controls';
 import FormDesignApiService from './service/form-design.api.service';
 
 declare global {
@@ -13,6 +14,8 @@ Shopwell.Service().register(
     'formDesignApiService',
     () => new FormDesignApiService(Shopwell.Application.getContainer('init').httpClient, Shopwell.Service('loginService')),
 );
+
+registerChoiceInputs(Shopwell.Service('formControlRegistry'));
 
 Shopwell.Service('privileges').addPrivilegeMappingEntry({
     category: 'permissions',
@@ -33,6 +36,10 @@ Shopwell.Service('privileges').addPrivilegeMappingEntry({
     },
 });
 
+/** @private */
+Shopwell.Component.register('sw-form-design-choice-preview', () => import('./component/sw-form-design-choice-preview'));
+/** @private */
+Shopwell.Component.register('sw-form-design-choice-settings', () => import('./component/sw-form-design-choice-settings'));
 /** @private */
 Shopwell.Component.register('sw-form-design-settings', () => import('./component/sw-form-design-settings'));
 /** @private */

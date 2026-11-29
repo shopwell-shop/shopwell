@@ -4,6 +4,7 @@ namespace Shopwell\Core\Framework\DependencyInjection;
 
 use Doctrine\DBAL\Connection;
 use Shopwell\Core\Framework\Form\Api\FormDesignController;
+use Shopwell\Core\Framework\Form\Design\ChoiceFormControl;
 use Shopwell\Core\Framework\Form\Design\FormControl;
 use Shopwell\Core\Framework\Form\Design\FormDesignCatalog;
 use Shopwell\Core\Framework\Form\Design\FormDesignCompiler;
@@ -31,6 +32,11 @@ return static function (ContainerConfigurator $container): void {
             ->args([$type, 'sw-form-design.controls.' . $type, $icon, $schema])
             ->tag('shopwell.form.control');
     }
+
+    $services->set('form.control.singleChoice', ChoiceFormControl::class)
+        ->args(['singleChoice', 'regular-circle', false])->tag('shopwell.form.control');
+    $services->set('form.control.multiChoice', ChoiceFormControl::class)
+        ->args(['multiChoice', 'regular-check-square', true])->tag('shopwell.form.control');
 
     $services->set(FormDraftDefinition::class)->tag('shopwell.entity.definition');
     $services->set(FormDesignCatalog::class)->args([tagged_iterator('shopwell.form.template', 'label'), tagged_iterator('shopwell.form.control')]);

@@ -1,0 +1,49 @@
+{% block sw_form_design_choice_settings %}
+<section class="sw-form-design-choice-settings">
+    <h3>{{ $t('sw-form-design.choice.options') }}</h3>
+    <p v-if="!options.length">
+        {{ $t('sw-form-design.choice.empty') }}
+    </p>
+    <div
+        v-for="(option, index) in options"
+        :key="option.value"
+        class="sw-form-design-choice-settings__option"
+    >
+        <mt-text-field
+            :model-value="option.label"
+            :label="$t('sw-form-design.choice.option', { number: index + 1 })"
+            :placeholder="$t('sw-form-design.choice.name')"
+            :disabled="disabled"
+            :error="option.label.trim() ? null : { detail: $t('sw-form-design.choice.name') }"
+            @update:model-value="renameOption(option.value, $event)"
+        />
+        <mt-button
+            square
+            variant="tertiary"
+            size="small"
+            :disabled="disabled"
+            :aria-label="$t('sw-form-design.choice.remove', { name: option.label })"
+            @click="removeOption(option.value)"
+        >
+            <mt-icon
+                name="regular-trash"
+                size="14px"
+                decorative
+            />
+        </mt-button>
+    </div>
+    <mt-button
+        size="small"
+        variant="secondary"
+        :disabled="disabled"
+        @click="addOption"
+    >
+        <mt-icon
+            name="regular-plus-s"
+            size="14px"
+            decorative
+        />
+        {{ $t('sw-form-design.choice.add') }}
+    </mt-button>
+</section>
+{% endblock %}
