@@ -195,21 +195,27 @@ export default Shopwell.Component.wrapComponentConfig({
                     tasks.set(task.executionId, [task]);
                 }
             }
-            const returnedTasks = new Set(this.detail.returns.map(({ taskId }) => taskId));
+            const taskActions = new Map<string, 'returned' | 'transferred'>();
+            for (const { taskId } of this.detail.returns) {
+                taskActions.set(taskId, 'returned');
+            }
+            for (const { taskId } of this.detail.transfers) {
+                taskActions.set(taskId, 'transferred');
+            }
             const requestStatus = this.detail.request.status;
             return this.detail.executions.map((execution) => {
                 const active = execution.status !== 'completed' && execution.status !== 'cancelled';
                 const current = active && requestStatus === 'running';
                 let status = `sw-approval-flow.executionStatus.${execution.status}`;
                 const reviewers = (tasks.get(execution.id) ?? []).map((task) => {
-                    const returned = returnedTasks.has(task.id);
+                    const action = taskActions.get(task.id);
 
                     return {
                         ...task,
                         name: this.personName(task.assigneeId),
-                        status: returned ? 'returned' : task.status,
+                        status: action ?? task.status,
                         statusLabel: this.$t(
-                            returned ? 'sw-approval-flow.detail.returned' : `sw-approval-flow.taskStatus.${task.status}`,
+                            action ? `sw-approval-flow.detail.${action}` : `sw-approval-flow.taskStatus.${task.status}`,
                         ),
                     };
                 });

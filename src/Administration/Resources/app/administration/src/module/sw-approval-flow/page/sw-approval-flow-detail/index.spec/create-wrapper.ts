@@ -1,0 +1,136 @@
+/** @sw-package framework */
+import { shallowMount, flushPromises, type VueWrapper } from '@vue/test-utils';
+import FormControlRegistry from 'src/app/service/form-control-registry';
+import type { ComponentPublicInstance } from 'vue';
+import type { ApprovalDetail } from '../../../service/approval-flow.api.service';
+
+/** @private */
+export const detail: ApprovalDetail = {
+    request: {
+        id: 'request-one',
+        title: 'Transfer approval',
+        businessType: 'payment:transfer',
+        businessId: 'transfer',
+        submissionRound: 1,
+        instanceId: 'instance',
+        initiatorId: 'author',
+        initiatorName: 'Alice',
+        createdAt: '2026-11-24T08:00:00+00:00',
+        status: 'running',
+        outcome: null,
+        aggregateVersion: 3,
+    },
+    form: { amount: 100, note: '<img src=x onerror=alert(1)>' },
+    formLabels: {
+        'form.amount': { title: 'Amount (minor units)', labelSnippet: null },
+        'form.note': { title: 'Note', labelSnippet: null },
+    },
+    participantNames: { author: 'Alice', reviewer: 'Li' },
+    diagrams: [
+        {
+            id: 'instance',
+            meta: { name: 'Transfer', editingMode: 'oa' },
+            connections: [],
+            takenConnections: [],
+            nodes: [
+                {
+                    id: 'review',
+                    type: 'core:approval',
+                    typeVersion: '1.0.0',
+                    position: { x: 0, y: 152 },
+                    ports: [],
+                    labelSnippet: 'sw-approval-flow.node.approval',
+                    branches: [],
+                },
+            ],
+        },
+    ],
+    executions: [
+        {
+            id: 'execution',
+            nodeId: 'review',
+            sequence: 2,
+            diagramId: 'instance',
+            status: 'awaiting_approval',
+            outcome: null,
+        },
+    ],
+    tasks: [
+        {
+            id: 'task',
+            executionId: 'execution',
+            assigneeId: 'reviewer',
+            status: 'approved',
+            blockedTaskId: null,
+            afterTaskId: null,
+        },
+    ],
+    returns: [],
+    transfers: [],
+    addSigns: [],
+    decisions: [
+        {
+            taskId: 'task',
+            nodeId: 'review',
+            assigneeId: 'reviewer',
+            decision: 'approved',
+            reason: 'Reviewed the amount.',
+            decidedAt: '2026-11-24T09:00:00+00:00',
+            aggregateVersion: 3,
+        },
+    ],
+};
+
+/** @private */
+export async function createWrapper(
+    load = jest.fn().mockResolvedValue(detail),
+    canDecide = true,
+    controls = new FormControlRegistry(),
+) {
+    Shopwell.Store.get('session').currentUser = { id: 'reviewer' } as Entity<'user'>;
+    const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-detail', { sync: true }), {
+        props: { requestId: 'request-one' },
+        global: {
+            provide: {
+                approvalDesignerService: { getNode: () => undefined },
+                formControlRegistry: controls,
+                approvalFlowApiService: { detail: load },
+                acl: { can: (privilege: string) => privilege !== 'approval_flow.editor' || canDecide },
+            },
+            mocks: { $route: { query: { view: 'done', page: '2' } }, $te: () => false },
+            stubs: {
+                'sw-page': {
+                    template:
+                        '<div><slot name="smart-bar-back"/><slot name="smart-bar-header"/><slot name="smart-bar-actions"/><slot name="content"/></div>',
+                },
+                'sw-card-view': { template: '<div><slot/></div>' },
+                'mt-card': { props: ['title'], template: '<section><h3>{{ title }}</h3><slot/></section>' },
+                'router-link': { props: ['to'], template: '<a :data-route="to.name"><slot/></a>' },
+                'sw-approval-flow-progress': await wrapTestComponent('sw-approval-flow-progress', { sync: true }),
+                'sw-approval-flow-canvas': {
+                    name: 'sw-approval-flow-canvas',
+                    inheritAttrs: false,
+                    props: [
+                        'document',
+                        'views',
+                        'progress',
+                        'readOnly',
+                    ],
+                    template: `<button class="canvas" @click="$emit('select-node', 'review')">{{ views.review?.summary }}</button>`,
+                },
+                'mt-icon': true,
+                'mt-button': { template: '<button><slot/></button>' },
+                'mt-banner': { template: '<section role="alert"><slot/></section>' },
+                'sw-loader': true,
+                'example-department': { props: ['value'], template: '<span class="department">{{ value.label }}</span>' },
+                'sw-approval-flow-status-badge': true,
+                'sw-approval-flow-decision-modal': {
+                    props: ['taskId', 'action'],
+                    template: `<div class="decision-dialog"><span>{{ taskId }}:{{ action }}</span><button class="commit-decision" @click="$emit('completed')">Confirm</button></div>`,
+                },
+            },
+        },
+    });
+    await flushPromises();
+    return { wrapper: wrapper as unknown as VueWrapper<ComponentPublicInstance<{ requestId: string }>>, load };
+}

@@ -89,6 +89,7 @@
             "choiceSeparator": "、",
             "addedPostSigner": "请{name}后续审批",
             "addedSigner": "请{name}先审批",
+            "transferred": "已转交",
             "transferredTo": "转交给{name}",
             "returned": "已退回",
             "returnedTo": "退回至{step}",

@@ -67,8 +67,9 @@ export default Shopwell.Component.wrapComponentConfig({
                 const visits = this.visits.get(node.id) ?? [];
                 const step = visits.find((visit) => visit.current) ?? visits.at(-1);
                 const reviewers =
-                    step?.tasks.filter((task) => (step.current ? task.status === 'pending' : task.status !== 'cancelled')) ??
-                    [];
+                    step?.tasks.filter(({ status }) =>
+                        step.current ? status === 'pending' : status !== 'transferred' && status !== 'cancelled',
+                    ) ?? [];
                 const names = reviewers.map((task) => task.name).join(this.$t('sw-approval-flow.detail.choiceSeparator'));
                 const view: ApprovalNodeView = {
                     title: node.labelSnippet && this.$te(node.labelSnippet) ? this.$t(node.labelSnippet) : key,

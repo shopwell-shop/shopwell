@@ -89,6 +89,7 @@
             "choiceSeparator": ", ",
             "addedPostSigner": "Added {name} for a follow-up review",
             "addedSigner": "Added {name} for preliminary review",
+            "transferred": "Transferred",
             "transferredTo": "Transferred to {name}",
             "returned": "Returned",
             "returnedTo": "Returned to {step}",
