@@ -222,3 +222,5 @@ danger.phar
 
 # sw-review change profile written by CI before the review agent starts
 .sw-review/
+
+/design-preview/approval-flow/
