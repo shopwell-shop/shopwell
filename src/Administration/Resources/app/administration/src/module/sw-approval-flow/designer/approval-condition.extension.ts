@@ -24,7 +24,7 @@ export type ConditionBranch = { id: string; label: string; groups: ConditionRule
 
 /** @private */
 export type ConditionField = {
-    type: 'integer' | 'string' | 'array';
+    type: 'integer' | 'number' | 'string' | 'array';
     options?: { value: string; label: string }[];
     title?: string;
     'x-shopwell-label-snippet'?: string;
@@ -35,6 +35,22 @@ type ChoiceSchema = { type?: string; oneOf?: { const?: unknown; title?: unknown 
 type ConditionProperty = Omit<ConditionField, 'options'> & ChoiceSchema & { items?: ChoiceSchema };
 
 function conditionField(property: ConditionProperty): ConditionField {
+    if (property.type === 'integer' || property.type === 'number') {
+        return {
+            ...property,
+            'x-shopwell-condition': property['x-shopwell-condition'] ?? {
+                operators: [
+                    '=',
+                    '!=',
+                    '<',
+                    '<=',
+                    '>',
+                    '>=',
+                ],
+            },
+        };
+    }
+
     const choices = property.type === 'array' ? property.items : property;
     if (choices?.type !== 'string' || !Array.isArray(choices.oneOf) || !choices.oneOf.length) {
         return property;

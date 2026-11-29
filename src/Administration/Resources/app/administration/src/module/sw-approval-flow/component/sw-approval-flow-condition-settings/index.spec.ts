@@ -50,7 +50,12 @@ async function mountSettings(readOnly = false): Promise<VueWrapper> {
                         '<select :data-error="error?.detail" :aria-label="label" :disabled="disabled" :value="modelValue" @change="$emit(\'update:model-value\', $event.target.value)"><option v-for="option in options" :value="option.value">{{ option.label }}</option></select>',
                 },
                 'mt-button': { template: '<button><slot /></button>' },
-                'mt-number-field': true,
+                'mt-number-field': {
+                    inheritAttrs: false,
+                    props: ['modelValue', 'numberType'],
+                    template:
+                        '<input type="number" :data-number-type="numberType" :value="modelValue" @input="$emit(\'update:model-value\', $event.target.valueAsNumber)">',
+                },
             },
         },
     });
@@ -81,6 +86,31 @@ describe('approval condition settings', () => {
                     },
                 ],
             },
+        ]);
+        wrapper.unmount();
+    });
+
+    it('edits a fractional threshold from the selected form without a currency', async () => {
+        const wrapper = await mountSettings();
+        const branch = { ...branches[0], groups: [[{ field: 'days', operator: '>=', value: 2.5 }]] };
+        await wrapper.setProps({
+            node: { ...node, config: { branches: [branch] } },
+            businessTypes: [
+                {
+                    type: 'purchasing:order',
+                    formSchemaId: 'order',
+                    formSchema: JSON.stringify({ properties: { days: { type: 'number', title: 'Days' } } }),
+                },
+            ],
+        });
+        const field = wrapper.get('[aria-label="sw-approval-flow.condition.field"]');
+        expect(field.get('option').text()).toBe('Days');
+        expect(field.attributes('data-error')).toBeUndefined();
+        const number = wrapper.get('input[type="number"]');
+        expect(number.attributes('data-number-type')).toBe('float');
+        await number.setValue('-0.25');
+        expect(wrapper.emitted('update:configuration')?.at(-1)).toEqual([
+            { branches: [{ ...branch, groups: [[{ field: 'days', operator: '>=', value: -0.25 }]] }] },
         ]);
         wrapper.unmount();
     });

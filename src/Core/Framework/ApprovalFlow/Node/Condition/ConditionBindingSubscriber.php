@@ -67,10 +67,21 @@ class ConditionBindingSubscriber implements EventSubscriberInterface
         }
 
         $currencyField = $rule->currencyField ?? null;
-        $type = \is_string($rule->value) ? 'string' : 'integer';
+        $type = $property['type'] ?? null;
+        $numeric = $type === 'integer' || $type === 'number';
+        $operators = $declaration === null && $numeric
+            ? ConditionNumber::OPERATORS
+            : ($declaration['operators'] ?? []);
 
-        return ($property['type'] ?? null) === $type
-            && \in_array($rule->operator, $declaration['operators'] ?? [], true)
+        $validValue = match ($type) {
+            'string' => \is_string($rule->value),
+            'integer' => \is_int($rule->value) || (\is_float($rule->value) && floor($rule->value) === $rule->value),
+            'number' => $currencyField === null && !\is_string($rule->value),
+            default => false,
+        };
+
+        return $validValue
+            && \in_array($rule->operator, $operators, true)
             && ($choices === [] || \in_array($rule->value, $choices, true))
             && $currencyField === ($declaration['currencyField'] ?? null)
             && ($currencyField === null || ($properties[$currencyField]['type'] ?? null) === 'string');

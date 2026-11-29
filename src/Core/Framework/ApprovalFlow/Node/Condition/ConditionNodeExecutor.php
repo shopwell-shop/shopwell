@@ -38,7 +38,7 @@ class ConditionNodeExecutor implements NodeExecutor
         $fields = get_object_vars($form);
         foreach ($configuration->branches as $branch) {
             foreach ($branch->groups as $group) {
-                if ($this->matchesGroup($fields, $group)) {
+                if ($this->matchesGroup($fields, $group, $context)) {
                     return new AdvanceEffect([$branch->id]);
                 }
             }
@@ -51,10 +51,10 @@ class ConditionNodeExecutor implements NodeExecutor
      * @param array<string, mixed> $form
      * @param non-empty-list<Comparison> $group
      */
-    private function matchesGroup(array $form, array $group): bool
+    private function matchesGroup(array $form, array $group, NodeExecutionContext $context): bool
     {
         foreach ($group as $rule) {
-            if (!$this->matches($rule, $form)) {
+            if (!$this->matches($rule, $form, $context)) {
                 return false;
             }
         }
@@ -66,38 +66,22 @@ class ConditionNodeExecutor implements NodeExecutor
      * @param Comparison $rule
      * @param array<string, mixed> $form
      */
-    private function matches(object $rule, array $form): bool
+    private function matches(object $rule, array $form, NodeExecutionContext $context): bool
     {
         $field = $rule->field;
         $actual = $form[$field] ?? null;
-        $expected = \is_string($rule->value) ? $rule->value : (int) $rule->value;
+        $expected = $rule->value;
         if ($rule->operator === ConditionChoice::SELECTED || $rule->operator === ConditionChoice::NOT_SELECTED) {
             return ConditionChoice::matches($rule->operator, $actual, (string) $expected, $field);
         }
-        if (\is_float($actual) && (float) (int) $actual === $actual) {
-            $actual = (int) $actual;
-        }
-        if (\gettype($actual) !== \gettype($expected)) {
-            throw ApprovalFlowException::invalidRequestForm('/' . $field, 'Missing or invalid condition field.');
+        if (\is_string($expected)) {
+            if (!\is_string($actual)) {
+                throw ApprovalFlowException::invalidRequestForm('/' . $field, 'Missing or invalid condition field.');
+            }
+
+            return $rule->operator === Rule::OPERATOR_EQ ? $actual === $expected : $actual !== $expected;
         }
 
-        if (isset($rule->currencyField, $rule->currency)) {
-            $currency = $form[$rule->currencyField] ?? null;
-            if (!\is_string($currency)) {
-                throw ApprovalFlowException::invalidRequestForm('/' . $rule->currencyField, 'Missing or invalid currency.');
-            }
-            if ($currency !== $rule->currency) {
-                return false;
-            }
-        }
-
-        return match ($rule->operator) {
-            Rule::OPERATOR_EQ => $actual === $expected,
-            Rule::OPERATOR_NEQ => $actual !== $expected,
-            Rule::OPERATOR_LT => $actual < $expected,
-            Rule::OPERATOR_LTE => $actual <= $expected,
-            Rule::OPERATOR_GT => $actual > $expected,
-            Rule::OPERATOR_GTE => $actual >= $expected,
-        };
+        return ConditionNumber::matches($rule, $form, $context->formSchemaJson);
     }
 }

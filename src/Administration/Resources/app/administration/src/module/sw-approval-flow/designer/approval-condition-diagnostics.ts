@@ -30,10 +30,12 @@ function valueProblem(value: ConditionRule['value'], field: ConditionField): str
     if (field.options) {
         return field.options.some((option) => option.value === value) ? undefined : 'optionUnavailable';
     }
-    if ((typeof value === 'string' ? 'string' : 'integer') !== field.type) {
-        return 'valueTypeChanged';
+    if (typeof value === 'string') {
+        return field.type === 'string' ? undefined : 'valueTypeChanged';
     }
-    return undefined;
+    return field.type === 'number' || (field.type === 'integer' && Number.isSafeInteger(value))
+        ? undefined
+        : 'valueTypeChanged';
 }
 
 /** @private */

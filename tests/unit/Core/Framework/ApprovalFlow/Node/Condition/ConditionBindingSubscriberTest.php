@@ -61,6 +61,22 @@ class ConditionBindingSubscriberTest extends TestCase
         $subscriber->validate(new ApprovalBindingValidationEvent($this->travel(['type' => 'string', 'oneOf' => [['const' => 'air', 'title' => 'Flight']]]), $graph, $context));
     }
 
+    public function testOnlyDecimalFieldsCanUseAFractionalThreshold(): void
+    {
+        $graph = '{"nodes":[{"type":"core:condition","config":{"branches":[{"id":"long","label":"Long","groups":[[{"field":"mode","operator":">=","value":2.5}]]}]}}]}';
+        $subscriber = new ConditionBindingSubscriber();
+        $context = Context::createDefaultContext();
+        $subscriber->validate(new ApprovalBindingValidationEvent($this->travel(['type' => 'number']), $graph, $context));
+
+        $this->expectExceptionObject(ApprovalFlowException::invalidNodeConfiguration(
+            ConditionNodeConfiguration::TYPE,
+            ConditionNodeConfiguration::VERSION,
+            '/nodes/0/config/branches/0/groups/0/0',
+            'Unsupported condition for field "mode" in travel:request@1.0.0.',
+        ));
+        $subscriber->validate(new ApprovalBindingValidationEvent($this->travel(['type' => 'integer']), $graph, $context));
+    }
+
     /**
      * @param array<string, mixed> $property
      */

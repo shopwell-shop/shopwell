@@ -216,16 +216,23 @@ class ApprovalExecutionStore
 
     public function nodeContext(string $instanceId, ApprovalExecutionState $execution): NodeExecutionContext
     {
-        $request = $this->connection->fetchAssociative('SELECT form_json, initiator_id FROM approval_flow_request WHERE instance_id = :instance', ['instance' => Uuid::fromHexToBytes($instanceId)]);
+        $request = $this->connection->fetchAssociative(
+            'SELECT r.form_json, r.initiator_id, b.form_schema
+             FROM approval_flow_request r
+             INNER JOIN approval_flow_binding b ON b.id = r.binding_id
+             WHERE r.instance_id = :instance',
+            ['instance' => Uuid::fromHexToBytes($instanceId)],
+        );
         $formJson = $request === false ? '{}' : $request['form_json'];
+        $formSchemaJson = $request['form_schema'] ?? null;
         $initiatorId = $request === false ? null : Uuid::fromBytesToHex($request['initiator_id']);
         if ($execution->waitingScopeId === null) {
-            return new NodeExecutionContext($formJson, initiatorId: $initiatorId);
+            return new NodeExecutionContext($formJson, initiatorId: $initiatorId, formSchemaJson: $formSchemaJson);
         }
 
         $scope = $this->scope($instanceId, $execution->waitingScopeId);
         if ($scope['subflowReleaseId'] !== null) {
-            return new NodeExecutionContext($formJson, subflowApproved: $execution->outcome === ApprovalOutcome::Approved, initiatorId: $initiatorId);
+            return new NodeExecutionContext($formJson, subflowApproved: $execution->outcome === ApprovalOutcome::Approved, initiatorId: $initiatorId, formSchemaJson: $formSchemaJson);
         }
 
         $rows = $this->connection->fetchAllAssociative(
@@ -237,7 +244,7 @@ class ApprovalExecutionStore
             $members[Uuid::fromBytesToHex($row['id'])] = ApprovalExecutionBranchStatus::from($row['status']);
         }
 
-        return new NodeExecutionContext($formJson, new ApprovalScopeSnapshot($scope['id'], $scope['generation'], $members), initiatorId: $initiatorId);
+        return new NodeExecutionContext($formJson, new ApprovalScopeSnapshot($scope['id'], $scope['generation'], $members), initiatorId: $initiatorId, formSchemaJson: $formSchemaJson);
     }
 
     public function createExecution(string $instanceId, string $nodeId, ?string $connectionId, ?string $scopeId, ?string $branchId, int $generation, Context $context, ?string $waitingScopeId = null, ApprovalNodeExecutionStatus $status = ApprovalNodeExecutionStatus::Waiting): string

@@ -114,11 +114,13 @@
                         @update:model-value="setRule(group, row, { ...rule, value: $event })"
                     />
                     <mt-number-field
-                        v-else-if="fields[rule.field]?.type === 'integer'"
+                        v-else-if="fields[rule.field]?.type === 'integer' || fields[rule.field]?.type === 'number'"
                         size="small"
                         :model-value="rule.value"
                         :label="$t('sw-approval-flow.condition.value')"
-                        number-type="int"
+                        :number-type="fields[rule.field].type === 'integer' ? 'int' : 'float'"
+                        :digits="fields[rule.field].type === 'integer' ? 0 : 15"
+                        :allow-empty="true"
                         :disabled="readOnly"
                         @update:model-value="setRule(group, row, { ...rule, value: $event ?? undefined })"
                     />
