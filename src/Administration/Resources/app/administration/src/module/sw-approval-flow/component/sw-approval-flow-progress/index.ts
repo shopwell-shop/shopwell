@@ -42,7 +42,8 @@ export default Shopwell.Component.wrapComponentConfig({
             const states = new Map<string, string>();
             for (const [id, visits] of this.visits) {
                 const last = visits.find((visit) => visit.current) ?? visits[visits.length - 1];
-                states.set(id, last.current ? 'current' : last.outcome === 'rejected' ? 'rejected' : last.status);
+                const highlight = last.current && last.status !== 'awaiting_signal';
+                states.set(id, highlight ? 'current' : last.outcome === 'rejected' ? 'rejected' : last.status);
             }
             return Object.fromEntries(states);
         },

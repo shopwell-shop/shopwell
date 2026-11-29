@@ -173,6 +173,23 @@ describe('approval detail', () => {
         expect(visits[1].text()).toContain('Li');
     });
 
+    it('highlights both parallel reviews while their join waits for the branches', async () => {
+        const review = detail.executions[0];
+        const { wrapper } = await createWrapper(
+            jest.fn().mockResolvedValue({
+                ...detail,
+                executions: [
+                    { ...review, id: 'finance', nodeId: 'finance' },
+                    { ...review, id: 'risk', nodeId: 'risk' },
+                    { ...review, id: 'join', nodeId: 'join', status: 'awaiting_signal' },
+                ],
+            }),
+        );
+
+        const canvas = wrapper.getComponent({ name: 'sw-approval-flow-canvas' });
+        expect(canvas.props('progress')).toEqual({ finance: 'current', risk: 'current', join: 'awaiting_signal' });
+    });
+
     it('shows who returned a step and keeps the other cancelled tasks separate', async () => {
         const { wrapper } = await createWrapper(
             jest.fn().mockResolvedValue({
