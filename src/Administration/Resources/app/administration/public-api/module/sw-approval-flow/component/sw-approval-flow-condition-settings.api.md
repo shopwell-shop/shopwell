@@ -45,8 +45,10 @@ computed
 methods
   addBranch(): void  [private]
   amountText(key: string, rule: ConditionRule): string  [private]
+  choiceValue(rule: ConditionRule): string | string[] | undefined  [private]
   chooseField(group: number, row: number, field: string): void  [private]
   chooseOperator(group: number, row: number, rule: ConditionRule, operator: string): void  [private]
+  multipleChoices(operator?: string): boolean  [private]
   operators(field?: string): any  [private]
   orderBranches(): void  [private]
   removeBranch(): void  [private]

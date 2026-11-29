@@ -5,7 +5,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Node\Condition;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
- * @phpstan-type Comparison object{field: string, operator: string, value?: string|int|float|bool, currencyField?: string, currency?: string}
+ * @phpstan-type Comparison object{field: string, operator: string, value?: string|int|float|bool|list<string>, currencyField?: string, currency?: string}
  */
 #[Package('framework')]
 interface ConditionOperator

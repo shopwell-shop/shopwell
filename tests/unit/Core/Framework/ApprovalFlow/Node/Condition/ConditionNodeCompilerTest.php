@@ -62,6 +62,9 @@ class ConditionNodeCompilerTest extends TestCase
 
     public static function invalidRules(): iterable
     {
+        yield 'multiple choice needs a comparison set' => ['{"field":"category","operator":"containsAll","value":[]}', '/value'];
+        yield 'duplicate choice IDs' => ['{"field":"category","operator":"containsAny","value":["a","a"]}', '/value'];
+        yield 'scalar on set comparison' => ['{"field":"category","operator":"containsAll","value":"a"}', '/value'];
         yield 'unknown operator' => ['{"field":"day","operator":"unknown"}', '/operator'];
         yield 'date without a comparison value' => ['{"field":"day","operator":"before"}', '/value'];
         yield 'invalid calendar day' => ['{"field":"day","operator":"on","value":"2027-02-29"}', '/value'];

@@ -76,6 +76,39 @@ describe('conditional branch presentation', () => {
         expect(choice?.configurationIssues).toEqual([]);
         node.config = {
             branches: [
+                {
+                    id: branchId,
+                    label: 'Travel',
+                    groups: [[{ field: 'travel', operator: 'containsAll', value: ['rail', 'air'] }]],
+                },
+            ],
+        };
+        const multiChoice = {
+            type: 'array',
+            title: 'Transport',
+            items: {
+                type: 'string',
+                oneOf: [
+                    { const: 'rail', title: 'Train' },
+                    { const: 'air', title: 'Plane' },
+                ],
+            },
+        };
+        const multiple = designer.getNode(descriptor.key)?.view?.(node, (key) => key, {
+            ...business,
+            formSchema: JSON.stringify({ properties: { travel: multiChoice } }),
+        });
+        expect(multiple?.outputDescriptions?.[branchId]).toContain('Train');
+        expect(multiple?.outputDescriptions?.[branchId]).toContain('Plane');
+        expect(multiple?.configurationIssues).toEqual([]);
+        multiChoice.items.oneOf.pop();
+        const removed = designer.getNode(descriptor.key)?.view?.(node, (key) => key, {
+            ...business,
+            formSchema: JSON.stringify({ properties: { travel: multiChoice } }),
+        });
+        expect(removed?.configurationIssues?.[0].message).toContain('optionUnavailable');
+        node.config = {
+            branches: [
                 { id: branchId, label: 'Ordinary review', groups: [[{ field: 'seal', operator: '=', value: false }]] },
             ],
         };

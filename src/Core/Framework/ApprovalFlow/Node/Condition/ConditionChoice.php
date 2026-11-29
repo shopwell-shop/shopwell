@@ -26,7 +26,9 @@ final class ConditionChoice implements ConditionOperator
 
     public function evaluate(object $rule, array $values, bool $unanswered): bool
     {
-        return self::matches($rule->operator, $values[$rule->field] ?? null, (string) ($rule->value ?? ''), $rule->field);
+        $value = $rule->value ?? null;
+
+        return \is_string($value) && self::matches($rule->operator, $values[$rule->field] ?? null, $value, $rule->field);
     }
 
     /**

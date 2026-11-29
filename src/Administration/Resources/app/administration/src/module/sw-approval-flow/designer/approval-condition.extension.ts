@@ -15,7 +15,7 @@ import { findApprovalBranchPlacement, insertApprovalBranch } from './approval-br
 export type ConditionRule = {
     field?: string;
     operator?: string;
-    value?: number | string | boolean;
+    value?: number | string | boolean | string[];
     currencyField?: string;
     currency?: string;
 };
@@ -112,6 +112,12 @@ function insertConditionBeforeTarget(
 }
 
 function comparisonValue(rule: ConditionRule, field: ConditionField | undefined, translate: (key: string) => string) {
+    if (Array.isArray(rule.value)) {
+        const labels = new Map(field?.options?.map((option) => [option.value, option.label]));
+        return new Intl.ListFormat(Shopwell.Store.get('session').currentLocale ?? 'en-US', { type: 'unit' }).format(
+            rule.value.map((id) => labels.get(id) ?? id),
+        );
+    }
     if (typeof rule.value === 'boolean') {
         return translate(rule.value ? 'global.default.yes' : 'global.default.no');
     }
@@ -139,7 +145,7 @@ function describeRule(
     if (operator?.requiresValue === false) {
         return `${name} ${label}`;
     }
-    if (rule.value === undefined) {
+    if (rule.value === undefined || (Array.isArray(rule.value) && rule.value.length === 0)) {
         return '';
     }
     return `${name} ${label} ${comparisonValue(rule, fields[rule.field], translate)}`;

@@ -48,13 +48,14 @@ async function mountSettings(readOnly = false): Promise<VueWrapper> {
                     inheritAttrs: false,
                     props: [
                         'modelValue',
+                        'enableMultiSelection',
                         'error',
                         'options',
                         'label',
                         'disabled',
                     ],
                     template:
-                        '<select :data-error="error?.detail" :aria-label="label" :disabled="disabled" :value="modelValue" @change="$emit(\'update:model-value\', options.find(option => String(option.value) === $event.target.value)?.value)"><option v-for="option in options" :value="option.value">{{ option.label }}</option></select>',
+                        '<select :multiple="enableMultiSelection" :data-error="error?.detail" :aria-label="label" :disabled="disabled" :value="modelValue" @change="$emit(\'update:model-value\', enableMultiSelection ? Array.from($event.target.selectedOptions, option => option.value) : options.find(option => String(option.value) === $event.target.value)?.value)"><option v-for="option in options" :value="option.value">{{ option.label }}</option></select>',
                 },
                 'mt-datepicker': {
                     inheritAttrs: false,
@@ -240,6 +241,45 @@ describe('approval condition settings', () => {
         });
         await wrapper.setProps({ node: { ...node, config } });
         expect(value.attributes('data-error')).toBeUndefined();
+        wrapper.unmount();
+    });
+
+    it('edits several choices and preserves them when switching between any and all', async () => {
+        const wrapper = await mountSettings();
+        const options = [
+            { const: 'rail', title: 'Train' },
+            { const: 'air', title: 'Plane' },
+        ];
+        const branch = { ...branches[0], groups: [[{ field: 'mode', operator: 'selected', value: 'rail' }]] };
+        await wrapper.setProps({
+            node: { ...node, config: { branches: [branch] } },
+            businessTypes: [
+                {
+                    type: 'purchasing:order',
+                    formSchemaId: 'order',
+                    formSchema: JSON.stringify({
+                        properties: { mode: { type: 'array', items: { type: 'string', oneOf: options } } },
+                    }),
+                },
+            ],
+        });
+        const operator = wrapper.get('select[aria-label="sw-approval-flow.condition.operator"]');
+        const selection = wrapper.get('select[aria-label="sw-approval-flow.condition.value"]');
+        async function applyChange(name: string, value?: string[]) {
+            const config = wrapper.emitted('update:configuration')?.at(-1)?.[0];
+            expect(config).toEqual({ branches: [{ ...branch, groups: [[{ field: 'mode', operator: name, value }]] }] });
+            await wrapper.setProps({ node: { ...node, config } });
+        }
+        await operator.setValue('containsAny');
+        await applyChange('containsAny', ['rail']);
+        expect(selection.attributes('multiple')).toBeDefined();
+        await selection.setValue(['rail', 'air']);
+        await applyChange('containsAny', ['rail', 'air']);
+        await operator.setValue('containsAll');
+        await applyChange('containsAll', ['rail', 'air']);
+        await operator.setValue('selected');
+        await applyChange('selected');
+        expect(selection.attributes('multiple')).toBeUndefined();
         wrapper.unmount();
     });
 

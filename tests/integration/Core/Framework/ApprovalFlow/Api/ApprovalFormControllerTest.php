@@ -9,6 +9,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormCompletedEvent;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionChoice;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionChoiceSet;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionDate;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionNodeExecutor;
@@ -56,6 +57,7 @@ class ApprovalFormControllerTest extends TestCase
             ConditionNodeCompiler::class,
             ConditionNodeExecutor::class,
             ConditionChoice::class,
+            ConditionChoiceSet::class,
             ConditionDate::class,
             ConditionPresence::class,
             ConditionScalar::class,
@@ -96,7 +98,7 @@ class ApprovalFormControllerTest extends TestCase
         $id = Uuid::randomHex();
         $type = 'form:design-' . $id;
         $key = $type . '@1.0.0';
-        $options = ['options' => [['value' => 'annual', 'label' => 'Annual leave'], ['value' => 'medical', 'label' => 'Medical leave']]];
+        $options = ['options' => [['value' => 'annual', 'label' => 'Annual leave'], ['value' => 'medical', 'label' => 'Medical leave'], ['value' => 'unpaid', 'label' => 'Unpaid leave']]];
         $design = ['name' => 'Leave request', 'rows' => [
             [['key' => 'category', 'kind' => 'singleChoice', 'label' => 'Category', 'required' => true, 'settings' => $options]],
             [['key' => 'departure', 'kind' => 'date', 'label' => 'Departure', 'required' => false]],
@@ -164,6 +166,8 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame(['start', 'route', 'review'], array_column($detail['executions'], 'nodeId'));
         foreach ([
             [[], 'missing-review'],
+            [['categories' => ['medical']], 'seal-review'],
+            [['categories' => ['unpaid']], 'missing-review'],
             [['days' => 0], 'provided-review'],
             [['requiresSeal' => true], 'seal-review'],
             [['requiresSeal' => false], 'standard-review'],
@@ -293,12 +297,15 @@ class ApprovalFormControllerTest extends TestCase
                 [
                     'id' => 'medical', 'label' => 'Medical review',
                     'groups' => [
-                        [['field' => 'categories', 'operator' => 'selected', 'value' => 'medical']],
+                        [['field' => 'categories', 'operator' => 'containsAll', 'value' => ['annual', 'medical']]],
                         [['field' => 'departure', 'operator' => 'before', 'value' => '2028-03-01']],
                         [['field' => 'days', 'operator' => '>=', 'value' => 2.5]],
                     ],
                 ],
-                ['id' => 'sealed', 'label' => 'Use seal', 'groups' => [[['field' => 'requiresSeal', 'operator' => '=', 'value' => true]]]],
+                ['id' => 'sealed', 'label' => 'Additional review', 'groups' => [
+                    [['field' => 'requiresSeal', 'operator' => '=', 'value' => true]],
+                    [['field' => 'categories', 'operator' => 'containsAny', 'value' => ['annual', 'medical']]],
+                ]],
                 ['id' => 'unsealed', 'label' => 'No seal', 'groups' => [[['field' => 'requiresSeal', 'operator' => '=', 'value' => false]]]],
                 ['id' => 'provided', 'label' => 'Days provided', 'groups' => [[['field' => 'days', 'operator' => 'filled']]]],
                 ['id' => 'missing', 'label' => 'Days omitted', 'groups' => [[['field' => 'days', 'operator' => 'notFilled']]]],

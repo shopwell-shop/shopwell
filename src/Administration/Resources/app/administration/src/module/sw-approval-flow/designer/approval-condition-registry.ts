@@ -8,6 +8,7 @@ export type ConditionOperatorPresentation = {
     supports: (field: ConditionField) => boolean;
     label: (translate: Translate) => string;
     requiresValue?: boolean;
+    multiple?: boolean;
     valueProblem?: (value: ConditionRule['value'], field: ConditionField) => string | undefined;
 };
 
@@ -30,6 +31,17 @@ export default class ApprovalConditionRegistry {
         const names = field['x-shopwell-condition']?.operators ?? Array.from(this.operators.keys());
         return names.filter((name) => this.get(name)?.supports(field));
     }
+}
+
+function choiceSetProblem(value: ConditionRule['value'], field: ConditionField): string | undefined {
+    if (value === undefined || (Array.isArray(value) && value.length === 0)) {
+        return 'chooseOptions';
+    }
+    if (!Array.isArray(value) || new Set(value).size !== value.length) {
+        return 'valueTypeChanged';
+    }
+    const options = new Set(field.options?.map((option) => option.value));
+    return value.every((id) => options.has(id)) ? undefined : 'optionUnavailable';
 }
 
 function dateProblem(value: ConditionRule['value']): string | undefined {
@@ -65,6 +77,14 @@ export function createConditionRegistry(): ApprovalConditionRegistry {
         registry.register(name, {
             label: (translate) => translate(`sw-approval-flow.condition.${name}`),
             supports: (field) => !!field.options,
+        });
+    }
+    for (const name of ['containsAny', 'containsAll']) {
+        registry.register(name, {
+            label: (translate) => translate(`sw-approval-flow.condition.${name}`),
+            supports: (field) => field.type === 'array' && !!field.options,
+            multiple: true,
+            valueProblem: choiceSetProblem,
         });
     }
     for (const name of ['before', 'on', 'after']) {

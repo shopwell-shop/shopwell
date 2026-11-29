@@ -183,6 +183,8 @@ Calendar date fields support `before`, `on`, and `after` comparisons with a fixe
 An omitted optional date matches none of these comparisons.
 Boolean fields support equality conditions with JSON `true` or `false`.
 Employee forms ask for an explicit Yes or No on required boolean fields, and an unanswered optional field matches neither branch.
+Multiple choice fields support `containsAny` and `containsAll` with a nonempty list of distinct option IDs from the bound form version.
+An omitted or empty selection matches neither operator.
 The unary operators `filled` and `notFilled` check a submitted field without a comparison value.
 An omitted field, null, an empty string or an empty list counts as unanswered, while zero and false count as answers.
 Register a `ConditionOperator` with the `approval_flow.condition_operator` service tag and include its class in the publication artifact manifest.

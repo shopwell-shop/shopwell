@@ -44,6 +44,9 @@ function valueProblem(value: ConditionRule['value'], field: ConditionField): str
     if (value === undefined) {
         return undefined;
     }
+    if (Array.isArray(value)) {
+        return 'valueTypeChanged';
+    }
     if (typeof value === 'boolean') {
         return field.type === 'boolean' ? undefined : 'valueTypeChanged';
     }

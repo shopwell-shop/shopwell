@@ -134,7 +134,10 @@ export default Shopwell.Component.wrapComponentConfig({
             const problem = this.business
                 ? conditionProblem(rule, this.fields, this.approvalDesignerService.conditionOperators)
                 : undefined;
-            if (!problem || (target === 'value') !== (problem === 'optionUnavailable' || problem === 'invalidDate')) {
+            if (
+                !problem ||
+                (target === 'value') !== ['optionUnavailable', 'invalidDate', 'chooseOptions'].includes(problem)
+            ) {
                 return undefined;
             }
             return {
@@ -187,12 +190,31 @@ export default Shopwell.Component.wrapComponentConfig({
         requiresValue(operator?: string): boolean {
             return this.approvalDesignerService.conditionOperators.get(operator)?.requiresValue !== false;
         },
-        chooseOperator(group: number, row: number, rule: ConditionRule, operator: string): void {
-            if (this.requiresValue(operator)) {
-                this.setRule(group, row, { ...rule, operator });
-            } else {
-                this.setRule(group, row, { field: rule.field, operator });
+        choiceValue(rule: ConditionRule): string | string[] | undefined {
+            const options = this.fields[rule.field ?? '']?.options;
+            if (Array.isArray(rule.value)) {
+                return rule.value.filter((id) => options?.some((option) => option.value === id));
             }
+            return typeof rule.value === 'string' && options?.some((option) => option.value === rule.value)
+                ? rule.value
+                : undefined;
+        },
+        multipleChoices(operator?: string): boolean {
+            return this.approvalDesignerService.conditionOperators.get(operator)?.multiple === true;
+        },
+        chooseOperator(group: number, row: number, rule: ConditionRule, operator: string): void {
+            if (!this.requiresValue(operator)) {
+                this.setRule(group, row, { field: rule.field, operator });
+                return;
+            }
+
+            let value = rule.value;
+            if (this.multipleChoices(operator) && typeof value === 'string') {
+                value = [value];
+            } else if (!this.multipleChoices(operator) && Array.isArray(value)) {
+                value = value.length === 1 ? value[0] : undefined;
+            }
+            this.setRule(group, row, { ...rule, operator, value });
         },
         operators(field?: string) {
             return (this.fields[field ?? '']?.['x-shopwell-condition']?.operators ?? []).map((value) => ({
