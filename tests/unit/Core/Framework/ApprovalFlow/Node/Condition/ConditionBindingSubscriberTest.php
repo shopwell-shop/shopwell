@@ -3,6 +3,7 @@
 namespace Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Node\Condition;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingValidationEvent;
@@ -75,6 +76,32 @@ class ConditionBindingSubscriberTest extends TestCase
             'Unsupported condition for field "mode" in travel:request@1.0.0.',
         ));
         $subscriber->validate(new ApprovalBindingValidationEvent($this->travel(['type' => 'integer']), $graph, $context));
+    }
+
+    /**
+     * @param array<string, mixed> $property
+     */
+    #[DataProvider('incompatibleDateRules')]
+    public function testRejectsIncompatibleDateRules(array $property, string $value): void
+    {
+        $rule = ['field' => 'mode', 'operator' => 'before', 'value' => $value];
+        $graph = ['nodes' => [['type' => ConditionNodeConfiguration::TYPE, 'config' => ['branches' => [
+            ['id' => 'early', 'label' => 'Early', 'groups' => [[$rule]]],
+        ]]]]];
+        $this->expectException(ApprovalFlowException::class);
+        (new ConditionBindingSubscriber())->validate(new ApprovalBindingValidationEvent(
+            $this->travel($property),
+            json_encode($graph, \JSON_THROW_ON_ERROR),
+            Context::createDefaultContext(),
+        ));
+    }
+
+    public static function incompatibleDateRules(): iterable
+    {
+        yield 'plain text field' => [['type' => 'string'], '2028-02-29'];
+        yield 'date and time field' => [['type' => 'string', 'format' => 'date-time'], '2028-02-29'];
+        yield 'impossible calendar date' => [['type' => 'string', 'format' => 'date'], '2027-02-29'];
+        yield 'explicit operators exclude before' => [['type' => 'string', 'format' => 'date', 'x-shopwell-condition' => ['operators' => ['on']]], '2028-02-29'];
     }
 
     /**

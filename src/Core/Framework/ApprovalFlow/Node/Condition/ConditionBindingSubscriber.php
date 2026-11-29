@@ -58,32 +58,34 @@ class ConditionBindingSubscriber implements EventSubscriberInterface
             return false;
         }
         $declaration = $property['x-shopwell-condition'] ?? null;
-        $choices = ConditionChoice::values($property);
-        if (\in_array($rule->operator, [ConditionChoice::SELECTED, ConditionChoice::NOT_SELECTED], true)) {
-            return \in_array($rule->value, $choices, true)
-                && ($declaration === null || \in_array($rule->operator, $declaration['operators'] ?? [], true))
-                && !isset($declaration['currencyField'])
-                && !isset($rule->currencyField);
+        $currencyField = $rule->currencyField ?? null;
+        if ($currencyField !== ($declaration['currencyField'] ?? null)
+            || ($currencyField !== null && ($properties[$currencyField]['type'] ?? null) !== 'string')
+            || ($declaration !== null && !\in_array($rule->operator, $declaration['operators'] ?? [], true))) {
+            return false;
         }
 
-        $currencyField = $rule->currencyField ?? null;
-        $type = $property['type'] ?? null;
-        $numeric = $type === 'integer' || $type === 'number';
-        $operators = $declaration === null && $numeric
-            ? ConditionNumber::OPERATORS
-            : ($declaration['operators'] ?? []);
+        $choices = ConditionChoice::values($property);
+        if ($choices !== [] && !\in_array($rule->value, $choices, true)) {
+            return false;
+        }
 
-        $validValue = match ($type) {
-            'string' => \is_string($rule->value),
+        $type = $property['type'] ?? null;
+        if (\in_array($rule->operator, [ConditionChoice::SELECTED, ConditionChoice::NOT_SELECTED], true)) {
+            return $choices !== [] && $currencyField === null;
+        }
+        if (\in_array($rule->operator, ConditionDate::OPERATORS, true)) {
+            return $type === 'string' && ($property['format'] ?? null) === 'date' && $currencyField === null
+                && ($choices === [] || $declaration !== null) && ConditionDate::isValid($rule->value);
+        }
+        if ($type === 'string') {
+            return $declaration !== null && \is_string($rule->value) && $currencyField === null;
+        }
+
+        return \in_array($rule->operator, ConditionNumber::OPERATORS, true) && match ($type) {
             'integer' => \is_int($rule->value) || (\is_float($rule->value) && floor($rule->value) === $rule->value),
             'number' => $currencyField === null && !\is_string($rule->value),
             default => false,
         };
-
-        return $validValue
-            && \in_array($rule->operator, $operators, true)
-            && ($choices === [] || \in_array($rule->value, $choices, true))
-            && $currencyField === ($declaration['currencyField'] ?? null)
-            && ($currencyField === null || ($properties[$currencyField]['type'] ?? null) === 'string');
     }
 }

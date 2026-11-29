@@ -179,6 +179,8 @@ Condition branches can match a selected or unselected option by its stable value
 An unanswered choice matches neither comparison.
 Integer and number fields support numeric branch comparisons by default, including fractional thresholds for number fields.
 An omitted optional number matches no numeric comparison, and explicit field operator declarations take precedence.
+Calendar date fields support `before`, `on`, and `after` comparisons with a fixed `YYYY-MM-DD` value.
+An omitted optional date matches none of these comparisons.
 Consumers can pass the published ID to `PublishedFormRegistry::get()` or pin it in an approval form entry.
 Register a `FormControl` with `shopwell.form.control` to add a field blueprint to the palette.
 A control can supply Administration preview and settings component names and implement `getConstraints()` to validate its settings and contribute JSON Schema keywords at save and publication.

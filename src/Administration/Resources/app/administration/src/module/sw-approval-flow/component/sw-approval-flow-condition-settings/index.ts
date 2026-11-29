@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
+import type FormControlRegistry from 'src/app/service/form-control-registry';
 import { ADD_CONDITION_BRANCH } from '../../designer/approval-condition-branch';
 import { ORDER_CONDITION_BRANCHES } from '../../designer/approval-condition-branch-order';
 import { REMOVE_CONDITION_BRANCH } from '../../designer/approval-condition-branch-removal';
@@ -22,6 +23,7 @@ import './sw-approval-flow-condition-settings.scss';
 export default Shopwell.Component.wrapComponentConfig({
     template,
     inheritAttrs: false,
+    inject: ['formControlRegistry'],
     props: {
         node: { type: Object as PropType<ApprovalDesignNode>, required: true },
         businessType: { type: String, default: undefined },
@@ -67,6 +69,14 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         fields(): Record<string, ConditionField> {
             return conditionFields(this.business);
+        },
+        valueInputs(): Record<string, ReturnType<FormControlRegistry['getInput']>> {
+            return Object.fromEntries(
+                Object.entries(this.fields).map(([key, field]) => [
+                    key,
+                    this.formControlRegistry.getInput({ type: field.type, format: field.format }),
+                ]),
+            );
         },
         fieldOptions() {
             return Object.entries(this.fields)
@@ -123,7 +133,7 @@ export default Shopwell.Component.wrapComponentConfig({
     methods: {
         ruleError(rule: ConditionRule, target: 'field' | 'value'): { detail: string } | undefined {
             const problem = this.business ? conditionProblem(rule, this.fields) : undefined;
-            if (!problem || (target === 'value') !== (problem === 'optionUnavailable')) {
+            if (!problem || (target === 'value') !== (problem === 'optionUnavailable' || problem === 'invalidDate')) {
                 return undefined;
             }
             return {
@@ -178,6 +188,14 @@ export default Shopwell.Component.wrapComponentConfig({
                 value,
                 label: conditionOperatorLabel(value, (key) => this.$t(key)),
             }));
+        },
+        setValue(group: number, row: number, rule: ConditionRule, input: unknown): void {
+            const normalize = this.valueInputs[rule.field ?? '']?.normalize;
+            const value = normalize ? normalize(input) : input;
+            this.setRule(group, row, {
+                ...rule,
+                value: typeof value === 'string' || typeof value === 'number' ? value : undefined,
+            });
         },
         setCurrency(group: number, row: number, rule: ConditionRule, input: string): void {
             this.setRule(group, row, { ...rule, currency: input.trim().toUpperCase(), value: undefined });

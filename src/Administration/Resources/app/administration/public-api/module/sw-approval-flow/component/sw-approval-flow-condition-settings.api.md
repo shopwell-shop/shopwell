@@ -11,6 +11,9 @@ component sw-approval-flow-condition-settings  private  ts  [private]
   template src/module/sw-approval-flow/component/sw-approval-flow-condition-settings/sw-approval-flow-condition-settings.html.twig  [private]
   visibility-source export  [private]
 
+inject
+  formControlRegistry  [private]
+
 props
   businessType?: string  default=undefined  [private]
   businessTypes: ApprovalBusinessDescriptor[]  [private]
@@ -36,6 +39,7 @@ computed
   business: ApprovalBusinessDescriptor | undefined  [private]
   fieldOptions: any  [private]
   fields: Record<string, ConditionField>  [private]
+  valueInputs: Record<string, ReturnType<FormControlRegistry['getInput']>>  [private]
 
 methods
   addBranch(): void  [private]
@@ -51,6 +55,7 @@ methods
   setCurrency(group: number, row: number, rule: ConditionRule, input: string): void  [private]
   setGroup(index: number, rules: ConditionRule[]): void  [private]
   setRule(group: number, row: number, rule: ConditionRule): void  [private]
+  setValue(group: number, row: number, rule: ConditionRule, input: unknown): void  [private]
   updateBranch(update: Partial<ConditionBranch>): void  [private]
 
 blocks

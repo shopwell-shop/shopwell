@@ -60,7 +60,10 @@
                         ">",
                         ">=",
                         "selected",
-                        "notSelected"
+                        "notSelected",
+                        "before",
+                        "on",
+                        "after"
                     ]
                 },
                 "value": {
@@ -115,7 +118,10 @@
                                     "=",
                                     "!=",
                                     "selected",
-                                    "notSelected"
+                                    "notSelected",
+                                    "before",
+                                    "on",
+                                    "after"
                                 ]
                             }
                         },
@@ -155,6 +161,29 @@
                         "properties": {
                             "value": {
                                 "type": "integer"
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "operator": {
+                                "enum": [
+                                    "before",
+                                    "on",
+                                    "after"
+                                ]
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "value": {
+                                "type": "string",
+                                "format": "date",
+                                "minLength": 10,
+                                "maxLength": 10
                             }
                         }
                     }

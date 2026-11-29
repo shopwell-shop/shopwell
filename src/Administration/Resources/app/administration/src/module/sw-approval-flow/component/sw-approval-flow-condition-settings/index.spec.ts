@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils';
+import FormControlRegistry from 'src/app/service/form-control-registry';
 import type { ConditionBranch } from '../../designer/approval-condition.extension';
 
 const branches: ConditionBranch[] = [
@@ -30,6 +31,7 @@ async function mountSettings(readOnly = false): Promise<VueWrapper> {
             businessTypes: [{ type: 'purchasing:order', formSchemaId: 'order', formSchema }],
         },
         global: {
+            provide: { formControlRegistry: new FormControlRegistry() },
             stubs: {
                 'mt-text-field': {
                     inheritAttrs: false,
@@ -48,6 +50,12 @@ async function mountSettings(readOnly = false): Promise<VueWrapper> {
                     ],
                     template:
                         '<select :data-error="error?.detail" :aria-label="label" :disabled="disabled" :value="modelValue" @change="$emit(\'update:model-value\', $event.target.value)"><option v-for="option in options" :value="option.value">{{ option.label }}</option></select>',
+                },
+                'mt-datepicker': {
+                    inheritAttrs: false,
+                    props: ['modelValue', 'timeZone', 'disabled'],
+                    template:
+                        '<input type="date" :value="modelValue" :data-zone="timeZone" :disabled="disabled" @input="$emit(\'update:model-value\', $event.target.value ? $event.target.value + \'T00:00:00.000Z\' : null)">',
                 },
                 'mt-button': { template: '<button><slot /></button>' },
                 'mt-number-field': {
@@ -111,6 +119,35 @@ describe('approval condition settings', () => {
         await number.setValue('-0.25');
         expect(wrapper.emitted('update:configuration')?.at(-1)).toEqual([
             { branches: [{ ...branch, groups: [[{ field: 'days', operator: '>=', value: -0.25 }]] }] },
+        ]);
+        wrapper.unmount();
+    });
+
+    it('saves and clears a calendar day using the date input from the published form', async () => {
+        const wrapper = await mountSettings();
+        const branch = { ...branches[0], groups: [[{ field: 'departure', operator: 'before', value: '2028-02-29' }]] };
+        await wrapper.setProps({
+            node: { ...node, config: { branches: [branch] } },
+            businessTypes: [
+                {
+                    type: 'purchasing:order',
+                    formSchemaId: 'order',
+                    formSchema: JSON.stringify({ properties: { departure: { type: 'string', format: 'date' } } }),
+                },
+            ],
+        });
+        const operators = wrapper.get('[aria-label="sw-approval-flow.condition.operator"]');
+        expect(operators.findAll('option').map((option) => option.element.value)).toEqual(['before', 'on', 'after']);
+        const input = wrapper.get<HTMLInputElement>('input[type="date"]');
+        expect(input.attributes('data-zone')).toBe('UTC');
+        expect(input.element.value).toBe('2028-02-29');
+        await input.setValue('2028-03-01');
+        expect(wrapper.emitted('update:configuration')?.at(-1)).toEqual([
+            { branches: [{ ...branch, groups: [[{ field: 'departure', operator: 'before', value: '2028-03-01' }]] }] },
+        ]);
+        await input.setValue('');
+        expect(wrapper.emitted('update:configuration')?.at(-1)).toEqual([
+            { branches: [{ ...branch, groups: [[{ field: 'departure', operator: 'before', value: undefined }]] }] },
         ]);
         wrapper.unmount();
     });

@@ -59,7 +59,10 @@
                         ">",
                         ">=",
                         "selected",
-                        "notSelected"
+                        "notSelected",
+                        "before",
+                        "on",
+                        "after"
                     ]
                 },
                 "value": {

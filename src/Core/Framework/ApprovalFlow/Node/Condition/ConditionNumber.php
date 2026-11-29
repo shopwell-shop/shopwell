@@ -20,16 +20,10 @@ final class ConditionNumber
      * @param Comparison $rule
      * @param array<string, mixed> $form
      */
-    public static function matches(object $rule, array $form, ?string $formSchemaJson): bool
+    public static function matches(object $rule, array $form): bool
     {
         $field = $rule->field;
         $actual = $form[$field] ?? null;
-        if (!\array_key_exists($field, $form) && $formSchemaJson !== null) {
-            $schema = json_decode($formSchemaJson, associative: true, flags: \JSON_THROW_ON_ERROR);
-            if (isset($schema['properties'][$field]) && !\in_array($field, $schema['required'] ?? [], true)) {
-                return false;
-            }
-        }
         if (!\is_int($actual) && !\is_float($actual)) {
             throw ApprovalFlowException::invalidRequestForm('/' . $field, 'Missing or invalid condition field.');
         }

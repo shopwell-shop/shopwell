@@ -30,6 +30,13 @@ function valueProblem(value: ConditionRule['value'], field: ConditionField): str
     if (field.options) {
         return field.options.some((option) => option.value === value) ? undefined : 'optionUnavailable';
     }
+    if (field.format === 'date') {
+        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) {
+            return 'invalidDate';
+        }
+        const day = new Date(value);
+        return Number.isFinite(day.getTime()) && day.toISOString().startsWith(value) ? undefined : 'invalidDate';
+    }
     if (typeof value === 'string') {
         return field.type === 'string' ? undefined : 'valueTypeChanged';
     }

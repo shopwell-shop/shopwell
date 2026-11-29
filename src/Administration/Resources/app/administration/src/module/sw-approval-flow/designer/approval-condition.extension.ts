@@ -25,6 +25,7 @@ export type ConditionBranch = { id: string; label: string; groups: ConditionRule
 /** @private */
 export type ConditionField = {
     type: 'integer' | 'number' | 'string' | 'array';
+    format?: string;
     options?: { value: string; label: string }[];
     title?: string;
     'x-shopwell-label-snippet'?: string;
@@ -34,40 +35,44 @@ export type ConditionField = {
 type ChoiceSchema = { type?: string; oneOf?: { const?: unknown; title?: unknown }[] };
 type ConditionProperty = Omit<ConditionField, 'options'> & ChoiceSchema & { items?: ChoiceSchema };
 
-function conditionField(property: ConditionProperty): ConditionField {
-    if (property.type === 'integer' || property.type === 'number') {
-        return {
-            ...property,
-            'x-shopwell-condition': property['x-shopwell-condition'] ?? {
-                operators: [
-                    '=',
-                    '!=',
-                    '<',
-                    '<=',
-                    '>',
-                    '>=',
-                ],
-            },
-        };
-    }
+const dateOperators = ['before', 'on', 'after'];
 
+function choiceOptions(property: ConditionProperty): ConditionField['options'] {
     const choices = property.type === 'array' ? property.items : property;
     if (choices?.type !== 'string' || !Array.isArray(choices.oneOf) || !choices.oneOf.length) {
-        return property;
+        return undefined;
     }
     const options = [];
     for (const choice of choices.oneOf) {
         if (typeof choice?.const !== 'string' || typeof choice.title !== 'string') {
-            return property;
+            return undefined;
         }
         options.push({ value: choice.const, label: choice.title });
     }
+    return options;
+}
 
-    return {
-        ...property,
-        options,
-        'x-shopwell-condition': property['x-shopwell-condition'] ?? { operators: ['selected', 'notSelected'] },
-    };
+function conditionField(property: ConditionProperty): ConditionField {
+    const options = choiceOptions(property);
+    let operators: string[];
+    if (options) {
+        operators = ['selected', 'notSelected'];
+    } else if (property.type === 'number' || property.type === 'integer') {
+        operators = [
+            '=',
+            '!=',
+            '<',
+            '<=',
+            '>',
+            '>=',
+        ];
+    } else if (property.type === 'string' && property.format === 'date') {
+        operators = dateOperators;
+    } else {
+        return property;
+    }
+
+    return { ...property, options, 'x-shopwell-condition': property['x-shopwell-condition'] ?? { operators } };
 }
 
 /** @private */
@@ -93,7 +98,7 @@ export function conditionFieldLabel(
 
 /** @private */
 export function conditionOperatorLabel(operator: string, translate: (key: string) => string): string {
-    if (operator === 'selected' || operator === 'notSelected') {
+    if (operator === 'selected' || operator === 'notSelected' || dateOperators.includes(operator)) {
         return translate(`sw-approval-flow.condition.${operator}`);
     }
     const symbols: Record<string, string> = { '!=': '≠', '<=': '≤', '>=': '≥' };

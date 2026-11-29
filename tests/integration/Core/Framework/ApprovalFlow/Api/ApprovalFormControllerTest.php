@@ -87,6 +87,7 @@ class ApprovalFormControllerTest extends TestCase
         $options = ['options' => [['value' => 'annual', 'label' => 'Annual leave'], ['value' => 'medical', 'label' => 'Medical leave']]];
         $design = ['name' => 'Leave request', 'rows' => [
             [['key' => 'category', 'kind' => 'singleChoice', 'label' => 'Category', 'required' => true, 'settings' => $options]],
+            [['key' => 'departure', 'kind' => 'date', 'label' => 'Departure', 'required' => false]],
             [['key' => 'days', 'kind' => 'number', 'label' => 'Days', 'required' => false]],
             [['key' => 'categories', 'kind' => 'multiChoice', 'label' => 'Categories', 'required' => false, 'settings' => $options]],
         ]];
@@ -147,6 +148,8 @@ class ApprovalFormControllerTest extends TestCase
             [[], 'ordinary-review'],
             [['days' => 2.499], 'ordinary-review'],
             [['days' => 2.5], 'review'],
+            [['departure' => '2028-02-29'], 'review'],
+            [['departure' => '2028-03-01'], 'ordinary-review'],
         ] as [$fields, $expectedNode]) {
             $employee->jsonRequest('PUT', $path . '/submissions/' . Uuid::randomHex(), [
                 'bindingId' => $active['bindingId'],
@@ -268,6 +271,7 @@ class ApprovalFormControllerTest extends TestCase
                 'id' => 'medical', 'label' => 'Medical review',
                 'groups' => [
                     [['field' => 'categories', 'operator' => 'selected', 'value' => 'medical']],
+                    [['field' => 'departure', 'operator' => 'before', 'value' => '2028-03-01']],
                     [['field' => 'days', 'operator' => '>=', 'value' => 2.5]],
                 ],
             ]]],

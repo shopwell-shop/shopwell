@@ -113,24 +113,16 @@
                         :disabled="readOnly"
                         @update:model-value="setRule(group, row, { ...rule, value: $event })"
                     />
-                    <mt-number-field
-                        v-else-if="fields[rule.field]?.type === 'integer' || fields[rule.field]?.type === 'number'"
-                        size="small"
-                        :model-value="rule.value"
-                        :label="$t('sw-approval-flow.condition.value')"
-                        :number-type="fields[rule.field].type === 'integer' ? 'int' : 'float'"
-                        :digits="fields[rule.field].type === 'integer' ? 0 : 15"
-                        :allow-empty="true"
-                        :disabled="readOnly"
-                        @update:model-value="setRule(group, row, { ...rule, value: $event ?? undefined })"
-                    />
-                    <mt-text-field
+                    <component
+                        :is="valueInputs[rule.field]?.component ?? 'mt-text-field'"
                         v-else
+                        v-bind="valueInputs[rule.field]?.props"
                         size="small"
-                        :model-value="rule.value"
+                        :model-value="ruleError(rule, 'value') ? null : rule.value"
                         :label="$t('sw-approval-flow.condition.value')"
+                        :error="ruleError(rule, 'value')"
                         :disabled="readOnly"
-                        @update:model-value="setRule(group, row, { ...rule, value: $event })"
+                        @update:model-value="setValue(group, row, rule, $event)"
                     />
                 </template>
                 <mt-button
