@@ -29,7 +29,7 @@ data
 
 computed
   options: any  [private]
-  rows: any  [private]
+  sections: any  [private]
   unsupported: string | undefined  [private]
   visibleFields: any  [private]
 

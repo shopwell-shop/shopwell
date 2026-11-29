@@ -11,6 +11,15 @@
         margin-block-start: var(--scale-size-12);
     }
 
+    &__section + &__section {
+        margin-block-start: var(--scale-size-24);
+    }
+
+    &__section h3 {
+        font-size: var(--font-size-s);
+        margin: 0;
+    }
+
     &__fields {
         margin: 0;
 

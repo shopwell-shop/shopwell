@@ -12,6 +12,7 @@ export default Shopwell.Component.wrapComponentConfig({
         type: { type: String, required: true },
         previewComponent: { type: String, default: null },
         desktop: { type: Boolean, default: false },
+        movable: { type: Boolean, default: false },
         selected: { type: Boolean, required: true },
         actions: { type: Array as PropType<LayoutAction[]>, required: true },
     },

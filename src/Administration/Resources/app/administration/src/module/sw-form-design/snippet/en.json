@@ -104,6 +104,16 @@
             "before": "Above {field} in this column",
             "after": "Below {field} in this column",
             "end": "New row at the end"
+        },
+        "section": {
+            "add": "Add section",
+            "default": "Section {number}",
+            "name": "Section name",
+            "rename": "Rename section",
+            "up": "Move section up",
+            "down": "Move section down",
+            "dissolve": "Ungroup and keep fields",
+            "end": "Place at the end of {title}"
         }
     },
     "sw-privileges": {

@@ -1,0 +1,73 @@
+{% block sw_form_design_section %}
+<header class="sw-form-design-section">
+    <span
+        v-if="editable"
+        class="sw-form-design-section__grip"
+        draggable="true"
+        @dragstart.stop="$emit('drag-section', $event)"
+    >
+        <mt-icon
+            name="regular-grip-vertical-s"
+            size="16px"
+            decorative
+        />
+    </span>
+    <mt-text-field
+        v-if="editing"
+        size="small"
+        :model-value="name"
+        :aria-label="$t('sw-form-design.section.name')"
+        @input="name = $event.target.value"
+        @focusout="finish"
+        @keydown.enter.prevent="finish"
+        @keydown.esc.prevent="editing = false"
+    />
+    <mt-button
+        v-else-if="editable"
+        class="sw-form-design-section__title"
+        variant="tertiary"
+        size="small"
+        :title="$t('sw-form-design.section.rename')"
+        @click="rename"
+    >
+        {{ title }}
+    </mt-button>
+    <strong v-else>{{ title }}</strong>
+    <div
+        v-if="editable"
+        class="sw-form-design-section__tools"
+    >
+        <mt-button
+            v-for="step in [-1, 1]"
+            :key="step"
+            square
+            size="x-small"
+            variant="tertiary"
+            :disabled="step < 0 ? first : last"
+            :aria-label="$t(step < 0 ? 'sw-form-design.section.up' : 'sw-form-design.section.down')"
+            :title="$t(step < 0 ? 'sw-form-design.section.up' : 'sw-form-design.section.down')"
+            @click="$emit('move', step)"
+        >
+            <mt-icon
+                :name="step < 0 ? 'regular-chevron-up-s' : 'regular-chevron-down-s'"
+                size="14px"
+                decorative
+            />
+        </mt-button>
+        <mt-button
+            square
+            size="x-small"
+            variant="tertiary"
+            :aria-label="$t('sw-form-design.section.dissolve')"
+            :title="$t('sw-form-design.section.dissolve')"
+            @click="$emit('dissolve')"
+        >
+            <mt-icon
+                name="regular-minus-square-s"
+                size="14px"
+                decorative
+            />
+        </mt-button>
+    </div>
+</header>
+{% endblock %}

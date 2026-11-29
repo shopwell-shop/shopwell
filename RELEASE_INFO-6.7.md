@@ -180,6 +180,9 @@ In a draft row, set `stacked: true` on a field to place it below the preceding f
 Published forms list these keys in `x-shopwell-stacked-fields`.
 Renderers group columns before filtering hidden fields so that the first field determines the width even when hidden.
 A missing weight defaults to 1.
+Form designs can group consecutive layout rows into named sections with a stable `id`, a `title` and a `rowCount`.
+The published schema records the order in `x-shopwell-sections`.
+Approval details return `formSections` with only submitted fields visible to the viewer.
 Fields can use a yes/no answer or a single-choice option’s stable value to control visibility.
 Custom single-choice controls can expose a list of `{ value, label }` options from their settings with `FormControl::$visibilityOptionsSetting` and publish the corresponding values as JSON Schema `oneOf` constants.
 A conditional field can be required while visible, and hidden answers are removed before submission.

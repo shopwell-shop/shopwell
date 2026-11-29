@@ -53,6 +53,18 @@ class FormDesignCompilerTest extends TestCase
         static::assertTrue($copy[2]['stacked'] ?? false);
     }
 
+    public function testSectionRowsRoundTripThroughAPublishedTemplate(): void
+    {
+        $control = new FormControl('text', 'text', 'regular-text', ['type' => 'string']);
+        $compiler = new FormDesignCompiler(new FormDesignCatalog([], [$control]));
+        $row = [['key' => 'notes', 'kind' => 'text', 'label' => 'Notes', 'required' => false]];
+        $sections = [['id' => 'info', 'title' => 'Information', 'rowCount' => 1], ['id' => 'later', 'title' => 'Later', 'rowCount' => 0]];
+        $form = $compiler->compile('urn:form:1', ['name' => 'Leave', 'rows' => [$row], 'sections' => $sections]);
+        static::assertSame($sections, (new FormDesignCatalog([$form], [$control]))->templates()[0]['sections'] ?? null);
+        $this->expectException(FormException::class);
+        $compiler->compile('urn:form:2', ['name' => 'Leave', 'rows' => [$row, $row], 'sections' => $sections]);
+    }
+
     public function testStackCannotStartARow(): void
     {
         $text = new FormControl('text', 'text', 'regular-text', ['type' => 'string']);

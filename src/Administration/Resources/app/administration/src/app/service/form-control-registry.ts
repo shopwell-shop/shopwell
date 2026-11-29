@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import type { FormSection } from './form-sections';
 
 /** @public */
 export interface PublishedField {
@@ -19,6 +20,7 @@ export interface PublishedField {
 export interface PublishedSchema {
     properties?: Record<string, PublishedField>;
     required?: string[];
+    'x-shopwell-sections'?: FormSection[];
     'x-shopwell-layout'?: string[][];
     'x-shopwell-stacked-fields'?: string[];
     'x-shopwell-column-widths'?: Record<string, number>;
@@ -128,9 +130,9 @@ export function groupFormColumns<T>(row: T[], continuesColumn: (field: T) => boo
 }
 
 /** @private */
-export function visibleFormColumns(schema: PublishedSchema, hidden: Set<string>) {
+export function visibleFormColumns(schema: PublishedSchema, hidden: Set<string>, rows = formRows(schema)) {
     const stacked = new Set(schema['x-shopwell-stacked-fields']);
-    return formRows(schema)
+    return rows
         .map((row) =>
             groupFormColumns(row, (key) => stacked.has(key))
                 .map((column) => ({

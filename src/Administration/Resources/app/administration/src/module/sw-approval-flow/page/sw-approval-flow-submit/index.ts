@@ -1,11 +1,13 @@
 /** @sw-package framework */
 import { isAxiosError } from 'axios';
 import {
+    formRows,
     evaluateForm,
     formColumnWeights,
     visibleFormColumns,
     type PublishedField,
 } from 'src/app/service/form-control-registry';
+import { sectionRows } from 'src/app/service/form-sections';
 import type { ActiveApprovalForm, ApprovalFormEntry } from '../../service/approval-flow.api.service';
 import template from './sw-approval-flow-submit.html.twig';
 import './sw-approval-flow-submit.scss';
@@ -38,7 +40,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 }))
                 .sort((left, right) => left.label.localeCompare(right.label));
         },
-        rows() {
+        sections() {
             const schema = this.form?.schema;
             const properties = schema?.properties;
             if (!schema || !properties) {
@@ -47,26 +49,34 @@ export default Shopwell.Component.wrapComponentConfig({
 
             const { hidden, required } = evaluateForm(schema, this.values);
 
-            return visibleFormColumns(schema, hidden).map((columns) => {
-                const widths = formColumnWeights(columns.map((column) => column.width));
-                return columns.map((column, index) => ({
-                    key: column.key,
-                    width: widths[index],
-                    fields: column.fields.map((key) => {
-                        const field = properties[key];
-                        return {
-                            key,
-                            label: this.fieldLabel(key, field),
-                            required: required.has(key),
-                            placeholder: field['x-shopwell-placeholder'],
-                            input: this.formControlRegistry.getInput(field),
-                        };
+            const describeField = (key: string) => {
+                const field = properties[key];
+                return {
+                    key,
+                    label: this.fieldLabel(key, field),
+                    required: required.has(key),
+                    placeholder: field['x-shopwell-placeholder'],
+                    input: this.formControlRegistry.getInput(field),
+                };
+            };
+
+            return sectionRows(formRows(schema), schema['x-shopwell-sections'])
+                .map((section) => ({
+                    id: section.id,
+                    title: section.title,
+                    rows: visibleFormColumns(schema, hidden, section.rows).map((columns) => {
+                        const widths = formColumnWeights(columns.map((column) => column.width));
+                        return columns.map((column, index) => ({
+                            key: column.key,
+                            width: widths[index],
+                            fields: column.fields.map(describeField),
+                        }));
                     }),
-                }));
-            });
+                }))
+                .filter((section) => section.rows.length);
         },
         visibleFields() {
-            return this.rows.flatMap((row) => row.flatMap((column) => column.fields));
+            return this.sections.flatMap((section) => section.rows.flatMap((row) => row.flatMap((column) => column.fields)));
         },
         unsupported(): string | undefined {
             return this.visibleFields.find((field) => !field.input)?.label;

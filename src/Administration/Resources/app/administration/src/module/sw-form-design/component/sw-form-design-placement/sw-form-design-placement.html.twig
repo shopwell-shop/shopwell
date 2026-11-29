@@ -22,49 +22,57 @@
         </mt-button>
     </header>
     <p>{{ $t('sw-form-design.position.pick') }}</p>
-    <template
-        v-for="columns in destinations"
-        :key="columns[0].fields[0].key"
+    <div
+        v-for="section in destinations"
+        :key="section.id"
     >
-        <button
-            class="is-row"
-            v-bind="target(columns[0].fields[0], 'above')"
-        ></button>
-        <div class="sw-form-design-placement__row">
-            <template
-                v-for="column in columns"
-                :key="column.fields[0].key"
-            >
+        <h4 v-if="section.id">
+            {{ section.title }}
+        </h4>
+        <template
+            v-for="columns in section.rows"
+            :key="columns[0].fields[0].key"
+        >
+            <button
+                class="is-row"
+                v-bind="target(columns[0].fields[0], 'above', section.id)"
+            ></button>
+            <div class="sw-form-design-placement__row">
+                <template
+                    v-for="column in columns"
+                    :key="column.fields[0].key"
+                >
+                    <button
+                        class="is-column"
+                        v-bind="target(column.fields[0], 'left', section.id)"
+                    ></button>
+                    <div
+                        class="sw-form-design-placement__column"
+                        :style="{ flexGrow: column.width }"
+                    >
+                        <template
+                            v-for="item in column.fields"
+                            :key="item.key"
+                        >
+                            <button v-bind="target(item, 'before', section.id)"></button>
+                            <span>{{ item.label }}</span>
+                        </template>
+                        <button v-bind="target(column.fields[column.fields.length - 1], 'after', section.id)"></button>
+                    </div>
+                </template>
                 <button
                     class="is-column"
-                    v-bind="target(column.fields[0], 'left')"
+                    v-bind="target(columns[columns.length - 1].fields[0], 'right', section.id)"
                 ></button>
-                <div
-                    class="sw-form-design-placement__column"
-                    :style="{ flexGrow: column.width }"
-                >
-                    <template
-                        v-for="item in column.fields"
-                        :key="item.key"
-                    >
-                        <button v-bind="target(item, 'before')"></button>
-                        <span>{{ item.label }}</span>
-                    </template>
-                    <button v-bind="target(column.fields[column.fields.length - 1], 'after')"></button>
-                </div>
-            </template>
-            <button
-                class="is-column"
-                v-bind="target(columns[columns.length - 1].fields[0], 'right')"
-            ></button>
-        </div>
-    </template>
-    <button
-        type="button"
-        class="sw-form-design-placement__target is-row"
-        :title="$t('sw-form-design.position.end')"
-        :aria-label="$t('sw-form-design.position.end')"
-        @click="$emit('place', 'end')"
-    ></button>
+            </div>
+        </template>
+        <button
+            type="button"
+            class="sw-form-design-placement__target is-row"
+            :title="section.id ? $t('sw-form-design.section.end', { title: section.title }) : $t('sw-form-design.position.end')"
+            :aria-label="section.id ? $t('sw-form-design.section.end', { title: section.title }) : $t('sw-form-design.position.end')"
+            @click="$emit('place', 'end', section.id)"
+        ></button>
+    </div>
 </section>
 {% endblock %}

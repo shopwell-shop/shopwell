@@ -67,6 +67,7 @@ async function createEditor(rows: FormField[][] = [[{ ...field }]]) {
                     template: `<div><button v-for="item in items" :key="item.name" :data-tab="item.name"
                         @click="$emit('new-item-active', item.name)">{{ item.label }}</button></div>`,
                 },
+                'sw-form-design-section': await wrapTestComponent('sw-form-design-section', { sync: true }),
                 'sw-form-design-placement': await wrapTestComponent('sw-form-design-placement', { sync: true }),
                 'sw-form-design-row-settings': await wrapTestComponent('sw-form-design-row-settings', { sync: true }),
                 'sw-form-design-control-palette': await wrapTestComponent('sw-form-design-control-palette', { sync: true }),
@@ -142,6 +143,36 @@ describe('form design workspace', () => {
         expect(wrapper.findAll('.sw-form-design-row__column')).toHaveLength(1);
         await wrapper.get('.sw-form-design-editor__document-actions button').trigger('click');
         expect(save).toHaveBeenCalledWith('draft', 2, { name: 'Travel', rows: [[note, { ...field, stacked: true }]] });
+        wrapper.unmount();
+    });
+
+    it('moves a field to an empty section, dissolves the section and restores it in one undo step', async () => {
+        const note = { ...field, key: 'notes', label: 'Notes' };
+        const { wrapper, save } = await createEditor([[field], [note]]);
+        const add = () => wrapper.get('.sw-form-design-editor__add-section button');
+        const groups = () => wrapper.findAll('.sw-form-design-editor__section');
+        await add().trigger('click');
+        await add().trigger('click');
+        await wrapper.get('.sw-form-design-editor__select[aria-label="Notes"]').trigger('click');
+        await wrapper.get('button[aria-label="sw-form-design.row.move"]').trigger('click');
+        await wrapper.findAll('button[aria-label="sw-form-design.section.end"]')[1].trigger('click');
+        expect(groups()[1].get('.sw-form-design-editor__select').attributes('aria-label')).toBe('Notes');
+        await groups()[1].get('button[aria-label="sw-form-design.section.up"]').trigger('click');
+        expect(groups()[0].get('.sw-form-design-editor__select').attributes('aria-label')).toBe('Notes');
+        await groups()[0].get('button[aria-label="sw-form-design.section.dissolve"]').trigger('click');
+        expect(groups()).toHaveLength(1);
+        expect(groups()[0].findAll('.sw-form-design-editor__field')).toHaveLength(2);
+        await wrapper.get('button[aria-label="sw-form-design.undo"]').trigger('click');
+        expect(groups()).toHaveLength(2);
+        await wrapper.get('.sw-form-design-editor__document-actions button').trigger('click');
+        expect(save).toHaveBeenCalledWith(
+            'draft',
+            2,
+            expect.objectContaining({
+                rows: [[note], [field]],
+                sections: [expect.objectContaining({ rowCount: 1 }), expect.objectContaining({ rowCount: 1 })],
+            }),
+        );
         wrapper.unmount();
     });
 

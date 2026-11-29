@@ -100,6 +100,26 @@ export default Shopwell.Component.wrapComponentConfig({
                 };
             });
         },
+        formSections() {
+            const byKey = new Map<string, typeof this.formRows>();
+            for (const row of this.formRows) {
+                const key = row.path.split('.')[1];
+                const items = byKey.get(key) ?? [];
+                items.push(row);
+                byKey.set(key, items);
+            }
+            const sections = (this.detail?.formSections ?? []).map(({ id, title, fields }) => ({
+                id,
+                title,
+                rows: fields.flatMap((key) => {
+                    const rows = byKey.get(key) ?? [];
+                    byKey.delete(key);
+                    return rows;
+                }),
+            }));
+            const remaining = Array.from(byKey.values()).flat();
+            return [...sections, { id: '', title: '', rows: remaining }].filter((section) => section.rows.length);
+        },
         history() {
             if (!this.detail) {
                 return [];

@@ -389,7 +389,8 @@
                     "participantNames",
                     "returns",
                     "transfers",
-                    "addSigns"
+                    "addSigns",
+                    "formSections"
                 ],
                 "properties": {
                     "request": {
@@ -472,6 +473,32 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/ApprovalAddSignSummary"
+                        }
+                    },
+                    "formSections": {
+                        "type": "array",
+                        "description": "Named sections with submitted fields visible to this viewer, in frozen form order.",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "id",
+                                "title",
+                                "fields"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "title": {
+                                    "type": "string"
+                                },
+                                "fields": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
                         }
                     }
                 }

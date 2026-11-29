@@ -54,41 +54,50 @@
                     :class="{ 'sw-approval-flow-submit__fields--with-picker': options.length > 1 }"
                 >
                     {% block sw_approval_flow_submit_fields %}
-                    <div
-                        v-for="row in rows"
-                        :key="row[0].key"
-                        class="sw-approval-flow-submit__row"
+                    <section
+                        v-for="section in sections"
+                        :key="section.id"
+                        class="sw-approval-flow-submit__section"
                     >
+                        <h3 v-if="section.title">
+                            {{ section.title }}
+                        </h3>
                         <div
-                            v-for="column in row"
-                            :key="column.key"
-                            class="sw-approval-flow-submit__column"
-                            :style="{ '--form-column-width': column.width }"
+                            v-for="row in section.rows"
+                            :key="row[0].key"
+                            class="sw-approval-flow-submit__row"
                         >
-                            <template
-                                v-for="field in column.fields"
-                                :key="field.key"
+                            <div
+                                v-for="column in row"
+                                :key="column.key"
+                                class="sw-approval-flow-submit__column"
+                                :style="{ '--form-column-width': column.width }"
                             >
-                                <component
-                                    :is="field.input.component"
-                                    v-if="field.input"
-                                    v-bind="field.input.props"
-                                    :label="field.label"
-                                    :required="field.required"
-                                    :placeholder="field.placeholder"
-                                    :model-value="values[field.key]"
-                                    :disabled="saving || uncertain || error === 'changed'"
-                                    @update:model-value="updateValue(field.key, field.input.normalize ? field.input.normalize($event) : $event)"
-                                />
-                                <mt-banner
-                                    v-else
-                                    variant="attention"
+                                <template
+                                    v-for="field in column.fields"
+                                    :key="field.key"
                                 >
-                                    {{ $t('sw-approval-flow.submit.unsupported', { field: field.label }) }}
-                                </mt-banner>
-                            </template>
+                                    <component
+                                        :is="field.input.component"
+                                        v-if="field.input"
+                                        v-bind="field.input.props"
+                                        :label="field.label"
+                                        :required="field.required"
+                                        :placeholder="field.placeholder"
+                                        :model-value="values[field.key]"
+                                        :disabled="saving || uncertain || error === 'changed'"
+                                        @update:model-value="updateValue(field.key, field.input.normalize ? field.input.normalize($event) : $event)"
+                                    />
+                                    <mt-banner
+                                        v-else
+                                        variant="attention"
+                                    >
+                                        {{ $t('sw-approval-flow.submit.unsupported', { field: field.label }) }}
+                                    </mt-banner>
+                                </template>
+                            </div>
                         </div>
-                    </div>
+                    </section>
                     {% endblock %}
                 </div>
             </mt-card>

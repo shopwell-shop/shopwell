@@ -15,6 +15,7 @@ props
   actions: LayoutAction[]  [private]
   desktop?: boolean  default=false  [private]
   field: FormField  [private]
+  movable?: boolean  default=false  [private]
   previewComponent?: string  default=null  [private]
   selected: boolean  [private]
   type: string  [private]

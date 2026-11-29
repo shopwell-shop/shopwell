@@ -5246,6 +5246,14 @@
                 "sw_form_design_row_settings"
             ]
         },
+        "sw-form-design-section": {
+            "file": "module/sw-form-design/component/sw-form-design-section",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_form_design_section"
+            ]
+        },
         "sw-form-design-settings": {
             "file": "module/sw-form-design/component/sw-form-design-settings",
             "visibility": "private",

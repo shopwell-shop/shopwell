@@ -73,6 +73,15 @@ class ApprovalFormReaderTest extends TestCase
         static::assertSame('{"1":false,"report":{"2026":{"amount":100}}}', json_encode($form, \JSON_THROW_ON_ERROR));
     }
 
+    public function testSectionMetadataContainsOnlyVisibleSubmittedFieldKeys(): void
+    {
+        $schema = '{"x-shopwell-layout":[["account","currency"],["memo"]],"x-shopwell-sections":[{"id":"payment","title":"Payment","rowCount":1},{"id":"internal","title":"Internal","rowCount":1}]}';
+        static::assertSame(
+            [['id' => 'payment', 'title' => 'Payment', 'fields' => ['currency']]],
+            (new ApprovalFormReader())->sections((object) ['currency' => null], $schema),
+        );
+    }
+
     public function testLabelsDescribeOnlyFieldsPresentInTheVisibleForm(): void
     {
         $schema = '{"properties":{"amount":{"title":"Amount (minor units)","x-shopwell-label-snippet":"finance.amount"},"address":{"properties":{"city":{"title":"City"},"street":{"title":"Hidden street"}}},"secret":{"title":"Secret"}}}';

@@ -65,8 +65,15 @@
                         variant="secondary"
                         @click="create()"
                     >
-                        <span class="sw-form-design-editor__template-preview is-blank" aria-hidden="true">
-                            <mt-icon name="regular-plus-s" size="24px" decorative />
+                        <span
+                            class="sw-form-design-editor__template-preview is-blank"
+                            aria-hidden="true"
+                        >
+                            <mt-icon
+                                name="regular-plus-s"
+                                size="24px"
+                                decorative
+                            />
                         </span>
                         <span class="sw-form-design-editor__template-name">{{ $t('sw-form-design.blank') }}</span>
                     </mt-button>
@@ -76,10 +83,19 @@
                         variant="secondary"
                         @click="create(item)"
                     >
-                        <span class="sw-form-design-editor__template-preview" aria-hidden="true">
+                        <span
+                            class="sw-form-design-editor__template-preview"
+                            aria-hidden="true"
+                        >
                             <span class="sw-form-design-editor__template-page">
-                                <span v-for="(row, index) in item.rows.slice(0, 3)" :key="index">
-                                    <i v-for="column in row" :key="column.key"></i>
+                                <span
+                                    v-for="(row, index) in item.rows.slice(0, 3)"
+                                    :key="index"
+                                >
+                                    <i
+                                        v-for="column in row"
+                                        :key="column.key"
+                                    ></i>
                                 </span>
                             </span>
                         </span>
@@ -233,8 +249,15 @@
                     </div>
                     <article class="sw-form-design-editor__sheet">
                         <header class="sw-form-design-editor__heading">
-                            <span class="sw-form-design-editor__document-icon" aria-hidden="true">
-                                <mt-icon name="regular-file-text" size="22px" decorative />
+                            <span
+                                class="sw-form-design-editor__document-icon"
+                                aria-hidden="true"
+                            >
+                                <mt-icon
+                                    name="regular-file-text"
+                                    size="22px"
+                                    decorative
+                                />
                             </span>
                             <div class="sw-form-design-editor__document-title">
                                 <h3>{{ design.name }}</h3>
@@ -256,39 +279,60 @@
                             </mt-button>
                         </header>
                         <sw-form-design-placement
-                            v-if="choosingPosition && field && editable"
-                            :rows="design.rows"
-                            :field="field"
+                            v-if="placementField"
+                            :sections="sections"
+                            :field="placementField"
                             @place="finishPlacement"
                             @cancel="finishPlacement()"
                         />
-                        <div
-                            v-else
-                            class="sw-form-design-editor__body"
-                            @dragover.self="previewRowGap"
-                            @dragleave.self="leaveTarget"
-                            @drop.self.prevent="drop"
+                        <section
+                            v-for="(section, index) in placementField ? [] : sections"
+                            :key="section.id"
+                            :data-section-id="section.id"
+                            :class="{ 'sw-form-design-editor__section': section.id, 'is-drop-target': draggingSection !== section.id && overSection === section.id }"
+                            @dragover="previewSection($event, section.id)"
+                            @drop.capture="dropSection($event, index)"
                         >
-                            <sw-form-design-row
-                                v-for="(row, rowIndex) in design.rows"
-                                :key="row[0].key"
-                                :fields="row"
-                                :desktop="desktopCanvas"
-                                :active="editable && position?.row === rowIndex"
-                                :placement="dropPreview === 'end' ? null : dropPreview"
-                                :moving-field="movingField"
-                                :data-first-field="row[0].key"
-                                @dragover.self="previewField($event, row[0], row)"
+                            <sw-form-design-section
+                                v-if="section.id"
+                                :title="section.title"
+                                :auto-rename="newSectionId === section.id"
+                                :editable="editable"
+                                :first="index === 0"
+                                :last="index === sections.length - 1"
+                                @editing="newSectionId = null"
+                                @rename="renameSection(section.id, $event)"
+                                @move="moveSection(section.id, index + $event)"
+                                @dissolve="dissolveSection(index)"
+                                @drag-section="startSectionDrag($event, section.id)"
+                            />
+                            <div
+                                class="sw-form-design-editor__body"
+                                @dragover.self="previewDrop($event, rowGapTarget($event), section.id)"
                                 @dragleave.self="leaveTarget"
-                                @drop.self.prevent="drop"
-                                @resize="setRowWidths(row, $event)"
-                                @append-preview="(event, anchor) => previewDrop(event, { anchor, edge: 'after' })"
-                                @drop-field="drop"
+                                @drop.self.prevent="drop(section.id)"
                             >
-                                <template #default="{ field: item }">
+                                <sw-form-design-row
+                                    v-for="row in section.rows"
+                                    :key="row[0].key"
+                                    v-slot="{ field: item }"
+                                    :fields="row"
+                                    :desktop="desktopCanvas"
+                                    :active="editable && row === selectedRow"
+                                    :placement="dropPreview === 'end' ? null : dropPreview"
+                                    :moving-field="movingField"
+                                    :data-first-field="row[0].key"
+                                    @dragover.self="previewField($event, row[0], row)"
+                                    @dragleave.self="leaveTarget"
+                                    @drop.self.prevent="drop(section.id)"
+                                    @resize="setRowWidths(row, $event)"
+                                    @append-preview="(event, anchor) => previewDrop(event, { anchor, edge: 'after' })"
+                                    @drop-field="drop(section.id)"
+                                >
                                     <sw-form-design-field
                                         :draggable="editable && !compact"
                                         :data-drop-edge="dropPreview && dropPreview !== 'end' && dropPreview.anchor === item.key ? dropPreview.edge : null"
+                                        :movable="canMoveField"
                                         :field="item"
                                         :preview-component="catalog?.controls[item.kind]?.previewComponent"
                                         :desktop="desktopCanvas"
@@ -298,30 +342,68 @@
                                         @dragstart="startDrag($event, { field: item.key })"
                                         @dragover="previewField($event, item, row)"
                                         @dragleave="leaveTarget"
-                                        @drop.prevent.stop="drop"
+                                        @drop.prevent.stop="drop(section.id)"
                                         @move="choosePosition"
                                         @select="selectField(item.key)"
                                         @arrange="arrange"
                                     />
-                                </template>
-                            </sw-form-design-row>
-                            <div
-                                v-if="editable && !compact"
-                                class="sw-form-design-editor__drop-area"
-                                :class="{ 'is-empty': !design.rows.length, 'is-active': dropPreview === 'end' }"
-                                @dragover="previewDrop($event, 'end')"
-                                @dragleave="leaveTarget"
-                                @drop.prevent.stop="drop"
-                            >
-                                <mt-icon name="regular-plus-s" size="16px" decorative />
-                                {{ $t('sw-form-design.dropField') }}
+                                </sw-form-design-row>
+                                <mt-button
+                                    v-if="editable && section.id && !section.rows.length"
+                                    variant="tertiary"
+                                    size="small"
+                                    class="sw-form-design-editor__drop-area"
+                                    :class="{ 'is-active': dropPreview === 'end' && endSection === section.id }"
+                                    @click="openPalette(section.id)"
+                                    @dragover="previewDrop($event, 'end', section.id)"
+                                    @drop.prevent.stop="drop(section.id)"
+                                >
+                                    <mt-icon
+                                        name="regular-plus-s"
+                                        size="14px"
+                                        decorative
+                                    />
+                                    {{ $t('sw-form-design.fields') }}
+                                </mt-button>
+                                <div
+                                    v-else-if="editable && !compact && !section.id"
+                                    class="sw-form-design-editor__drop-area"
+                                    :class="{ 'is-empty': !section.rows.length, 'is-active': dropPreview === 'end' && endSection === section.id }"
+                                    @dragover="previewDrop($event, 'end', section.id)"
+                                    @dragleave="leaveTarget"
+                                    @drop.prevent.stop="drop(section.id)"
+                                >
+                                    <mt-icon
+                                        name="regular-plus-s"
+                                        size="16px"
+                                        decorative
+                                    />
+                                    {{ $t('sw-form-design.dropField') }}
+                                </div>
+                                <mt-empty-state
+                                    v-else-if="!section.rows.length"
+                                    centered
+                                    icon="regular-file-text"
+                                    :headline="$t('sw-form-design.emptyCanvas')"
+                                />
                             </div>
-                            <mt-empty-state
-                                v-else-if="!design.rows.length"
-                                centered
-                                icon="regular-file-text"
-                                :headline="$t('sw-form-design.emptyCanvas')"
-                            />
+                        </section>
+                        <div
+                            v-if="editable && !placementField"
+                            class="sw-form-design-editor__add-section"
+                        >
+                            <mt-button
+                                variant="tertiary"
+                                size="small"
+                                @click="addSection"
+                            >
+                                <mt-icon
+                                    name="regular-plus-s"
+                                    size="14px"
+                                    decorative
+                                />
+                                {{ $t('sw-form-design.section.add') }}
+                            </mt-button>
                         </div>
                     </article>
                     <mt-banner
@@ -380,7 +462,7 @@
                         :selected="selected"
                         :row="selectedRow"
                         :choosing-position="choosingPosition"
-                        :movable="design.rows.flat().length > 1"
+                        :movable="canMoveField"
                         @layout="setRowLayout"
                         @move="choosePosition"
                     />
@@ -415,7 +497,7 @@
                             :selected="selected"
                             :row="selectedRow"
                             :choosing-position="choosingPosition"
-                            :movable="design.rows.flat().length > 1"
+                            :movable="canMoveField"
                             @layout="setRowLayout"
                             @move="choosePosition"
                         />

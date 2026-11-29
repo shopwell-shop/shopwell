@@ -157,6 +157,22 @@ describe('employee form submission', () => {
         expect(service.submitForm).toHaveBeenCalledWith(entry, expect.any(String), 'binding', { purpose: 'purchase' });
     });
 
+    it('keeps row membership when visibility hides an entire preceding section', async () => {
+        const { wrapper } = await openForm({
+            properties: { notes: { type: 'string' }, show: { type: 'boolean', title: 'Show' } },
+            'x-shopwell-layout': [['notes'], ['show']],
+            'x-shopwell-sections': [
+                { id: 'notes', title: 'Notes', rowCount: 1 },
+                { id: 'settings', title: 'Settings', rowCount: 1 },
+            ],
+            'x-shopwell-visibility': [{ field: 'notes', source: 'show', equals: true, required: false }],
+        });
+        const titles = () => wrapper.findAll('.sw-approval-flow-submit__section h3').map((heading) => heading.text());
+        expect(titles()).toEqual(['Settings']);
+        await wrapper.get('select').setValue('true');
+        expect(titles()).toEqual(['Notes', 'Settings']);
+    });
+
     it('fills the available row when a weighted sibling is hidden', async () => {
         const { wrapper } = await openForm({
             properties: {

@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import type { FormSection } from 'src/app/service/form-sections';
 import { groupFormColumns } from 'src/app/service/form-control-registry';
 
 /** @private */
@@ -17,6 +18,7 @@ export interface FormField {
 /** @private */
 export interface FormDesign {
     name: string;
+    sections?: FormSection[];
     rows: FormField[][];
 }
 
@@ -152,6 +154,20 @@ export function changeLayout(rows: FormField[][], position: Position, action: La
 /** @private */
 export type FieldPlacement = { anchor: string; edge: 'above' | 'below' | 'left' | 'right' | 'before' | 'after' };
 
+function takeField(columns: Column[][], field: FormField): Column {
+    const source = findCell(columns, field.key);
+    const width = source?.group.fields.length === 1 ? source.group.width : source ? 1 : (field.width ?? 1);
+    source?.group.fields.splice(source.index, 1);
+    return { fields: [field], width };
+}
+
+/** @private */
+export function detachField(rows: FormField[][], field: FormField) {
+    const columns = rows.map(rowColumns);
+    const [detached] = writeColumn(takeField(columns, field));
+    return { rows: writeRows(columns, rows), field: detached };
+}
+
 /** @private */
 export function placeField(rows: FormField[][], field: FormField, placement: FieldPlacement | 'end'): FormField[][] {
     if (placement !== 'end' && placement.anchor === field.key) {
@@ -159,9 +175,7 @@ export function placeField(rows: FormField[][], field: FormField, placement: Fie
     }
 
     const columns = rows.map(rowColumns);
-    const source = findCell(columns, field.key);
-    const detached = { fields: [field], width: source?.group.fields.length === 1 ? source.group.width : 1 };
-    source?.group.fields.splice(source.index, 1);
+    const detached = takeField(columns, field);
     if (placement === 'end') {
         columns.push([detached]);
     } else {

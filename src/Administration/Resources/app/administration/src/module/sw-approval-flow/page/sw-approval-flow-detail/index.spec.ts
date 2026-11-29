@@ -106,6 +106,22 @@ describe('approval detail', () => {
         expect(wrapper.find('a').attributes('data-route')).toBe('sw.approval.flow.done');
     });
 
+    it('orders visible fields by their frozen section and groups nested values with their parent field', async () => {
+        const load = jest.fn().mockResolvedValue({
+            ...detail,
+            form: { manager: { name: 'Alice' }, amount: 100 },
+            formSections: [
+                { id: 'payment', title: 'Payment', fields: ['amount'] },
+                { id: 'staff', title: 'Staff', fields: ['manager'] },
+            ],
+        });
+        const { wrapper } = await createWrapper(load);
+        const sections = wrapper.findAll('.sw-approval-flow-detail__section');
+        expect(sections.map((section) => section.get('h3').text())).toEqual(['Payment', 'Staff']);
+        expect(sections[0].text()).toContain('100');
+        expect(sections[1].text()).toContain('Alice');
+    });
+
     it('displays frozen choice labels in submission order', async () => {
         const load = jest.fn().mockResolvedValue({
             ...detail,

@@ -47,6 +47,33 @@ class ApprovalFormReader
     }
 
     /**
+     * @return list<array{id: string, title: string, fields: list<string>}>
+     */
+    public function sections(\stdClass $visibleForm, string $schemaJson): array
+    {
+        $schema = json_decode($schemaJson, true, flags: \JSON_THROW_ON_ERROR);
+        $rows = $schema['x-shopwell-layout'] ?? [];
+        $offset = 0;
+        $sections = [];
+        foreach ($schema['x-shopwell-sections'] ?? [] as $section) {
+            $fields = [];
+            foreach (\array_slice($rows, $offset, $section['rowCount']) as $row) {
+                foreach ($row as $key) {
+                    if (\property_exists($visibleForm, $key)) {
+                        $fields[] = $key;
+                    }
+                }
+            }
+            $offset += $section['rowCount'];
+            if ($fields !== []) {
+                $sections[] = ['id' => $section['id'], 'title' => $section['title'], 'fields' => $fields];
+            }
+        }
+
+        return $sections;
+    }
+
+    /**
      * @param list<string> $assignedNodeIds
      *
      * @return array<string, bool>

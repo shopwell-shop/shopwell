@@ -115,7 +115,7 @@ class ApprovalRequestQuery
     }
 
     /**
-     * @return array{request: RequestSummary, form: \stdClass, formLabels: \stdClass, participantNames: \stdClass, executions: list<ExecutionSummary>, tasks: list<TaskSummary>, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
+     * @return array{request: RequestSummary, form: \stdClass, formLabels: \stdClass, formSections: list<array{id: string, title: string, fields: list<string>}>, participantNames: \stdClass, executions: list<ExecutionSummary>, tasks: list<TaskSummary>, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
      */
     public function detail(string $requestId, Context $context): array
     {
@@ -190,6 +190,7 @@ class ApprovalRequestQuery
             'request' => $this->summary($request, $names[$request->getInitiatorId()] ?? null),
             'form' => $form,
             'formLabels' => $this->forms->labels($form, $binding->getFormSchema()),
+            'formSections' => $this->forms->sections($form, $binding->getFormSchema()),
             'participantNames' => (object) $names,
             'executions' => $executionSummaries,
             'tasks' => $tasks,

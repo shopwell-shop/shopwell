@@ -9,35 +9,34 @@ export default Shopwell.Component.wrapComponentConfig({
     name: 'sw-form-design-placement',
     template,
     props: {
-        rows: { type: Array as PropType<FormField[][]>, required: true },
+        sections: { type: Array as PropType<{ id: string; title: string; rows: FormField[][] }[]>, required: true },
         field: { type: Object as PropType<FormField>, required: true },
     },
     emits: ['place', 'cancel'],
     computed: {
         destinations() {
-            return this.rows
-                .map((row) =>
-                    rowColumns(row)
-                        .map(({ fields, width }) => ({
-                            fields: fields.filter((item) => item.key !== this.field.key),
-                            width,
-                        }))
-                        .filter((column) => column.fields.length),
-                )
-                .filter((row) => row.length);
+            const availableColumns = (row: FormField[]) =>
+                rowColumns(row)
+                    .map(({ fields, width }) => ({ fields: fields.filter((item) => item.key !== this.field.key), width }))
+                    .filter((column) => column.fields.length);
+            return this.sections.map(({ id, title, rows }) => ({
+                id,
+                title,
+                rows: rows.map(availableColumns).filter((row) => row.length),
+            }));
         },
     },
     mounted() {
         (this.$refs.picker as HTMLElement).focus();
     },
     methods: {
-        target(anchor: FormField, edge: FieldPlacement['edge']) {
+        target(anchor: FormField, edge: FieldPlacement['edge'], sectionId: string) {
             return {
                 type: 'button' as const,
                 class: 'sw-form-design-placement__target',
                 title: this.$t('sw-form-design.position.' + edge, { field: anchor.label }),
                 'aria-label': this.$t('sw-form-design.position.' + edge, { field: anchor.label }),
-                onClick: () => this.$emit('place', { anchor: anchor.key, edge }),
+                onClick: () => this.$emit('place', { anchor: anchor.key, edge }, sectionId),
             };
         },
     },

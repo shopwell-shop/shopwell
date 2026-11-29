@@ -13,7 +13,7 @@ component sw-form-design-placement  private  ts  [private]
 
 props
   field: FormField  [private]
-  rows: FormField[][]  [private]
+  sections: { id: string; title: string; rows: FormField[][] }[]  [private]
 
 emits
   cancel(...args: any[])  [private]
@@ -23,7 +23,7 @@ computed
   destinations: any  [private]
 
 methods
-  target(anchor: FormField, edge: FieldPlacement['edge']): any  [private]
+  target(anchor: FormField, edge: FieldPlacement['edge'], sectionId: string): any  [private]
 
 blocks
   sw_form_design_placement  [private]

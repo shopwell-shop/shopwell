@@ -31,6 +31,7 @@ computed
   actionableTasks: any  [private]
   backRoute: any  [private]
   formRows: any  [private]
+  formSections: any  [private]
   history: any  [private]
   steps: any  [private]
 

@@ -26,6 +26,7 @@ class FormDesignCompiler
         if (!\is_string($name) || trim($name) === '' || mb_strlen($name) > 255 || !\is_array($rows) || !array_is_list($rows)) {
             throw FormException::invalidDesign('A form name and a list of rows are required.');
         }
+        $sections = FormDesignSections::normalize($design['sections'] ?? [], \count($rows));
         $properties = [];
         $layout = [];
         $required = [];
@@ -102,6 +103,7 @@ class FormDesignCompiler
             'properties' => (object) $properties,
             'required' => array_values(array_diff($required, array_keys($visibility))),
             'x-shopwell-layout' => $layout,
+            ...($sections === [] ? [] : ['x-shopwell-sections' => $sections]),
             ...($stacked === [] ? [] : ['x-shopwell-stacked-fields' => $stacked]),
             ...($widths === [] ? [] : ['x-shopwell-column-widths' => (object) $widths]),
             ...FormVisibilityCompiler::compile($visibility, $properties, $required),

@@ -104,6 +104,16 @@
             "before": "放到「{field}」上方",
             "after": "放到「{field}」下方",
             "end": "放到末尾并独占一行"
+        },
+        "section": {
+            "add": "添加分组",
+            "default": "分组 {number}",
+            "name": "分组名称",
+            "rename": "重命名分组",
+            "up": "上移分组",
+            "down": "下移分组",
+            "dissolve": "取消分组并保留字段",
+            "end": "放到「{title}」末尾"
         }
     },
     "sw-privileges": {

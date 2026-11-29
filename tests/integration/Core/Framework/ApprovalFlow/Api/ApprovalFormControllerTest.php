@@ -108,6 +108,7 @@ class ApprovalFormControllerTest extends TestCase
             [['key' => 'days', 'kind' => 'number', 'label' => 'Days', 'required' => false]],
             [['key' => 'categories', 'kind' => 'multiChoice', 'label' => 'Categories', 'required' => false, 'settings' => $options]],
         ]];
+        $design['sections'] = [['id' => 'reason', 'title' => 'Leave reason', 'rowCount' => 2], ['id' => 'details', 'title' => 'Details', 'rowCount' => 5]];
         $forms->save($id, 0, $design);
         static::assertNotContains($key, array_column($catalog->read()['businessTypes'], 'key'));
         $original = $forms->publish($id, 1);
@@ -120,10 +121,10 @@ class ApprovalFormControllerTest extends TestCase
         $employee->request('GET', self::FORMS);
         static::assertJsonStringEqualsJsonString('{"data":[]}', (string) $employee->getResponse()->getContent());
 
-        $reviewer = TestUser::createNewTestUser($container->get(Connection::class), [ApprovalInstanceService::DECIDE_PRIVILEGE]);
+        $reviewer = TestUser::createNewTestUser($container->get(Connection::class), [ApprovalInstanceService::DECIDE_PRIVILEGE, 'approval_flow:access']);
         $graph = str_replace(
-            ['"formSchemaRef": "payment:transfer"', 'payment:transfer', 'finance-user'],
-            ['"formSchemaRef": "' . $original->id . '"', $type, $reviewer->getUserId()],
+            ['"formSchemaRef": "payment:transfer"', 'payment:transfer', 'finance-user', '"fields": []'],
+            ['"formSchemaRef": "' . $original->id . '"', $type, $reviewer->getUserId(), '"fields": [{"field": "form.category", "access": "readOnly", "required": false}]'],
             GraphFixture::json(),
         );
         $draft = $container->get(ApprovalDraftService::class)->create('Leave', $this->withReviewBranches($graph), $context);
@@ -131,6 +132,7 @@ class ApprovalFormControllerTest extends TestCase
         $flow = $releases->publish($draft->definitionId, 1, $releases->preview($draft, 1), $context);
         $container->get(ApprovalBindingService::class)->activateRelease($type, '1.0.0', $flow->id, 0, 0, $context);
 
+        $design['sections'][0]['title'] = 'Updated leave reason';
         $design['rows'][0][0]['settings']['options'][0]['label'] = 'Paid time off';
         $design['rows'][1][0]['visibleWhen']['equals'] = 'annual';
         $forms->save($id, 1, $design);
@@ -196,6 +198,8 @@ class ApprovalFormControllerTest extends TestCase
             static::assertEquals($fields + ['category' => 'annual'], $requestDetail['form']);
             static::assertSame(['start', 'route', $expectedNode], array_column($requestDetail['executions'], 'nodeId'));
         }
+        static::assertSame(['Leave reason', 'Details'], array_column($detail['formSections'], 'title'));
+        static::assertSame(['category'], $detail['formSections'][0]['fields']);
         static::assertSame(['Annual leave'], $detail['formLabels']['form.category']['selectedLabels']);
         static::assertSame(['Medical leave', 'Annual leave'], $detail['formLabels']['form.categories']['selectedLabels']);
 
@@ -205,6 +209,15 @@ class ApprovalFormControllerTest extends TestCase
 
         $employee->request('GET', '/api/_action/approval-flow/forms/' . $type . '/2.0.0');
         static::assertSame(409, $employee->getResponse()->getStatusCode());
+
+        $this->resetBrowser();
+        $review = $this->getBrowser(authorized: false);
+        $reviewer->authorizeBrowser($review);
+        $review->request('GET', '/api/_action/approval-flow/requests/' . $receipt['requestId']);
+        static::assertSame(200, $review->getResponse()->getStatusCode());
+        $assigned = json_decode((string) $review->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame(['category' => 'annual'], $assigned['form']);
+        static::assertSame([['id' => 'reason', 'title' => 'Leave reason', 'fields' => ['category']]], $assigned['formSections']);
     }
 
     public function testEmployeeSubmitsOnceAndTheAssignedReviewerCompletesTheForm(): void

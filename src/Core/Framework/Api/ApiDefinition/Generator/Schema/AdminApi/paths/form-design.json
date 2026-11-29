@@ -113,6 +113,32 @@
                                                                 }
                                                             }
                                                         }
+                                                    },
+                                                    "sections": {
+                                                        "type": "array",
+                                                        "description": "Ordered sections partition the layout rows. A draft section may be empty.",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "id",
+                                                                "title",
+                                                                "rowCount"
+                                                            ],
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string",
+                                                                    "minLength": 1
+                                                                },
+                                                                "title": {
+                                                                    "type": "string",
+                                                                    "minLength": 1
+                                                                },
+                                                                "rowCount": {
+                                                                    "type": "integer",
+                                                                    "minimum": 0
+                                                                }
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -330,6 +356,32 @@
                                                             }
                                                         }
                                                     }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "sections": {
+                                        "type": "array",
+                                        "description": "Ordered sections partition the layout rows. A draft section may be empty.",
+                                        "items": {
+                                            "type": "object",
+                                            "required": [
+                                                "id",
+                                                "title",
+                                                "rowCount"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "string",
+                                                    "minLength": 1
+                                                },
+                                                "title": {
+                                                    "type": "string",
+                                                    "minLength": 1
+                                                },
+                                                "rowCount": {
+                                                    "type": "integer",
+                                                    "minimum": 0
                                                 }
                                             }
                                         }

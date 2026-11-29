@@ -68,31 +68,37 @@
                     :title="$t('sw-approval-flow.detail.form')"
                     position-identifier="sw-approval-flow-detail-form"
                 >
-                    <dl
-                        v-if="formRows.length"
-                        class="sw-approval-flow-detail__fields"
+                    <section
+                        v-for="section in formSections"
+                        :key="section.id"
+                        class="sw-approval-flow-detail__section"
                     >
-                        <div
-                            v-for="field in formRows"
-                            :key="field.path"
-                        >
-                            <dt>{{ field.label }}</dt>
-                            <dd>
-                                <component
-                                    :is="field.component"
-                                    v-if="field.component"
-                                    :value="field.value"
-                                />
-                                <template v-else-if="field.selectedLabels">
-                                    {{ field.selectedLabels.join($t('sw-approval-flow.detail.choiceSeparator')) }}
-                                </template>
-                                <template v-else>
-                                    {{ formValue(field.value) }}
-                                </template>
-                            </dd>
-                        </div>
-                    </dl>
-                    <p v-else>
+                        <h3 v-if="section.title">
+                            {{ section.title }}
+                        </h3>
+                        <dl class="sw-approval-flow-detail__fields">
+                            <div
+                                v-for="field in section.rows"
+                                :key="field.path"
+                            >
+                                <dt>{{ field.label }}</dt>
+                                <dd>
+                                    <component
+                                        :is="field.component"
+                                        v-if="field.component"
+                                        :value="field.value"
+                                    />
+                                    <template v-else-if="field.selectedLabels">
+                                        {{ field.selectedLabels.join($t('sw-approval-flow.detail.choiceSeparator')) }}
+                                    </template>
+                                    <template v-else>
+                                        {{ formValue(field.value) }}
+                                    </template>
+                                </dd>
+                            </div>
+                        </dl>
+                    </section>
+                    <p v-if="!formSections.length">
                         {{ $t('sw-approval-flow.detail.noVisibleFields') }}
                     </p>
                 </mt-card>

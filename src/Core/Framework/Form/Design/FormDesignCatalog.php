@@ -10,7 +10,7 @@ use Shopwell\Core\Framework\Log\Package;
  * @internal
  *
  * @phpstan-type Field array{key: string, kind: string, label: string, required: bool, width?: int|float, stacked?: bool, visibleWhen?: array{source: string, equals: bool|string}, settings?: array<string, mixed>}
- * @phpstan-type Template array{id: string, name: string, snippet: ?string, rows: list<list<Field>>}
+ * @phpstan-type Template array{id: string, name: string, snippet: ?string, rows: list<list<Field>>, sections?: list<array{id: string, title: string, rowCount: int}>}
  */
 #[Package('framework')]
 class FormDesignCatalog
@@ -100,7 +100,14 @@ class FormDesignCatalog
                 }
                 $rows[] = $row;
             }
-            $this->templates[] = ['id' => $template->id, 'name' => $schema->title, 'snippet' => \is_string($label) ? $label : null, 'rows' => $rows];
+            $sections = FormDesignSections::normalize($schema->{'x-shopwell-sections'} ?? [], \count($rows));
+            $this->templates[] = [
+                'id' => $template->id,
+                'name' => $schema->title,
+                'snippet' => \is_string($label) ? $label : null,
+                'rows' => $rows,
+                ...($sections !== [] ? ['sections' => $sections] : []),
+            ];
         }
     }
 
