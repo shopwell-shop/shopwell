@@ -28,6 +28,7 @@ use Shopwell\Core\Checkout\DocumentV2\Struct\RenderInput;
 use Shopwell\Core\Checkout\DocumentV2\Struct\RenderResult;
 use Shopwell\Core\Checkout\DocumentV2\Struct\RenderState;
 use Shopwell\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
+use Shopwell\Core\Checkout\Order\OrderCollection;
 use Shopwell\Core\Checkout\Order\OrderEntity;
 use Shopwell\Core\Content\Media\File\FileNameProvider;
 use Shopwell\Core\Content\Media\MediaService;
@@ -38,7 +39,9 @@ use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\System\Country\CountryEntity;
+use Shopwell\Core\System\SystemConfig\SystemConfigService;
 use Shopwell\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopwell\Tests\Unit\Core\Checkout\DocumentV2\Fixtures\DocumentConfigLoaderFactory;
 use Shopwell\Tests\Unit\Core\Checkout\DocumentV2\Fixtures\StaticRenderData;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -406,6 +409,16 @@ class DocumentPersisterTest extends TestCase
                 return $event;
             });
 
+        $order = new OrderEntity();
+        $order->setId($orderId);
+        $order->setSalesChannelId(Uuid::randomHex());
+        $orderRepository = StaticEntityRepository::of(OrderCollection::class, [static function (Criteria $criteria, Context $context) use ($order, $orderVersionId): OrderCollection {
+            static::assertSame($orderVersionId, $context->getVersionId());
+            static::assertSame(['salesChannelId'], $criteria->getFields());
+
+            return new OrderCollection([$order]);
+        }]);
+
         $persister = new DocumentPersister(
             $documentRepository,
             $documentFileRepository,
@@ -414,6 +427,8 @@ class DocumentPersisterTest extends TestCase
             $this->createEmptyDocumentTypeRegistry(),
             static::createStub(FileNameProvider::class),
             $eventDispatcher,
+            $orderRepository,
+            DocumentConfigLoaderFactory::create($this->createEmptyDocumentTypeRegistry(), static::createStub(SystemConfigService::class)),
         );
 
         $document = $persister->persistUploaded(
@@ -434,6 +449,7 @@ class DocumentPersisterTest extends TestCase
         static::assertSame($documentTypeId, $documentRepository->creates[0][0]['documentTypeId']);
         static::assertSame($mediaId, $documentRepository->creates[0][0]['documentMediaFileId']);
         static::assertTrue($documentRepository->creates[0][0]['static']);
+        static::assertFalse($documentRepository->creates[0][0]['config']['displayInCustomerAccount']);
 
         static::assertCount(1, $documentFileRepository->creates);
         static::assertSame(self::FORMAT, $documentFileRepository->creates[0][0]['documentFormat']);
@@ -561,6 +577,8 @@ class DocumentPersisterTest extends TestCase
             $this->createEmptyDocumentTypeRegistry(),
             static::createStub(FileNameProvider::class),
             static::createStub(EventDispatcherInterface::class),
+            new StaticEntityRepository([new OrderCollection()]),
+            DocumentConfigLoaderFactory::create($this->createEmptyDocumentTypeRegistry(), static::createStub(SystemConfigService::class)),
         );
 
         $persister->persist(
@@ -650,6 +668,8 @@ class DocumentPersisterTest extends TestCase
                 $documentTypeRegistry,
                 $fileNameProvider,
                 $eventDispatcher ?? static::createStub(EventDispatcherInterface::class),
+                new StaticEntityRepository([new OrderCollection()]),
+                DocumentConfigLoaderFactory::create($documentTypeRegistry, static::createStub(SystemConfigService::class)),
             ),
             $documentRepository,
             $documentFileRepository,

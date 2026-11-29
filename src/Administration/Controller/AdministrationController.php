@@ -15,11 +15,13 @@ use Shopwell\Core\Checkout\Customer\CustomerEntity;
 use Shopwell\Core\Checkout\Customer\Validation\CustomerEmailUniqueCheck;
 use Shopwell\Core\Checkout\Customer\Validation\CustomerEmailUniqueChecker;
 use Shopwell\Core\Defaults;
+use Shopwell\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopwell\Core\Framework\Adapter\Twig\TemplateFinderInterface;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\AllowHtml;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\Feature;
 use Shopwell\Core\Framework\Log\Package;
@@ -92,6 +94,7 @@ class AdministrationController extends AbstractController
         private readonly string $serviceRegistryUrl,
         private readonly EntityRepository $languageRepository,
         private readonly CustomerEmailUniqueChecker $customerEmailUniqueChecker,
+        private readonly CacheInvalidator $cacheInvalidator,
         private readonly string $refreshTokenTtl = 'P1W',
     ) {
         // param is only available if the elasticsearch bundle is enabled
@@ -289,6 +292,8 @@ class AdministrationController extends AbstractController
                 'id' => $searchConfigId,
             ]
         );
+
+        $this->cacheInvalidator->invalidate([CachedSearchConfigLoader::CACHE_KEY], true);
 
         return new JsonResponse([
             'success' => true,

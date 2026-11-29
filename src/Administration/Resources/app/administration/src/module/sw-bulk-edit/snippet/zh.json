@@ -249,19 +249,15 @@
         "alertTitle": "以下触发器/流程可能会被触发：",
         "triggeredFlows": {
           "orderDeliveries": {
-            "key": "orderDeliveries",
             "label": "配送状态变更"
           },
           "orderTransactions": {
-            "key": "orderTransactions",
             "label": "支付状态变更"
           },
           "orders": {
-            "key": "orders",
             "label": "订单状态变更"
           },
           "requestedCustomerGroupId": {
-            "key": "requestedCustomerGroupId",
             "label": "客户组申请"
           }
         },

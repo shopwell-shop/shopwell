@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Shopwell\Core\Content\Product\SearchKeyword\KeywordLoader;
 use Shopwell\Core\Content\Product\SearchKeyword\ProductSearchTermInterpreter;
+use Shopwell\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopwell\Core\Framework\Api\Acl\AclCriteriaValidator;
 use Shopwell\Core\Framework\Api\Acl\AclWriteValidator;
 use Shopwell\Core\Framework\Api\Sync\SyncFkResolver;
@@ -290,6 +291,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(CachedSearchConfigLoader::class . '.inner'),
             service('cache.object'),
+            service(CacheTagCollector::class),
         ]);
 
     $services->set(CriteriaArrayConverter::class)

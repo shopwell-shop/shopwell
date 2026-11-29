@@ -135,6 +135,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('shopwell.service_registry.url'),
             service('language.repository'),
             service(CustomerEmailUniqueChecker::class),
+            service(CacheInvalidator::class),
             param('shopwell.api.refresh_token_ttl'),
         ])
         ->call('setContainer', [service('service_container')]);

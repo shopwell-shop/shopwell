@@ -11,6 +11,7 @@ use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Routing\RoutingException;
 use Shopwell\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopwell\Core\SalesChannelRequest;
 use Shopwell\Core\Test\Stub\Framework\IdsCollection;
 use Shopwell\Storefront\Page\LandingPage\LandingPage;
 use Shopwell\Storefront\Page\LandingPage\LandingPageLoadedEvent;
@@ -105,6 +106,32 @@ class LandingPageLoaderTest extends TestCase
         $seoUrl = $seoUrlHandler->replace($canonical, $request->getHost(), $context);
 
         static::assertSame('/myUrl', $seoUrl);
+    }
+
+    public function testItDoesHaveGenericMetaInformation(): void
+    {
+        $locale = 'en-GB';
+
+        $this->ids = new IdsCollection();
+
+        $request = new Request([], [], [
+            'landingPageId' => $this->ids->get('landing-page'),
+            SalesChannelRequest::ATTRIBUTE_DOMAIN_LOCALE => $locale,
+        ]);
+
+        $context = $this->createSalesChannelContextWithNavigation();
+        $this->ids->set('sales-channel', $context->getSalesChannelId());
+        $this->createData();
+
+        $event = null;
+        $this->catchEvent(LandingPageLoadedEvent::class, $event);
+
+        $metaInformation = $this->getPageLoader()->load($request, $context)->getMetaInformation();
+
+        static::assertNotNull($metaInformation);
+        static::assertSame('15 days', $metaInformation->getRevisit());
+        static::assertSame('index,follow', $metaInformation->getRobots());
+        static::assertSame($locale, $metaInformation->getXmlLang());
     }
 
     /**

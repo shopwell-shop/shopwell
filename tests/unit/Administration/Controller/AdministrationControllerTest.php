@@ -16,12 +16,14 @@ use Shopwell\Core\Checkout\Customer\CustomerCollection;
 use Shopwell\Core\Checkout\Customer\CustomerEntity;
 use Shopwell\Core\Checkout\Customer\Validation\CustomerEmailUniqueChecker;
 use Shopwell\Core\Defaults;
+use Shopwell\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopwell\Core\Framework\Adapter\Filesystem\PrefixFilesystem;
 use Shopwell\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopwell\Core\Framework\Api\Context\SystemSource;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopwell\Core\Framework\Feature;
@@ -513,7 +515,12 @@ class AdministrationControllerTest extends TestCase
                 ]
             );
 
-        $controller = $this->createAdministrationController(connection: $connection, eventDispatcher: $eventDispatcher);
+        $cacheInvalidator = $this->createMock(CacheInvalidator::class);
+        $cacheInvalidator->expects($this->once())
+            ->method('invalidate')
+            ->with([CachedSearchConfigLoader::CACHE_KEY], true);
+
+        $controller = $this->createAdministrationController(connection: $connection, eventDispatcher: $eventDispatcher, cacheInvalidator: $cacheInvalidator);
 
         $response = $controller->resetExcludedSearchTerm($context);
 
@@ -745,6 +752,7 @@ class AdministrationControllerTest extends TestCase
         ?HtmlSanitizer $htmlSanitizer = null,
         ?DefinitionInstanceRegistry $definitionRegistry = null,
         ?PrefixFilesystem $fileSystemOperator = null,
+        ?CacheInvalidator $cacheInvalidator = null,
     ): AdministrationController {
         $collection = $collection ?? new CustomerCollection();
 
@@ -772,6 +780,7 @@ class AdministrationControllerTest extends TestCase
             $this->serviceRegistryUrl,
             $languageRepository ?? $this->languageRepository,
             $customerEmailUniqueChecker,
+            $cacheInvalidator ?? static::createStub(CacheInvalidator::class),
             $this->refreshTokenTtl,
         );
     }

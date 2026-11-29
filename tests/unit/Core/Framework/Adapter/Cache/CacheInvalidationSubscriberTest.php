@@ -13,10 +13,11 @@ use Shopwell\Core\Content\Category\CategoryDefinition;
 use Shopwell\Core\Content\Category\SalesChannel\CategoryRoute;
 use Shopwell\Core\Content\Category\SalesChannel\NavigationRoute;
 use Shopwell\Core\Content\Media\Event\MediaIndexerEvent;
-use Shopwell\Core\Content\Media\SalesChannel\MediaRoute;
 use Shopwell\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingDefinition;
 use Shopwell\Core\Content\Product\Aggregate\ProductCrossSellingAssignedProducts\ProductCrossSellingAssignedProductsDefinition;
 use Shopwell\Core\Content\Product\Aggregate\ProductCrossSellingTranslation\ProductCrossSellingTranslationDefinition;
+use Shopwell\Core\Content\Product\Aggregate\ProductSearchConfig\ProductSearchConfigDefinition;
+use Shopwell\Core\Content\Product\Aggregate\ProductSearchConfigField\ProductSearchConfigFieldDefinition;
 use Shopwell\Core\Content\Product\SalesChannel\Detail\ProductDetailRoute;
 use Shopwell\Core\Content\Product\SalesChannel\Listing\ProductListingRoute;
 use Shopwell\Core\Framework\Adapter\Cache\CacheInvalidationSubscriber;
@@ -27,6 +28,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopwell\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
 use Shopwell\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopwell\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\CachedSearchConfigLoader;
 use Shopwell\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopwell\Core\Framework\Event\NestedEventCollection;
 use Shopwell\Core\Framework\Log\Package;
@@ -98,60 +100,6 @@ class CacheInvalidationSubscriberTest extends TestCase
         ));
     }
 
-    public function testInvalidateMediaWithoutVariantsWillInvalidateOnlyProducts(): void
-    {
-        $productId = Uuid::randomHex();
-        $mediaId = Uuid::randomHex();
-        $event = new MediaIndexerEvent([$mediaId], Context::createDefaultContext(), []);
-
-        $subscriber = $this->createSubscriber();
-        $this->connection->expects($this->once())
-            ->method('fetchAllAssociative')
-            ->willReturn([['product_id' => $productId, 'version_id' => null]]);
-
-        $this->cacheInvalidator->expects($this->once())
-            ->method('invalidate')
-            ->with(
-                [
-                    EntityCacheKeyGenerator::buildProductTag($productId),
-                    MediaRoute::buildName($mediaId),
-                ],
-                false
-            );
-
-        $subscriber->invalidateMedia($event);
-    }
-
-    public function testInvalidateMediaWithVariantsWillInvalidateProductsAndVariants(): void
-    {
-        $productId = Uuid::randomHex();
-        $variants = [Uuid::randomHex(), Uuid::randomHex()];
-        $mediaId = Uuid::randomHex();
-        $event = new MediaIndexerEvent([$mediaId], Context::createDefaultContext(), []);
-
-        $subscriber = $this->createSubscriber();
-        $this->connection->expects($this->once())
-            ->method('fetchAllAssociative')
-            ->willReturn([
-                ['product_id' => $productId, 'variant_id' => $variants[0]],
-                ['product_id' => $productId, 'variant_id' => $variants[1]],
-            ]);
-
-        $this->cacheInvalidator->expects($this->once())
-            ->method('invalidate')
-            ->with(
-                [
-                    EntityCacheKeyGenerator::buildProductTag($productId),
-                    EntityCacheKeyGenerator::buildProductTag($variants[0]),
-                    EntityCacheKeyGenerator::buildProductTag($variants[1]),
-                    MediaRoute::buildName($mediaId),
-                ],
-                false
-            );
-
-        $subscriber->invalidateMedia($event);
-    }
-
     public function testInvalidateMediaInvalidatesEveryPageShowingTheMedia(): void
     {
         $ids = [
@@ -170,7 +118,7 @@ class CacheInvalidationSubscriberTest extends TestCase
             'FROM product_manufacturer WHERE media_id' => [$ids['manufacturer']],
         ];
 
-        $this->connection->expects($this->once())->method('fetchAllAssociative')->willReturn([['product_id' => $ids['product'], 'variant_id' => null]]);
+        $this->connection->expects($this->once())->method('fetchAllAssociative')->willReturn([['product_id' => Uuid::fromHexToBytes($ids['product']), 'variant_id' => null]]);
         $this->connection->method('fetchFirstColumn')->willReturnCallback(static function (string $sql) use ($results): array {
             foreach ($results as $table => $result) {
                 if (str_contains($sql, $table)) {
@@ -182,8 +130,8 @@ class CacheInvalidationSubscriberTest extends TestCase
         });
 
         $tags = [];
-        $this->cacheInvalidator->expects($this->once())->method('invalidate')->willReturnCallback(static function (array $invalidated) use (&$tags): void {
-            $tags = $invalidated;
+        $this->cacheInvalidator->expects($this->atLeastOnce())->method('invalidate')->willReturnCallback(static function (array $invalidated) use (&$tags): void {
+            $tags = array_merge($tags, $invalidated);
         });
 
         $this->createSubscriber()->invalidateMedia(new MediaIndexerEvent([Uuid::randomHex()], Context::createDefaultContext(), []));
@@ -501,6 +449,39 @@ class CacheInvalidationSubscriberTest extends TestCase
         $subscriber->invalidateConfigKey(new SystemConfigChangedHook([], [], $salesChannelId, false));
     }
 
+    #[DataProvider('providerSearchConfigEntities')]
+    public function testInvalidateSearchConfig(string $entityName): void
+    {
+        $subscriber = $this->createSubscriber();
+        $this->connection->expects($this->never())->method('fetchAllAssociative');
+
+        $this->cacheInvalidator->expects($this->once())
+            ->method('invalidate')
+            ->with([CachedSearchConfigLoader::CACHE_KEY], true);
+
+        $subscriber->invalidateSearchConfig($this->createWrittenEvent($entityName));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function providerSearchConfigEntities(): iterable
+    {
+        yield 'search config' => [ProductSearchConfigDefinition::ENTITY_NAME];
+
+        yield 'search config field' => [ProductSearchConfigFieldDefinition::ENTITY_NAME];
+    }
+
+    public function testInvalidateSearchConfigIgnoresOtherEntities(): void
+    {
+        $subscriber = $this->createSubscriber();
+        $this->connection->expects($this->never())->method('fetchAllAssociative');
+
+        $this->cacheInvalidator->expects($this->never())->method('invalidate');
+
+        $subscriber->invalidateSearchConfig($this->createWrittenEvent(SalesChannelDefinition::ENTITY_NAME));
+    }
+
     public function testInvalidateStreamIdsWithProductStreamFilterWrites(): void
     {
         $streamId = Uuid::randomHex();
@@ -773,6 +754,28 @@ class CacheInvalidationSubscriberTest extends TestCase
                                 'translationKey' => 'test',
                             ],
                             SnippetDefinition::ENTITY_NAME,
+                            EntityWriteResult::OPERATION_UPDATE,
+                        ),
+                    ],
+                    Context::createDefaultContext(),
+                ),
+            ]),
+            [],
+        );
+    }
+
+    private function createWrittenEvent(string $entityName): EntityWrittenContainerEvent
+    {
+        return new EntityWrittenContainerEvent(
+            Context::createDefaultContext(),
+            new NestedEventCollection([
+                new EntityWrittenEvent(
+                    $entityName,
+                    [
+                        new EntityWriteResult(
+                            Uuid::randomHex(),
+                            [],
+                            $entityName,
                             EntityWriteResult::OPERATION_UPDATE,
                         ),
                     ],

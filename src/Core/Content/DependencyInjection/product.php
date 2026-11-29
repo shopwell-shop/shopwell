@@ -157,6 +157,7 @@ use Shopwell\Core\Content\Product\Subscriber\RepairDigitalProductStatesSubscribe
 use Shopwell\Core\Content\Product\Util\VariantCombinationLoader;
 use Shopwell\Core\Content\ProductStream\Service\ProductStreamBuilder;
 use Shopwell\Core\Content\Shared\MailFlow\DataProvider\ProductProvider;
+use Shopwell\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopwell\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopwell\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopwell\Core\Framework\ContentSystem\Adapter\FactoryHelper\EntityLayoutContextFactory;
@@ -379,6 +380,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(Connection::class),
             service('parameter_bag'),
+            service(CacheInvalidator::class),
         ])
         ->tag('kernel.event_subscriber');
 
