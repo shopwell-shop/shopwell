@@ -1,0 +1,75 @@
+{% block sw_approval_flow_progress %}
+<div
+    v-if="diagram"
+    class="sw-approval-flow-progress"
+>
+    <mt-tabs
+        v-if="diagrams.length > 1"
+        :items="tabs"
+        :default-item="diagram.id"
+        :aria-label="$t('sw-approval-flow.detail.progress')"
+        @new-item-active="selectDiagram"
+    />
+    <div class="sw-approval-flow-designer__stage sw-approval-flow-progress__stage">
+        <sw-approval-flow-canvas
+            :key="diagram.id"
+            ref="canvas"
+            read-only
+            :document="diagram"
+            :views="views"
+            :progress="progress"
+            :taken-outputs="takenOutputs"
+            :selected-id="selectedNode"
+            @select-node="selectedNode = $event"
+            @select-output="selectedNode = $event"
+        />
+        <div class="sw-approval-flow-progress__controls">
+            <mt-button
+                size="small"
+                square
+                variant="tertiary"
+                :aria-label="$t('sw-approval-flow.designer.zoomOut')"
+                @click="$refs.canvas?.zoom(-0.15)"
+            >
+                −
+            </mt-button>
+            <mt-button
+                size="small"
+                square
+                variant="tertiary"
+                :aria-label="$t('sw-approval-flow.designer.fit')"
+                @click="$refs.canvas?.fit()"
+            >
+                <mt-icon
+                    name="regular-compress-arrows"
+                    size="16px"
+                />
+            </mt-button>
+            <mt-button
+                size="small"
+                square
+                variant="tertiary"
+                :aria-label="$t('sw-approval-flow.designer.zoomIn')"
+                @click="$refs.canvas?.zoom(0.15)"
+            >
+                +
+            </mt-button>
+        </div>
+    </div>
+    <ul
+        v-if="selectedNode && visits.get(selectedNode)?.length"
+        class="sw-approval-flow-progress__visits"
+    >
+        <li
+            v-for="visit in visits.get(selectedNode)"
+            :key="visit.id"
+        >
+            <strong>{{ $t('sw-approval-flow.detail.step', { number: visit.sequence }) }} · {{ visit.statusLabel }}</strong>
+            <span
+                v-for="task in visit.tasks"
+                :key="task.id"
+            >{{ task.name }} · {{ task.statusLabel }}</span>
+        </li>
+    </ul>
+</div>
+{% endblock %}

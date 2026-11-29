@@ -9,9 +9,9 @@ use Shopwell\Core\Framework\ApprovalFlow\Diagnostics\GraphDiagnostics;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionCollection;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Operation\ApprovalOperationCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeCollection;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCompletionReason;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseEntity;
@@ -38,9 +38,10 @@ use Shopwell\Core\System\User\UserCollection;
  * @see \Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Query\ApprovalRequestQueryTest
  *
  * @phpstan-import-type GraphPayload from GraphDiagnostics
+ * @phpstan-import-type InstanceDiagram from ApprovalDiagramReader
  *
+ * @phpstan-type ExecutionSummary array{id: string, diagramId: string, nodeId: string, sequence: int, status: string, outcome: string|null}
  * @phpstan-type RequestSummary array{id: string, title: string, businessType: string, businessId: string, submissionRound: int, instanceId: string, initiatorId: string, initiatorName: string|null, createdAt: string|null, status: string, outcome: string|null, aggregateVersion: int}
- * @phpstan-type ExecutionSummary array{id: string, nodeId: string, sequence: int, status: string, outcome: string|null}
  * @phpstan-type TaskSummary array{id: string, executionId: string, assigneeId: string, status: string, blockedTaskId: ?string, afterTaskId: ?string}
  * @phpstan-type AddSignSummary array{taskId: string, addedTaskId: string, position: 'before'|'after', reason: string, addedAt: string|null, aggregateVersion: int}
  * @phpstan-type TransferSummary array{taskId: string, replacementTaskId: string, reason: string, transferredAt: string|null, aggregateVersion: int}
@@ -65,6 +66,7 @@ class ApprovalRequestQuery
         private readonly EntityRepository $users,
         private readonly Connection $connection,
         private readonly EntityRepository $scopes,
+        private readonly ApprovalDiagramReader $diagrams,
     ) {
     }
 
@@ -115,7 +117,7 @@ class ApprovalRequestQuery
     }
 
     /**
-     * @return array{request: RequestSummary, form: \stdClass, formLabels: \stdClass, formSections: list<array{id: string, title: string, fields: list<string>}>, participantNames: \stdClass, executions: list<ExecutionSummary>, tasks: list<TaskSummary>, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
+     * @return array{request: RequestSummary, form: \stdClass, formLabels: \stdClass, formSections: list<array{id: string, title: string, fields: list<string>}>, participantNames: \stdClass, diagrams: list<InstanceDiagram>, executions: list<ExecutionSummary>, tasks: list<TaskSummary>, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
      */
     public function detail(string $requestId, Context $context): array
     {
@@ -133,6 +135,7 @@ class ApprovalRequestQuery
         $executionCriteria = (new Criteria())
             ->addFilter(new EqualsFilter('instanceId', $request->getInstanceId()))
             ->addSorting(new FieldSorting('sequence'))
+            ->addAssociation('branch')
             ->addAssociation('tasks');
         $executionCriteria->getAssociation('tasks')->addSorting(new FieldSorting('id'));
         $executions = $this->executions->search($executionCriteria, $context)->getEntities();
@@ -148,13 +151,22 @@ class ApprovalRequestQuery
         );
         $operations = $this->operations->search($operationCriteria, $context)->getEntities();
 
-        $executionSummaries = [];
+        [$diagramIds, $releases] = $this->diagramScopes($request, $executions, $context);
+        $takenConnections = [];
+        $steps = [];
         $tasks = [];
-        $assignedExecutions = [];
+        $assignments = [];
         foreach ($executions as $execution) {
-            $executionSummaries[] = [
-                'id' => $execution->getId(), 'nodeId' => $execution->getNodeId(), 'sequence' => $execution->getSequence(),
-                'status' => $execution->getStatus()->value, 'outcome' => $execution->getOutcome()?->value,
+            $scope = $execution->getScopeId() ?? '';
+            $diagramId = $diagramIds[$scope];
+            foreach ([$execution->getIncomingConnectionId(), $execution->getBranch()?->getArrivalConnectionId()] as $edgeId) {
+                if ($edgeId !== null) {
+                    $takenConnections[$diagramId][$edgeId] = $edgeId;
+                }
+            }
+            $steps[] = [
+                'id' => $execution->getId(), 'diagramId' => $diagramId, 'nodeId' => $execution->getNodeId(),
+                'sequence' => $execution->getSequence(), 'status' => $execution->getStatus()->value, 'outcome' => $execution->getOutcome()?->value,
             ];
             $executionTasks = $execution->getTasks();
             \assert($executionTasks !== null);
@@ -168,18 +180,16 @@ class ApprovalRequestQuery
                     'afterTaskId' => $task->getAfterTaskId(),
                 ];
                 if ($task->getAssigneeId() === $userId) {
-                    $assignedExecutions[$execution->getId()] = $execution;
+                    $release = $releases[$diagramId];
+                    $assignments[$release->getId()]['nodePlanJson'] = $release->getNodePlanJson();
+                    $assignments[$release->getId()]['nodeIds'][] = $execution->getNodeId();
                 }
             }
         }
 
-        $instance = $request->getInstance();
-        \assert($instance !== null);
-        $release = $instance->getRelease();
-        \assert($release !== null);
         $form = $request->getInitiatorId() === $userId
             ? json_decode($request->getFormJson(), flags: \JSON_THROW_ON_ERROR)
-            : $this->reviewerForm($request, $release, $assignedExecutions, $context);
+            : $this->forms->read($request->getFormJson(), $assignments);
         \assert($form instanceof \stdClass);
         $binding = $request->getBinding();
         \assert($binding !== null);
@@ -192,7 +202,8 @@ class ApprovalRequestQuery
             'formLabels' => $this->forms->labels($form, $binding->getFormSchema()),
             'formSections' => $this->forms->sections($form, $binding->getFormSchema()),
             'participantNames' => (object) $names,
-            'executions' => $executionSummaries,
+            'diagrams' => $this->diagrams->read($releases, $takenConnections),
+            'executions' => $steps,
             'tasks' => $tasks,
             'decisions' => $history['decisions'],
             'returns' => $history['returns'],
@@ -202,38 +213,45 @@ class ApprovalRequestQuery
     }
 
     /**
-     * @param array<string, ApprovalNodeExecutionEntity> $executions
+     * Parallel branches share their enclosing drawing. Each subflow invocation gets its own progress overlay.
+     *
+     * @return array{array<string, string>, array<string, ApprovalReleaseEntity>}
      */
-    private function reviewerForm(ApprovalRequestEntity $request, ApprovalReleaseEntity $rootRelease, array $executions, Context $context): \stdClass
+    private function diagramScopes(ApprovalRequestEntity $request, ApprovalNodeExecutionCollection $executions, Context $context): array
     {
+        $rootRelease = $request->getInstance()?->getRelease();
+        \assert($rootRelease !== null);
+        $rootId = $request->getInstanceId();
         $scopes = null;
-        $assignments = [];
+        $diagramIds = ['' => $rootId];
+        $releases = [$rootId => $rootRelease];
         foreach ($executions as $execution) {
-            $scopeId = $execution->getScopeId();
-            $release = $rootRelease;
-            if ($scopeId !== null) {
-                $scopes ??= $this->scopes->search(
-                    (new Criteria())->addFilter(new EqualsFilter('instanceId', $request->getInstanceId()))->addAssociation('subflowRelease'),
-                    $context,
-                )->getEntities();
-                $release = $this->subflowRelease($scopes, $scopeId) ?? $rootRelease;
+            $scope = $execution->getScopeId() ?? '';
+            if (isset($diagramIds[$scope])) {
+                continue;
             }
-
-            $releaseId = $release->getId();
-            $assignments[$releaseId]['nodePlanJson'] = $release->getNodePlanJson();
-            $assignments[$releaseId]['nodeIds'][] = $execution->getNodeId();
+            $scopes ??= $this->scopes->search(
+                (new Criteria())->addFilter(new EqualsFilter('instanceId', $rootId))->addAssociation('subflowRelease'),
+                $context,
+            )->getEntities();
+            $subflow = $this->subflowScope($scopes, $scope);
+            $diagramIds[$scope] = $subflow?->getId() ?? $rootId;
+            if ($subflow !== null) {
+                $release = $subflow->getSubflowRelease();
+                \assert($release !== null);
+                $releases[$subflow->getId()] = $release;
+            }
         }
 
-        return $this->forms->read($request->getFormJson(), $assignments);
+        return [$diagramIds, $releases];
     }
 
-    private function subflowRelease(ApprovalExecutionScopeCollection $scopes, string $scopeId): ?ApprovalReleaseEntity
+    private function subflowScope(ApprovalExecutionScopeCollection $scopes, string $scopeId): ?ApprovalExecutionScopeEntity
     {
         do {
             $scope = $scopes->get($scopeId) ?? throw ApprovalFlowException::invalidExecutionScope($scopeId, 'The scope does not belong to this instance.');
-            $releaseId = $scope->getSubflowReleaseId();
-            if ($releaseId !== null) {
-                return $scope->getSubflowRelease() ?? throw ApprovalFlowException::releaseNotFound($releaseId);
+            if ($scope->getSubflowReleaseId() !== null) {
+                return $scope;
             }
             $scopeId = $scope->getParentId();
         } while ($scopeId !== null);

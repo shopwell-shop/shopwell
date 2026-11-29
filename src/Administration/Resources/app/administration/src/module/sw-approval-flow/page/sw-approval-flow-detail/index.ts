@@ -36,7 +36,12 @@ function visibleFormRows(
 export default Shopwell.Component.wrapComponentConfig({
     name: 'sw-approval-flow-detail',
     template,
-    inject: ['approvalFlowApiService', 'formControlRegistry', 'acl'],
+    inject: [
+        'approvalDesignerService',
+        'approvalFlowApiService',
+        'formControlRegistry',
+        'acl',
+    ],
     props: { requestId: { type: String, required: true } },
     data(): {
         detail: ApprovalDetail | null;
@@ -181,10 +186,40 @@ export default Shopwell.Component.wrapComponentConfig({
             if (!this.detail) {
                 return [];
             }
-            return this.detail.executions.map((execution) => ({
-                ...execution,
-                tasks: this.detail?.tasks.filter((task) => task.executionId === execution.id) ?? [],
-            }));
+            const tasks = new Map<string, ApprovalDetail['tasks']>();
+            for (const task of this.detail.tasks) {
+                const group = tasks.get(task.executionId);
+                if (group) {
+                    group.push(task);
+                } else {
+                    tasks.set(task.executionId, [task]);
+                }
+            }
+            const returnedTasks = new Set(this.detail.returns.map(({ taskId }) => taskId));
+            const requestStatus = this.detail.request.status;
+            return this.detail.executions.map((execution) => {
+                const active = execution.status !== 'completed' && execution.status !== 'cancelled';
+                const current = active && requestStatus === 'running';
+                let status = `sw-approval-flow.executionStatus.${execution.status}`;
+                const reviewers = tasks.get(execution.id) ?? [];
+                if (reviewers.some((task) => returnedTasks.has(task.id))) {
+                    status = 'sw-approval-flow.detail.returned';
+                } else if (active && requestStatus === 'suspended') {
+                    status = 'sw-approval-flow.status.suspended';
+                } else if (execution.status === 'completed' && execution.outcome) {
+                    status = `sw-approval-flow.status.${execution.outcome}`;
+                }
+                return {
+                    ...execution,
+                    current,
+                    statusLabel: this.$t(status),
+                    tasks: reviewers.map((task) => ({
+                        ...task,
+                        name: this.personName(task.assigneeId),
+                        statusLabel: this.$t(`sw-approval-flow.taskStatus.${task.status}`),
+                    })),
+                };
+            });
         },
     },
     watch: {

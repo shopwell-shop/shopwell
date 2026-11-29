@@ -12,75 +12,6 @@
         min-height: 500px;
     }
 
-    &__stage {
-        --sw-approval-flow-edge-width: 0.75px;
-        --sw-approval-flow-edge: color-mix(in srgb, var(--color-text-secondary-default) 72%, transparent);
-
-        position: relative;
-        flex: 1;
-        overflow: hidden;
-        min-width: 0;
-    }
-
-    &__viewport {
-        position: absolute;
-        overflow: hidden;
-        inset: 0;
-        background-color: var(--color-background-secondary-default);
-
-        &--free {
-            background-image: radial-gradient(var(--color-border-primary-default) 0.65px, transparent 0.65px);
-            background-size: 24px 24px;
-        }
-    }
-
-    &__graph {
-        position: absolute;
-        inset: 0;
-
-        .x6-node .sw-approval-flow-designer__node-card {
-            filter: drop-shadow(0 3px 6px rgba(25, 37, 60, 9%));
-        }
-
-        .x6-node [data-approval-output]:hover,
-        .x6-node [data-approval-output]:focus-visible,
-        .x6-node [data-approval-node]:hover {
-            stroke: var(--color-border-brand-default);
-        }
-
-        [data-approval-node-actions] {
-            outline: none;
-            opacity: 0;
-            pointer-events: none;
-            cursor: pointer;
-        }
-
-        .x6-node:hover [data-approval-node-actions],
-        .x6-node:has([data-approval-select]:focus-visible) [data-approval-node-actions],
-        [data-approval-node-actions]:focus-visible,
-        [data-approval-node-actions][data-menu-open] {
-            opacity: 1;
-            pointer-events: auto;
-        }
-
-        [data-approval-node-actions]:hover rect,
-        [data-approval-node-actions][data-menu-open] rect {
-            fill: var(--color-background-secondary-default);
-        }
-
-        [data-approval-node-actions]:focus-visible rect {
-            stroke: var(--color-border-brand-selected);
-            stroke-width: 1.5px;
-        }
-
-        @media (hover: none) {
-            .sw-approval-flow-designer__selected-node [data-approval-node-actions] {
-                opacity: 1;
-                pointer-events: auto;
-            }
-        }
-    }
-
     &__toolbar,
     &__navigation {
         position: absolute;
@@ -200,12 +131,6 @@
     &__access-heading {
         min-height: var(--scale-size-32);
         color: var(--color-text-secondary-default);
-    }
-
-    &__node-icon {
-        display: flex;
-        width: 100%;
-        height: 100%;
     }
 
     &__diagnostics {

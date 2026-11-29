@@ -214,11 +214,196 @@
                     }
                 }
             },
+            "ApprovalDiagramNode": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "id",
+                    "type",
+                    "typeVersion",
+                    "position",
+                    "ports",
+                    "labelSnippet",
+                    "branches"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "typeVersion": {
+                        "type": "string"
+                    },
+                    "position": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "x",
+                            "y"
+                        ],
+                        "properties": {
+                            "x": {
+                                "type": "number"
+                            },
+                            "y": {
+                                "type": "number"
+                            }
+                        }
+                    },
+                    "ports": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "id",
+                                "direction",
+                                "channel",
+                                "cardinality"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "direction": {
+                                    "type": "string",
+                                    "enum": [
+                                        "input",
+                                        "output"
+                                    ]
+                                },
+                                "channel": {
+                                    "type": "string",
+                                    "enum": [
+                                        "control"
+                                    ]
+                                },
+                                "cardinality": {
+                                    "type": "string",
+                                    "enum": [
+                                        "one",
+                                        "many"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "labelSnippet": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "branches": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "id",
+                                "label"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "label": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "ApprovalDiagramConnection": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "id",
+                    "source",
+                    "sourcePort",
+                    "target",
+                    "targetPort"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "source": {
+                        "type": "string"
+                    },
+                    "sourcePort": {
+                        "type": "string"
+                    },
+                    "target": {
+                        "type": "string"
+                    },
+                    "targetPort": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ApprovalDiagram": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "id",
+                    "meta",
+                    "nodes",
+                    "connections",
+                    "takenConnections"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "name",
+                            "editingMode"
+                        ],
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            },
+                            "editingMode": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "nodes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ApprovalDiagramNode"
+                        }
+                    },
+                    "connections": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ApprovalDiagramConnection"
+                        }
+                    },
+                    "takenConnections": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
             "ApprovalExecutionSummary": {
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
                     "id",
+                    "diagramId",
                     "nodeId",
                     "sequence",
                     "status",
@@ -226,6 +411,9 @@
                 ],
                 "properties": {
                     "id": {
+                        "type": "string"
+                    },
+                    "diagramId": {
                         "type": "string"
                     },
                     "nodeId": {
@@ -382,6 +570,7 @@
                 "required": [
                     "request",
                     "form",
+                    "diagrams",
                     "executions",
                     "tasks",
                     "decisions",
@@ -400,6 +589,10 @@
                         "type": "object",
                         "description": "Original submission for its initiator; participants receive only fields granted by their assigned core approval nodes. Empty forms serialize as {}.",
                         "additionalProperties": true
+                    },
+                    "diagrams": {
+                        "type": "array",
+                        "items": { "$ref": "#/components/schemas/ApprovalDiagram" }
                     },
                     "executions": {
                         "type": "array",

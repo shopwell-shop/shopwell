@@ -52,10 +52,10 @@ Shopwell.Service().register('approvalDesignerService', () => {
 
     designer.registerNode('core:start@1.0.0', {
         icon: 'regular-play',
+        shape: 'terminal',
         settingsComponent,
         initialConfiguration: () => ({}),
         view: (node, translate) => ({
-            shape: 'terminal',
             tone: 'brand',
             summary: typeof node.config.businessType === 'string' ? translate(node.config.businessType) : undefined,
         }),
@@ -93,10 +93,10 @@ Shopwell.Service().register('approvalDesignerService', () => {
     designer.registerNode('core:end@1.0.0', {
         sharedBranchInputs: ['in'],
         icon: 'regular-flag',
+        shape: 'terminal',
         settingsComponent,
         initialConfiguration: () => ({ outcome: 'approved' }),
         view: (node, translate) => ({
-            shape: 'terminal',
             tone: 'neutral',
             summary:
                 typeof node.config.outcome === 'string'
@@ -114,6 +114,8 @@ Shopwell.Service().register('approvalDesignerService', () => {
 
 /** @private */
 Shopwell.Component.register('sw-approval-flow-designer', () => import('./page/sw-approval-flow-designer'));
+/** @private */
+Shopwell.Component.register('sw-approval-flow-progress', () => import('./component/sw-approval-flow-progress'));
 /** @private */
 Shopwell.Component.register('sw-approval-flow-canvas', () => import('./component/sw-approval-flow-canvas'));
 /** @private */

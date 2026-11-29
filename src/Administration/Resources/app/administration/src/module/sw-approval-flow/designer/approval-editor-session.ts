@@ -2,7 +2,7 @@
 import { computed, onScopeDispose, shallowRef } from 'vue';
 import type { CanvasEditorSession } from 'src/core/canvas-editor/canvas-editor-session';
 import type { CanvasEditorState } from 'src/core/canvas-editor/canvas-extension.types';
-import type { ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import type { ApprovalCanvasGraph, ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
 import type { ApprovalEditCommand, ApprovalEditPayloads } from './approval-editing.extension';
 
 /** @private */
@@ -15,7 +15,7 @@ export type ApprovalDesignConnection = ApprovalDesignGraph['connections'][number
 export type ApprovalConnectionEndpoints = Pick<ApprovalDesignConnection, 'source' | 'target' | 'sourcePort' | 'targetPort'>;
 
 /** @private */
-export function canConnect(graph: ApprovalDesignGraph, edge: ApprovalConnectionEndpoints): boolean {
+export function canConnect(graph: ApprovalCanvasGraph, edge: ApprovalConnectionEndpoints): boolean {
     const source = graph.nodes.find((node) => node.id === edge.source);
     const target = graph.nodes.find((node) => node.id === edge.target);
     const output = source?.ports.find((port) => port.id === edge.sourcePort && port.direction === 'output');
@@ -40,7 +40,7 @@ export function canConnect(graph: ApprovalDesignGraph, edge: ApprovalConnectionE
     return !canReach(graph.connections, edge.target, edge.source);
 }
 
-function canReach(connections: ApprovalDesignConnection[], start: string, destination: string): boolean {
+function canReach(connections: ApprovalCanvasGraph['connections'], start: string, destination: string): boolean {
     const visited = new Set([start]);
     const pending = [start];
 

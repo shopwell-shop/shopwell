@@ -93,6 +93,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Publication\GraphPlanCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\GraphPublicationPreflight;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\NodePlanCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDesignCatalog;
+use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDiagramReader;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalFormReader;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseDefinition;
@@ -129,9 +130,10 @@ return static function (ContainerConfigurator $container): void {
     $graphSchema = (new Filesystem())->readFile(__DIR__ . '/../ApprovalFlow/Resources/schema/graph/1.0.0/approval-graph.schema.json');
     $services->set(ApprovalDesignCatalog::class)->args([service(NodeTypeRegistry::class), service(ApprovalBusinessTypeRegistry::class), $graphSchema]);
     $services->set(ApprovalFormReader::class);
+    $services->set(ApprovalDiagramReader::class)->args([service(NodeTypeRegistry::class)]);
     $services->set(ApprovalRequestQuery::class)->args([
         service('approval_flow_request.repository'), service('approval_flow_execution.repository'), service('approval_flow_operation.repository'), service(ApprovalFormReader::class),
-        service('user.repository'), service(Connection::class), service('approval_flow_execution_scope.repository'),
+        service('user.repository'), service(Connection::class), service('approval_flow_execution_scope.repository'), service(ApprovalDiagramReader::class),
     ]);
     $services->set(ApprovalDesignController::class)->args([service(ApprovalDesignCatalog::class), service(GraphDiagnostics::class), service(ApprovalDraftService::class)])->tag('controller.service_arguments');
     $services->set(ApprovalReleaseController::class)->args([

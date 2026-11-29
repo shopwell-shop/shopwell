@@ -25,7 +25,35 @@ const detail: ApprovalDetail = {
         'form.note': { title: 'Note', labelSnippet: null },
     },
     participantNames: { author: 'Alice', reviewer: 'Li' },
-    executions: [{ id: 'execution', nodeId: 'review', sequence: 2, status: 'awaiting_approval', outcome: null }],
+    diagrams: [
+        {
+            id: 'instance',
+            meta: { name: 'Transfer', editingMode: 'oa' },
+            connections: [],
+            takenConnections: [],
+            nodes: [
+                {
+                    id: 'review',
+                    type: 'core:approval',
+                    typeVersion: '1.0.0',
+                    position: { x: 0, y: 152 },
+                    ports: [],
+                    labelSnippet: 'sw-approval-flow.node.approval',
+                    branches: [],
+                },
+            ],
+        },
+    ],
+    executions: [
+        {
+            id: 'execution',
+            nodeId: 'review',
+            sequence: 2,
+            diagramId: 'instance',
+            status: 'awaiting_approval',
+            outcome: null,
+        },
+    ],
     tasks: [
         {
             id: 'task',
@@ -62,6 +90,7 @@ async function createWrapper(
         props: { requestId: 'request-one' },
         global: {
             provide: {
+                approvalDesignerService: { getNode: () => undefined },
                 formControlRegistry: controls,
                 approvalFlowApiService: { detail: load },
                 acl: { can: (privilege: string) => privilege !== 'approval_flow.editor' || canDecide },
@@ -75,6 +104,19 @@ async function createWrapper(
                 'sw-card-view': { template: '<div><slot/></div>' },
                 'mt-card': { props: ['title'], template: '<section><h3>{{ title }}</h3><slot/></section>' },
                 'router-link': { props: ['to'], template: '<a :data-route="to.name"><slot/></a>' },
+                'sw-approval-flow-progress': await wrapTestComponent('sw-approval-flow-progress', { sync: true }),
+                'sw-approval-flow-canvas': {
+                    name: 'sw-approval-flow-canvas',
+                    inheritAttrs: false,
+                    props: [
+                        'document',
+                        'views',
+                        'progress',
+                        'readOnly',
+                    ],
+                    template: `<button class="canvas" @click="$emit('select-node', 'review')">{{ views.review?.summary }}</button>`,
+                },
+                'mt-icon': true,
                 'mt-button': { template: '<button><slot/></button>' },
                 'mt-banner': { template: '<section role="alert"><slot/></section>' },
                 'sw-loader': true,
@@ -104,6 +146,31 @@ describe('approval detail', () => {
         expect(wrapper.find('img').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('payment:transfer');
         expect(wrapper.find('a').attributes('data-route')).toBe('sw.approval.flow.done');
+    });
+
+    it('keeps repeated visits and their reviewers separate and highlights only live work', async () => {
+        const review = detail.executions[0];
+        const load = jest.fn().mockResolvedValue({
+            ...detail,
+            executions: [
+                { ...review, id: 'previous', sequence: 1, status: 'completed', outcome: 'approved' },
+                review,
+            ],
+            tasks: [
+                { ...detail.tasks[0], executionId: 'previous', assigneeId: 'author' },
+                { ...detail.tasks[0], id: 'next-task', status: 'pending' },
+            ],
+        });
+        const { wrapper } = await createWrapper(load);
+        const canvas = wrapper.getComponent({ name: 'sw-approval-flow-canvas' });
+        expect(canvas.props('document')).toEqual(detail.diagrams[0]);
+        expect(canvas.props('progress')).toEqual({ review: 'current' });
+        expect(canvas.text()).toContain('Li');
+        expect(canvas.text()).not.toContain('Alice');
+        await canvas.trigger('click');
+        const visits = wrapper.findAll('.sw-approval-flow-progress__visits li');
+        expect(visits[0].text()).toContain('Alice');
+        expect(visits[1].text()).toContain('Li');
     });
 
     it('orders visible fields by their frozen section and groups nested values with their parent field', async () => {

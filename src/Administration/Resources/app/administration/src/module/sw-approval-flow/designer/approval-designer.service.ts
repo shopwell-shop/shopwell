@@ -42,6 +42,7 @@ export interface ApprovalNodeInsertion {
  */
 export interface ApprovalNodePresentation {
     settingsComponent: string;
+    shape?: ApprovalNodeView['shape'];
     /** Meteor icon used on the canvas and by default in the node picker. */
     icon?: string;
     initialConfiguration: () => Record<string, ApprovalJsonValue>;
@@ -189,6 +190,7 @@ export default class ApprovalDesignerService {
             views.set(node.id, {
                 title: translate(types.get(key)?.labelSnippet ?? key) ?? key,
                 icon: presentation?.icon ?? presentation?.picker?.icon,
+                shape: presentation?.shape,
                 ...view,
             });
         }

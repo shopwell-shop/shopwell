@@ -5,7 +5,7 @@ import { Graph, routerPresets } from '@antv/x6';
 import type { Edge, EventArgs } from '@antv/x6';
 import { useI18n } from 'vue-i18n';
 import type { PropType } from 'vue';
-import type { ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
+import type { ApprovalCanvasGraph } from '../../service/approval-flow-design.api.service';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import type { ApprovalConnectionEndpoints } from '../../designer/approval-editor-session';
 import { canConnect } from '../../designer/approval-editor-session';
@@ -19,6 +19,7 @@ import {
 } from './approval-flow-canvas-projection';
 import { renderCanvasIcons } from './approval-flow-canvas-icons';
 import template from './sw-approval-flow-canvas.html.twig';
+import './sw-approval-flow-canvas.scss';
 
 Graph.registerRouter(
     APPROVAL_BRANCH_ROUTER,
@@ -40,7 +41,7 @@ Graph.registerRouter(
     true,
 );
 
-function createCanvas(viewport: HTMLElement, document: () => ApprovalDesignGraph, canEdit: () => boolean): Graph {
+function createCanvas(viewport: HTMLElement, document: () => ApprovalCanvasGraph, canEdit: () => boolean): Graph {
     return new Graph({
         container: viewport,
         autoResize: true,
@@ -111,7 +112,7 @@ interface CanvasActions {
     insertNode: (id: string, anchor: SVGElement) => void;
     openNodeActions: (id: string, anchor: SVGElement) => void;
     selectConnection(id: string): void;
-    moveNode(id: string, position: ApprovalDesignGraph['nodes'][number]['position']): void;
+    moveNode(id: string, position: ApprovalCanvasGraph['nodes'][number]['position']): void;
     selectNode(id: string): void;
     selectOutput(owner: string, port: string): void;
 }
@@ -148,7 +149,7 @@ function handleCanvasKey(event: KeyboardEvent, actions: CanvasActions): void {
 
 function useCanvasControls(
     props: {
-        document: ApprovalDesignGraph;
+        document: ApprovalCanvasGraph;
         views: Record<string, ApprovalNodeView>;
         canInsert: boolean;
         nodeActionIds: string[];
@@ -223,12 +224,54 @@ function useCanvasControls(
     };
 }
 
+function useCanvasSelection(
+    props: {
+        selectedId: string | null;
+        selectedConnection: string | null;
+        selectedOutput?: string;
+        progress?: Record<string, string>;
+        takenOutputs?: Record<string, string[]>;
+    },
+    getCanvas: () => Graph | undefined,
+) {
+    function update(): void {
+        const canvas = getCanvas();
+        if (!canvas) {
+            return;
+        }
+        applySelection(canvas, props.selectedId, props.selectedConnection, props.selectedOutput);
+        if (!props.progress) {
+            return;
+        }
+        for (const node of canvas.getNodes()) {
+            const branch = node.getData<{ owner: string; output: string }>();
+            let state = props.progress[node.id.slice('node:'.length)] ?? 'unvisited';
+            if (branch?.output) {
+                state = props.takenOutputs?.[branch.owner]?.includes(branch.output) ? 'completed' : 'unvisited';
+            }
+            node.attr('body/data-progress', state);
+        }
+    }
+
+    watch(
+        () => [
+            props.selectedId,
+            props.selectedConnection,
+            props.selectedOutput,
+            props.progress,
+            props.takenOutputs,
+        ],
+        update,
+    );
+    return update;
+}
+
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
     template,
 
     props: {
-        document: { type: Object as PropType<ApprovalDesignGraph>, required: true },
+        document: { type: Object as PropType<ApprovalCanvasGraph>, required: true },
         views: { type: Object as PropType<Record<string, ApprovalNodeView>>, required: true },
         canInsert: { type: Boolean, default: false },
         nodeActionIds: { type: Array as PropType<string[]>, default: () => [] },
@@ -236,6 +279,8 @@ export default Shopwell.Component.wrapComponentConfig({
         selectedOutput: { type: String, default: undefined },
         selectedConnection: { type: String, default: null },
         readOnly: { type: Boolean, default: false },
+        progress: { type: Object as PropType<Record<string, string>>, default: undefined },
+        takenOutputs: { type: Object as PropType<Record<string, string[]>>, default: undefined },
     },
 
     emits: [
@@ -286,11 +331,7 @@ export default Shopwell.Component.wrapComponentConfig({
             }
         }
 
-        function updateSelection(): void {
-            if (canvas) {
-                applySelection(canvas, props.selectedId, props.selectedConnection, props.selectedOutput);
-            }
-        }
+        const updateSelection = useCanvasSelection(props, () => canvas);
 
         function renderGraph(): void {
             canvas?.fromJSON(cells.value);
@@ -298,8 +339,6 @@ export default Shopwell.Component.wrapComponentConfig({
         }
 
         watch(cells, renderGraph);
-        watch(() => [props.selectedId, props.selectedConnection, props.selectedOutput], updateSelection);
-
         useEventListener(viewport, 'keydown', onKeydown);
 
         onMounted(() => {
@@ -315,7 +354,12 @@ export default Shopwell.Component.wrapComponentConfig({
             canvas.on('node:moved', onNodeMoved);
             canvas.on('edge:connected', onEdgeConnected);
             renderGraph();
-            fitCanvas(canvas, props.document.meta.editingMode === 'oa');
+            fitCanvas(canvas, !props.progress && props.document.meta.editingMode === 'oa');
+            const current = Object.entries(props.progress ?? {}).find(([, state]) => state === 'current');
+            if (current && canvas.zoom() < 0.65) {
+                canvas.zoomTo(0.8);
+                focusCanvasCell(canvas, 'node', current[0]);
+            }
         });
 
         onBeforeUnmount(() => {

@@ -138,11 +138,14 @@ class ApprovalFormControllerTest extends TestCase
             ['"formSchemaRef": "' . $original->id . '"', $type, $reviewer->getUserId(), '"fields": [{"field": "form.category", "access": "readOnly", "required": false}]'],
             GraphFixture::json(),
         );
-        $draft = $container->get(ApprovalDraftService::class)->create('Leave', $this->withReviewBranches($graph), $context);
+        $routedGraph = $this->withReviewBranches($graph);
+        $drafts = $container->get(ApprovalDraftService::class);
+        $draft = $drafts->create('Leave', $routedGraph, $context);
         $releases = $container->get(ApprovalReleaseService::class);
         $flow = $releases->publish($draft->definitionId, 1, $releases->preview($draft, 1), $context);
         $container->get(ApprovalBindingService::class)->activateRelease($type, '1.0.0', $flow->id, 0, 0, $context);
 
+        $drafts->save($draft->definitionId, 1, str_replace('Medical review', 'Changed branch label', $routedGraph), $context);
         $design['rows'][7][0]['settings']['columns'][4]['productOf'] = ['units', 'units'];
         $design['sections'][0]['title'] = 'Updated leave reason';
         $design['rows'][0][0]['settings']['options'][0]['label'] = 'Paid time off';
@@ -196,6 +199,16 @@ class ApprovalFormControllerTest extends TestCase
         $detail = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         static::assertEquals($values, $detail['form']);
         static::assertSame(['start', 'route', 'review'], array_column($detail['executions'], 'nodeId'));
+        $diagram = $detail['diagrams'][0];
+        $nodes = array_column($diagram['nodes'], null, 'id');
+        static::assertSame([$diagram['id']], array_values(array_unique(array_column($detail['executions'], 'diagramId'))));
+        static::assertSame(['id' => 'medical', 'label' => 'Medical review'], $nodes['route']['branches'][0]);
+        static::assertSame('sw-approval-flow.node.approval', $nodes['review']['labelSnippet']);
+        static::assertArrayHasKey('ordinary-review', $nodes);
+        static::assertArrayNotHasKey('config', $nodes['route']);
+        static::assertArrayNotHasKey('config', $nodes['review']);
+        static::assertContains('route-medical', $diagram['takenConnections']);
+        static::assertNotContains('route-fallback', $diagram['takenConnections']);
         foreach ([
             [[], 'missing-review'],
             [['category' => 'medical', 'medicalNotes' => 'Clinic appointment'], 'missing-review'],

@@ -73,6 +73,16 @@ export interface ApprovalDesignGraph {
     extensions: Record<string, ApprovalJsonValue>;
 }
 
+/** The published diagram and the editable document share the same canvas geometry. @private */
+export interface ApprovalCanvasGraph {
+    meta: Pick<ApprovalDesignGraph['meta'], 'editingMode'>;
+    nodes: Pick<ApprovalDesignGraph['nodes'][number], 'id' | 'type' | 'typeVersion' | 'position' | 'ports'>[];
+    connections: Pick<
+        ApprovalDesignGraph['connections'][number],
+        'id' | 'source' | 'sourcePort' | 'target' | 'targetPort'
+    >[];
+}
+
 /** @private */
 export interface ApprovalGraphDiagnostic {
     category: 'structure' | 'draft' | 'capability';

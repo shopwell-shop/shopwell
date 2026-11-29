@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import type { NodeMetadata, EdgeMetadata } from '@antv/x6';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
-import type { ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
+import type { ApprovalCanvasGraph } from '../../service/approval-flow-design.api.service';
 
 /** @private */
 export const APPROVAL_BRANCH_ROUTER = 'approval-flow-vertical-branch';
@@ -144,8 +144,8 @@ function branchRail(owner: string, origin: Point, cardY: number, taps: BranchTap
     return edges;
 }
 
-type DesignNode = ApprovalDesignGraph['nodes'][number];
-type Connection = ApprovalDesignGraph['connections'][number];
+type DesignNode = ApprovalCanvasGraph['nodes'][number];
+type Connection = ApprovalCanvasGraph['connections'][number];
 
 interface OutputLane {
     port: string;
@@ -154,7 +154,7 @@ interface OutputLane {
     width: number;
 }
 
-function branchLanes(document: ApprovalDesignGraph, views: Record<string, ApprovalNodeView>) {
+function branchLanes(document: ApprovalCanvasGraph, views: Record<string, ApprovalNodeView>) {
     const nodes = new Map(document.nodes.map((node) => [node.id, node]));
     const incoming = new Map<string, Connection[]>();
     const outgoing = new Map<string, Connection[]>();
@@ -209,7 +209,7 @@ interface RowEntry {
     cell: NodeMetadata;
 }
 
-function layoutRows(document: ApprovalDesignGraph, cells: Cells) {
+function layoutRows(document: ApprovalCanvasGraph, cells: Cells) {
     const rows = new Map<number, RowEntry[]>();
     document.nodes.forEach((node, index) => {
         const row = rows.get(node.position.y) ?? [];
@@ -244,7 +244,7 @@ function positionRow(row: RowEntry[], centers: Map<string, number[]>, y: number)
 /** Project ordered outputs and their owned paths without changing the saved graph. @private */
 export function layoutBranchRows(
     cells: Cells,
-    document: ApprovalDesignGraph,
+    document: ApprovalCanvasGraph,
     views: Record<string, ApprovalNodeView>,
 ): void {
     if (document.meta.editingMode !== 'oa' || !Object.values(views).some((view) => view.outputOrder?.length)) {

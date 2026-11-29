@@ -3,6 +3,7 @@ import ApiService from 'src/core/service/api.service';
 import type { HttpClient } from 'src/core/factory/http-client.types';
 import type { LoginService } from 'src/core/service/login.service';
 
+import type { ApprovalCanvasGraph } from './approval-flow-design.api.service';
 import type { PublishedSchema } from 'src/app/service/form-control-registry';
 
 /** @private */
@@ -51,6 +52,17 @@ export interface ApprovalRequest {
 }
 
 /** @private */
+export interface ApprovalDiagram extends ApprovalCanvasGraph {
+    id: string;
+    meta: ApprovalCanvasGraph['meta'] & { name: string };
+    nodes: (ApprovalCanvasGraph['nodes'][number] & {
+        labelSnippet: string | null;
+        branches: { id: string; label: string | null }[];
+    })[];
+    takenConnections: string[];
+}
+
+/** @private */
 export interface ApprovalDetail {
     request: ApprovalRequest;
     form: Record<string, FormValue>;
@@ -66,10 +78,12 @@ export interface ApprovalDetail {
         }
     >;
     participantNames: Record<string, string>;
+    diagrams: ApprovalDiagram[];
     executions: {
         id: string;
         nodeId: string;
         sequence: number;
+        diagramId: string;
         status: 'waiting' | 'awaiting_approval' | 'awaiting_signal' | 'completed' | 'cancelled';
         outcome: ApprovalOutcome | null;
     }[];

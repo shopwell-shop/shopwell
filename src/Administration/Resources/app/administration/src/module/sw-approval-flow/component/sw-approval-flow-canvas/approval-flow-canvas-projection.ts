@@ -1,8 +1,7 @@
 /** @sw-package framework */
 import type { EdgeMetadata, Graph, NodeMetadata, PointLike } from '@antv/x6';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
-import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
-import type { ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
+import type { ApprovalCanvasGraph } from '../../service/approval-flow-design.api.service';
 
 import { APPROVAL_BRANCH_ROUTER, layoutBranchRows } from './approval-branch-layout';
 
@@ -155,7 +154,7 @@ function stepAttributes(view: ApprovalNodeView, width: number): NodeMetadata['at
     };
 }
 
-function projectedPorts(node: ApprovalDesignNode, view: ApprovalNodeView, vertical: boolean) {
+function projectedPorts(node: ApprovalCanvasGraph['nodes'][number], view: ApprovalNodeView, vertical: boolean) {
     const branches = vertical ? view.outputOrder : undefined;
     return node.ports
         .filter((port) => port.direction !== 'output' || !branches?.includes(port.id))
@@ -163,7 +162,7 @@ function projectedPorts(node: ApprovalDesignNode, view: ApprovalNodeView, vertic
 }
 
 function projectNode(
-    node: ApprovalDesignNode,
+    node: ApprovalCanvasGraph['nodes'][number],
     view: ApprovalNodeView,
     vertical: boolean,
     actionLabel?: string,
@@ -319,7 +318,7 @@ export function branchBendPoints(source: PointLike, target: PointLike): PointLik
 // Branches retain their own connection ID and insertion tool up to the shared rail.
 function joinIncomingEdges(
     cells: { nodes: NodeMetadata[]; edges: EdgeMetadata[] },
-    connections: ApprovalDesignGraph['connections'],
+    connections: ApprovalCanvasGraph['connections'],
 ): void {
     const byCell = new Map(cells.nodes.map((node) => [String(node.id), node]));
     const incoming = new Map<string, { edge: EdgeMetadata; bottom: number }[]>();
@@ -389,7 +388,7 @@ function branchLabel(text: string, straight: boolean) {
 
 function outputLabel(
     view: ApprovalNodeView | undefined,
-    edge: ApprovalDesignGraph['connections'][number],
+    edge: ApprovalCanvasGraph['connections'][number],
     straight: boolean,
     vertical: boolean,
 ) {
@@ -422,7 +421,7 @@ function outputLabel(
 
 /** @private */
 export function projectGraph(
-    document: ApprovalDesignGraph,
+    document: ApprovalCanvasGraph,
     views: Record<string, ApprovalNodeView>,
     {
         addButton,

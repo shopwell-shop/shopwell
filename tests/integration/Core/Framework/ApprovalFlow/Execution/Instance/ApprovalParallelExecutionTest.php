@@ -20,6 +20,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Operation\ApprovalInstanceCom
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCompletionReason;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\CoreNodeType;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Registry\NodeTypeRegistry;
+use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
@@ -411,6 +412,11 @@ class ApprovalParallelExecutionTest extends TestCase
         static::assertEquals($receipt, $requests->start($request->getId(), $context));
         static::assertSame(2, $this->pendingTasks());
         static::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM approval_flow_execution_scope'));
+
+        $details = static::getContainer()->get(ApprovalRequestQuery::class)->detail($request->getId(), $context);
+        static::assertCount(1, $details['diagrams']);
+        static::assertEqualsCanonicalizing(['start-fork', 'fork-finance', 'fork-manager'], $details['diagrams'][0]['takenConnections']);
+        static::assertSame([$request->getInstanceId()], array_values(array_unique(array_column($details['executions'], 'diagramId'))));
     }
 
     #[DataProvider('guardedScopeWrites')]

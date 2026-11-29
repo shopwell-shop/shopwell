@@ -328,6 +328,8 @@ Internal progression preserves the caller Context; authorization belongs to its 
 Payment transfer submission starts the initial approval tasks through the internal request path.
 Personal request queries are available at `GET /api/_action/approval-flow/requests` (`view=todo|done|started`) and `GET /api/_action/approval-flow/requests/{requestId}` with `approval_flow:access`.
 Lists apply ownership before pagination; details restrict form fields to the participant's assigned nodes and include personal decision history.
+The request detail includes the published canvas geometry for the main flow and each invoked subflow, together with recorded connections and execution IDs scoped to their diagram.
+The Administration displays these diagrams on the read-only designer canvas and highlights progress from the request history.
 Assigned Administration reviewers can submit `approved` or `rejected` opinions at `POST /api/_action/approval-flow/instances/{instanceId}/tasks/{taskId}/decide` with `approval_flow_task:decide`.
 Provide a command ID and expected instance version; retry an uncertain response with the identical payload to retrieve the original receipt.
 The Administration `approval_flow.editor` mapping adds this decision privilege with a viewer dependency and exposes confirmed approve/reject actions for personal pending tasks.

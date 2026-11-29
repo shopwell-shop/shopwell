@@ -1,0 +1,106 @@
+/** @sw-package framework */
+import type { PropType } from 'vue';
+import type { ApprovalNodeView } from '../../designer/approval-designer.service';
+import type { ApprovalDetail, ApprovalDiagram } from '../../service/approval-flow.api.service';
+import template from './sw-approval-flow-progress.html.twig';
+import './sw-approval-flow-progress.scss';
+
+type ProgressStep = ApprovalDetail['executions'][number] & {
+    statusLabel: string;
+    current: boolean;
+    tasks: { id: string; name: string; status: string; statusLabel: string }[];
+};
+
+/** @private */
+export default Shopwell.Component.wrapComponentConfig({
+    template,
+    inject: ['approvalDesignerService'],
+    props: {
+        diagrams: { type: Array as PropType<ApprovalDiagram[]>, required: true },
+        steps: { type: Array as PropType<ProgressStep[]>, required: true },
+    },
+    data() {
+        return { diagramId: null as string | null, selectedNode: null as string | null };
+    },
+    computed: {
+        diagram() {
+            const active = this.steps.find((step) => step.current && step.tasks.some((task) => task.status === 'pending'));
+            return this.diagrams.find(({ id }) => id === (this.diagramId ?? active?.diagramId)) ?? this.diagrams[0];
+        },
+        visits() {
+            const visits = new Map<string, ProgressStep[]>();
+            for (const step of this.steps) {
+                if (step.diagramId === this.diagram?.id) {
+                    const group = visits.get(step.nodeId) ?? [];
+                    group.push(step);
+                    visits.set(step.nodeId, group);
+                }
+            }
+            return visits;
+        },
+        progress() {
+            const states = new Map<string, string>();
+            for (const [id, visits] of this.visits) {
+                const last = visits.find((visit) => visit.current) ?? visits[visits.length - 1];
+                states.set(id, last.current ? 'current' : last.outcome === 'rejected' ? 'rejected' : last.status);
+            }
+            return Object.fromEntries(states);
+        },
+        takenOutputs() {
+            const taken = new Set(this.diagram.takenConnections);
+            const outputs = new Map<string, string[]>();
+            for (const edge of this.diagram.connections) {
+                if (taken.has(edge.id)) {
+                    const ports = outputs.get(edge.source) ?? [];
+                    ports.push(edge.sourcePort);
+                    outputs.set(edge.source, ports);
+                }
+            }
+            return Object.fromEntries(outputs);
+        },
+        views() {
+            const views = new Map<string, ApprovalNodeView>();
+            for (const node of this.diagram.nodes) {
+                const key = `${node.type}@${node.typeVersion}`;
+                const presentation = this.approvalDesignerService.getNode(key);
+                const visits = this.visits.get(node.id) ?? [];
+                const step = visits.find((visit) => visit.current) ?? visits.at(-1);
+                const reviewers =
+                    step?.tasks.filter((task) => (step.current ? task.status === 'pending' : task.status !== 'cancelled')) ??
+                    [];
+                const names = reviewers.map((task) => task.name).join(this.$t('sw-approval-flow.detail.choiceSeparator'));
+                const view: ApprovalNodeView = {
+                    title: node.labelSnippet && this.$te(node.labelSnippet) ? this.$t(node.labelSnippet) : key,
+                    icon: presentation?.icon ?? presentation?.picker?.icon,
+                    shape: presentation?.shape,
+                    summary: step ? [names, step.statusLabel].filter(Boolean).join(' · ') : undefined,
+                };
+                if (node.branches.length) {
+                    view.outputOrder = node.branches.map(({ id }) => id);
+                    view.outputLabels = Object.fromEntries(
+                        node.branches.map(({ id, label }, index) => [
+                            id,
+                            label === null
+                                ? this.$t('sw-approval-flow.condition.fallback')
+                                : label || this.$t('sw-approval-flow.detail.numberedBranch', { number: index + 1 }),
+                        ]),
+                    );
+                }
+                views.set(node.id, view);
+            }
+            return Object.fromEntries(views);
+        },
+        tabs() {
+            return this.diagrams.map((diagram, index) => ({
+                name: diagram.id,
+                label: `${index + 1} · ${diagram.meta.name}`,
+            }));
+        },
+    },
+    methods: {
+        selectDiagram(id: string): void {
+            this.diagramId = id;
+            this.selectedNode = null;
+        },
+    },
+});

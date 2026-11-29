@@ -166,24 +166,10 @@
                     :title="$t('sw-approval-flow.detail.progress')"
                     position-identifier="sw-approval-flow-detail-progress"
                 >
-                    <ol class="sw-approval-flow-detail__steps">
-                        <li
-                            v-for="step in steps"
-                            :key="step.id"
-                        >
-                            <strong>{{ $t('sw-approval-flow.detail.step', { number: step.sequence }) }}</strong>
-                            <span>{{ $t(`sw-approval-flow.executionStatus.${step.status}`) }}</span>
-                            <ul v-if="step.tasks.length">
-                                <li
-                                    v-for="task in step.tasks"
-                                    :key="task.id"
-                                >
-                                    {{ personName(task.assigneeId) }} · {{ $t(`sw-approval-flow.taskStatus.${task.status}`) }}
-
-                                </li>
-                            </ul>
-                        </li>
-                    </ol>
+                    <sw-approval-flow-progress
+                        :diagrams="detail.diagrams"
+                        :steps="steps"
+                    />
                 </mt-card>
                 {% endblock %}
                 {% block sw_approval_flow_detail_decisions %}
