@@ -195,6 +195,7 @@ class PaymentTransferNotificationProcessorTest extends TestCase
             new MockClock(self::NOW),
             static::createStub(LoggerInterface::class),
             PaymentTransferReconcilerFixture::resultBooker($transferService),
+            PaymentTransferRulesFixture::registry(),
         );
 
         return new PaymentTransferNotificationProcessor(

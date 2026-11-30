@@ -11,7 +11,10 @@ use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopwell\Core\Framework\Log\Package;
@@ -51,6 +54,7 @@ use Shopwell\Core\System\StateMachine\Transition;
 use Shopwell\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopwell\Tests\Unit\Core\System\Payment\Account\_fixtures\PaymentAccountLockStub;
 use Shopwell\Tests\Unit\Core\System\Payment\NumberRangeFixture;
+use Shopwell\Tests\Unit\Core\System\Payment\Provider\Fixtures\PlatformProviders;
 use Shopwell\Tests\Unit\Core\System\Payment\Transfer\_fixtures\PaymentTransferReconcilerFixture;
 use Symfony\Component\Clock\MockClock;
 
@@ -396,27 +400,6 @@ class PaymentTransferReconcilerTest extends TestCase
     }
 
     /**
-     * The window decides which payouts are never asked about again: too narrow and a real payout is
-     * forgotten, too wide and a stuck one occupies a slot of every batch forever.
-     */
-    public function testTheBatchReachesBackThirtyDays(): void
-    {
-        $values = PaymentTransferReconciler::dueCriteriaValues(new \DateTimeImmutable(self::NOW));
-
-        static::assertSame(
-            [
-                PaymentTransferStates::STATE_SUBMITTED,
-                PaymentTransferStates::STATE_PROCESSING,
-                PaymentTransferStates::STATE_AWAITING_USER_CONFIRM,
-                PaymentTransferStates::STATE_SUCCEEDED,
-            ],
-            $values['states']
-        );
-        // thirty days before the clock, in the timezone of the clock
-        static::assertSame('2026-09-18T09:00:00+00:00', $values['createdAtFrom']->format(\DateTimeInterface::ATOM));
-    }
-
-    /**
      * The batch is the only thing that asks a payout nobody reported on, so what it selects - and what
      * it deliberately does not select - is the whole safety net.
      */
@@ -450,21 +433,21 @@ class PaymentTransferReconcilerTest extends TestCase
 
                 static::assertCount(2, $filters);
 
-                static::assertInstanceOf(EqualsAnyFilter::class, $filters[0]);
-                static::assertSame('statusId', $filters[0]->getField());
-                // `succeeded` is in here on purpose - stripe and alipay still turn it into a failure
-                static::assertSame(
-                    ['state-submitted', 'state-processing', 'state-awaiting_user_confirm', 'state-succeeded'],
-                    $filters[0]->getValue()
-                );
+                static::assertInstanceOf(OrFilter::class, $filters[0]);
+                [$open, $unconfirmed] = $filters[0]->getQueries();
+                static::assertInstanceOf(EqualsAnyFilter::class, $open);
+                static::assertSame('statusId', $open->getField());
+                static::assertSame(['state-submitted', 'state-processing', 'state-awaiting_user_confirm', 'state-succeeded'], $open->getValue());
+                static::assertInstanceOf(AndFilter::class, $unconfirmed);
+                static::assertEquals(new EqualsFilter('statusId', 'state-created'), $unconfirmed->getQueries()[0]);
+                static::assertEquals(new RangeFilter('submitAttempts', [RangeFilter::GT => 0]), $unconfirmed->getQueries()[1]);
+                static::assertEquals(new EqualsAnyFilter('provider', ['alipay', 'wechat']), $unconfirmed->getQueries()[2]);
 
-                // a payout that has been open forever must not occupy a slot of every batch
-                static::assertInstanceOf(RangeFilter::class, $filters[1]);
-                static::assertSame('createdAt', $filters[1]->getField());
-                static::assertSame(
-                    [RangeFilter::GTE => '2026-09-18 09:00:00.000'],
-                    $filters[1]->getParameters()
-                );
+                $window = [RangeFilter::GTE => '2026-09-18 09:00:00.000'];
+                static::assertEquals(new OrFilter([
+                    new RangeFilter('submittedAt', $window),
+                    new RangeFilter('createdAt', $window),
+                ]), $filters[1]);
 
                 // all three are read by reconcile(): without the state every row would look closed,
                 // without the app the credentials cannot be resolved, without the recipient alipay
@@ -487,7 +470,13 @@ class PaymentTransferReconcilerTest extends TestCase
             }))
             ->willReturn($this->transferResult());
 
-        $reconciler = $this->reconciler($transferRepository, $this->stateRepository());
+        $factory = PlatformProviders::factory();
+        $providers = new PaymentProviderRegistry([
+            $factory->create(PlatformProviders::alipay()),
+            $factory->create(PlatformProviders::wechat()),
+            PaymentTransferRulesFixture::registry()->get('stripe'),
+        ]);
+        $reconciler = $this->reconciler($transferRepository, providers: $providers);
 
         static::assertSame(0, $reconciler->reconcileDue(25));
     }
@@ -639,6 +628,7 @@ class PaymentTransferReconcilerTest extends TestCase
         ?PaymentTransferService $transferService = null,
         ?LoggerInterface $logger = null,
         string $lockedState = PaymentTransferStates::STATE_SUBMITTED,
+        ?PaymentProviderRegistry $providers = null,
     ): PaymentTransferReconciler {
         $transferService ??= $this->transferService();
 
@@ -650,6 +640,7 @@ class PaymentTransferReconcilerTest extends TestCase
             new MockClock(self::NOW),
             $logger ?? static::createStub(LoggerInterface::class),
             PaymentTransferReconcilerFixture::resultBooker($transferService, $lockedState),
+            $providers ?? PaymentTransferRulesFixture::registry(),
         );
     }
 
@@ -659,6 +650,7 @@ class PaymentTransferReconcilerTest extends TestCase
     private function stateRepository(string ...$states): EntityRepository
     {
         $states = $states === [] ? [
+            PaymentTransferStates::STATE_CREATED,
             PaymentTransferStates::STATE_SUBMITTED,
             PaymentTransferStates::STATE_PROCESSING,
             PaymentTransferStates::STATE_AWAITING_USER_CONFIRM,

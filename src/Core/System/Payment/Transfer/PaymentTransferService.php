@@ -207,7 +207,6 @@ final class PaymentTransferService
             'providerRef' => $providerRef,
             'providerStageRef' => $providerStageRef,
             'confirmPayload' => $this->confirmPayloadRow($confirmPayload),
-            'submittedAt' => $this->clock->now(),
             'failureReason' => null,
         ]], Context::createDefaultContext());
     }

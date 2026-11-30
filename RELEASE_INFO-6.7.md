@@ -7,6 +7,9 @@
 Providers that can query payouts by merchant transfer number can declare `supportsQueryByOutNo: true` in their `PaymentTransferRules`.
 A verified payout notification can then reconcile an attempted transfer even when the original response supplied no provider reference.
 Alipay and WeChat Pay enable this lookup.
+The scheduled task `payment.transfer.reconcile` also checks these payouts if no notification arrives.
+The 30-day lookup window includes the original payment attempt, even when approval delayed submission.
+The transfer's `submittedAt` records when the payment attempt was claimed.
 
 ### CSV exports escape values that start a formula
 

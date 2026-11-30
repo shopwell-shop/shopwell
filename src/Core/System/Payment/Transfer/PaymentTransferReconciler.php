@@ -8,8 +8,10 @@ use Shopwell\Core\Defaults;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopwell\Core\Framework\Log\Package;
@@ -23,8 +25,8 @@ use Shopwell\Core\System\Payment\Gateway\Request\TransferResult;
 use Shopwell\Core\System\Payment\PaymentException;
 use Shopwell\Core\System\Payment\Provider\Capability\PaymentCapability;
 use Shopwell\Core\System\Payment\Provider\Config\PaymentConfigResolver;
+use Shopwell\Core\System\Payment\Provider\PaymentProviderRegistry;
 use Shopwell\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateCollection;
-use Shopwell\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 
 /**
  * Asks the channel what became of a payout the platform is waiting for - the query side of the
@@ -46,14 +48,7 @@ final class PaymentTransferReconciler
     final public const STEP_MARK_RETURNED = 'mark_returned';
 
     /**
-     * How far back a batch looks.
-     *
-     * No channel can change the outcome of a payout after thirty days: paypal closes the unclaimed
-     * return window after 30 days, stripe reports a payout as failed within five business days,
-     * alipay's bank return window has passed long before, and wechat's confirmation window is 24
-     * hours. The bound is a liveness guard, not a performance tuning knob: without it a payout that
-     * is stuck in an open state forever occupies a slot of every batch, and younger payouts - the
-     * ones still worth asking about - would eventually never be reached.
+     * The scheduled lookup window starts with the payout attempt, which can follow a long approval.
      */
     private const MAX_AGE_DAYS = 30;
 
@@ -81,6 +76,7 @@ final class PaymentTransferReconciler
         private readonly ClockInterface $clock,
         private readonly LoggerInterface $logger,
         private readonly PaymentTransferResultBooker $resultBooker,
+        private readonly PaymentProviderRegistry $providers,
     ) {
     }
 
@@ -93,19 +89,14 @@ final class PaymentTransferReconciler
      */
     public function reconcileDue(int $limit = 100): int
     {
-        $due = self::dueCriteriaValues($this->clock->now());
+        $since = $this->clock->now()->modify(\sprintf('-%d days', self::MAX_AGE_DAYS))->format(Defaults::STORAGE_DATE_TIME_FORMAT);
 
         $criteria = new Criteria();
-        // only the payouts the channel may still move, and only those young enough for any channel to
-        // still move them - see MAX_AGE_DAYS
-        $criteria->addFilter(new EqualsAnyFilter('statusId', $this->openStateIds($due['states'])));
-        // a date range filter compares strings, so the clock is formatted the way the storage does
-        $criteria->addFilter(new RangeFilter('createdAt', [
-            RangeFilter::GTE => $due['createdAtFrom']->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        $criteria->addFilter($this->reconcilableTransfers());
+        $criteria->addFilter(new OrFilter([
+            new RangeFilter('submittedAt', [RangeFilter::GTE => $since]),
+            new RangeFilter('createdAt', [RangeFilter::GTE => $since]),
         ]));
-        // reconcile() reads the state name, the app and the recipient. Without the state the transfer
-        // is null and every payout would be skipped as "not open" - silently, which is why the
-        // association is not optional
         $criteria->addAssociation('statusMachineState');
         $criteria->addAssociation('paymentApp');
         $criteria->addAssociation('recipient');
@@ -117,10 +108,6 @@ final class PaymentTransferReconciler
 
         $asked = 0;
         foreach ($transfers as $transfer) {
-            if (!$transfer instanceof PaymentTransferEntity) {
-                continue;
-            }
-
             try {
                 $this->transferRepository->update([[
                     'id' => $transfer->id,
@@ -159,24 +146,6 @@ final class PaymentTransferReconciler
         }
 
         return $asked;
-    }
-
-    /**
-     * Which payouts a batch asks about: the states in which the channel may still change the outcome,
-     * and how far back the batch reaches.
-     *
-     * Pure on purpose: the window decides which payouts are never asked about again, and it has to be
-     * assertable without a database. Too narrow and real payouts are forgotten, too wide and a stuck
-     * one is asked forever.
-     *
-     * @return array{states: list<string>, createdAtFrom: \DateTimeImmutable}
-     */
-    public static function dueCriteriaValues(\DateTimeImmutable $now): array
-    {
-        return [
-            'states' => self::OPEN_STATES,
-            'createdAtFrom' => $now->modify(\sprintf('-%d days', self::MAX_AGE_DAYS)),
-        ];
     }
 
     /**
@@ -281,21 +250,35 @@ final class PaymentTransferReconciler
         };
     }
 
-    /**
-     * The ids of the states a batch asks about.
-     *
-     * A state machine that is missing one of them cannot be reconciled against safely: the missing
-     * state would simply never be selected, and its payouts would wait forever without a single log
-     * line - a broken installation has to say so instead.
-     *
-     * @param list<string> $states
-     *
-     * @throws PaymentException
-     *
-     * @return list<string>
-     */
-    private function openStateIds(array $states): array
+    private function reconcilableTransfers(): OrFilter
     {
+        $states = $this->stateIds();
+        $created = $states[PaymentTransferStates::STATE_CREATED];
+        unset($states[PaymentTransferStates::STATE_CREATED]);
+
+        $providers = [];
+        foreach ($this->providers->all() as $provider) {
+            if ($provider->transferRules?->supportsQueryByOutNo && $provider->supports(PaymentCapability::TRANSFER_QUERY)) {
+                $providers[] = $provider->technicalName;
+            }
+        }
+
+        return new OrFilter([
+            new EqualsAnyFilter('statusId', array_values($states)),
+            new AndFilter([
+                new EqualsFilter('statusId', $created),
+                new RangeFilter('submitAttempts', [RangeFilter::GT => 0]),
+                new EqualsAnyFilter('provider', $providers),
+            ]),
+        ]);
+    }
+
+    /**
+     * @return array<string, string> state ids indexed by technical name
+     */
+    private function stateIds(): array
+    {
+        $states = [...self::OPEN_STATES, PaymentTransferStates::STATE_CREATED];
         $criteria = new Criteria();
         $criteria->addFilter(
             new EqualsFilter('stateMachine.technicalName', PaymentTransferStates::STATE_MACHINE),
@@ -304,9 +287,7 @@ final class PaymentTransferReconciler
 
         $ids = [];
         foreach ($this->stateRepository->search($criteria, Context::createDefaultContext())->getEntities() as $state) {
-            if ($state instanceof StateMachineStateEntity) {
-                $ids[] = $state->getId();
-            }
+            $ids[$state->getTechnicalName()] = $state->getId();
         }
 
         if (\count($ids) !== \count($states)) {

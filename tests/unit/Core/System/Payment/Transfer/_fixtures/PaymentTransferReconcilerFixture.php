@@ -81,6 +81,7 @@ class PaymentTransferReconcilerFixture extends TestCase
             new MockClock('2026-10-18T09:00:00+00:00'),
             static::createStub(LoggerInterface::class),
             self::resultBooker($transferService),
+            $providers,
         );
     }
 

@@ -6,6 +6,8 @@ use Doctrine\DBAL\Connection;
 use Payum\Core\GatewayInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Clock\ClockInterface;
+use Psr\Log\NullLogger;
 use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
@@ -35,18 +37,19 @@ use Shopwell\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\System\Payment\App\PaymentAppEntity;
 use Shopwell\Core\System\Payment\App\PaymentCredentialCipher;
+use Shopwell\Core\System\Payment\Exception\PaymentGatewayException;
 use Shopwell\Core\System\Payment\Exception\PaymentTransferException;
 use Shopwell\Core\System\Payment\Gateway\PaymentGatewayFactory;
 use Shopwell\Core\System\Payment\Gateway\PaymentGatewayModel;
+use Shopwell\Core\System\Payment\Gateway\Request\PaymentTransferQuery;
 use Shopwell\Core\System\Payment\Gateway\Request\PaymentTransferRequest;
+use Shopwell\Core\System\Payment\Gateway\Request\TransferQueryResult;
 use Shopwell\Core\System\Payment\Gateway\Request\TransferResult;
-use Shopwell\Core\System\Payment\Notification\PaymentNotificationExtractorInterface;
-use Shopwell\Core\System\Payment\Product\PaymentInteraction;
-use Shopwell\Core\System\Payment\Product\PaymentProduct;
-use Shopwell\Core\System\Payment\Provider\Capability\PaymentCapability;
 use Shopwell\Core\System\Payment\Provider\Config\PaymentConfigResolver;
 use Shopwell\Core\System\Payment\Provider\PaymentProvider;
+use Shopwell\Core\System\Payment\Provider\PaymentProviderRegistry;
 use Shopwell\Core\System\Payment\Provider\ResolvedPaymentConfig;
+use Shopwell\Core\System\Payment\ScheduledTask\ReconcileOpenPaymentTransfersTaskHandler;
 use Shopwell\Core\System\Payment\Transfer\Api\PaymentTransferPresenter;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalException;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalRequestService;
@@ -54,8 +57,10 @@ use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalReques
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalResultHandler;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalService;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferEntity;
+use Shopwell\Core\System\Payment\Transfer\PaymentTransferReconciler;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferResultBooker;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferService;
+use Shopwell\Core\System\Payment\Transfer\PaymentTransferStates;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferSubmitter;
 use Shopwell\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Execution\Instance\_fixtures\ApprovalRuntimeFixture;
@@ -148,6 +153,80 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         static::assertSame(1, static::getContainer()->get(PaymentTransferService::class)->getById($this->transfer->id)->submitAttempts);
         $this->expectExceptionObject(PaymentTransferException::transferAlreadyFinalized($this->transfer->outNo, 'unknown'));
         $submitter->submit($app, $this->transfer);
+    }
+
+    public function testTheScheduledTaskSettlesALostSubmissionResponseWithoutANotification(): void
+    {
+        $kernel = static::getContainer();
+        $service = $kernel->get(PaymentTransferService::class);
+        $booker = $kernel->get(PaymentTransferResultBooker::class);
+        $approvals = $kernel->get(PaymentTransferApprovalService::class);
+        $result = $this->complete(ApprovalOutcome::Approved);
+        $kernel->get(PaymentTransferApprovalResultHandler::class)->handle($result, $this->request, Context::createDefaultContext());
+
+        // The application predates the query window, but Finance releases it today.
+        $this->connection->executeStatement('UPDATE payment_transfer SET created_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 40 DAY) WHERE id = ?', [Uuid::fromHexToBytes($this->transfer->id)]);
+        $unsubmitted = PaymentTransferApprovalFixture::create($kernel);
+        $unsupported = PaymentTransferApprovalFixture::create($kernel);
+        $this->connection->executeStatement('UPDATE payment_transfer SET provider = \'reference_only\', submit_attempts = 1 WHERE id = ?', [Uuid::fromHexToBytes($unsupported->id)]);
+
+        $requests = [];
+        $gateway = static::createStub(GatewayInterface::class);
+        $gateway->method('execute')->willReturnCallback(static function (PaymentTransferRequest|PaymentTransferQuery $request) use (&$requests): void {
+            $requests[] = [$request::class, $request->transfer->outNo];
+            if ($request instanceof PaymentTransferRequest) {
+                throw new \RuntimeException('Payout response timed out.');
+            }
+
+            $model = $request->getModel();
+            static::assertInstanceOf(PaymentGatewayModel::class, $model);
+            $model->offsetSet(PaymentGatewayModel::RESULT, \count($requests) === 2
+                ? new TransferQueryResult(TransferResult::STATE_UNKNOWN, '')
+                : new TransferQueryResult(TransferResult::STATE_SUCCEEDED, 'SUCCESS', 'payout-1'));
+        });
+        $resolver = $this->transferResolver($gateway);
+        $app = new PaymentAppEntity();
+        $app->id = $this->transfer->paymentAppId;
+        $submitter = new PaymentTransferSubmitter($resolver, $booker, $approvals);
+        try {
+            $submitter->submit($app, $this->transfer);
+            static::fail('The simulated payout timed out.');
+        } catch (PaymentGatewayException $exception) {
+            static::assertSame(PaymentGatewayException::GATEWAY_ERROR, $exception->getErrorCode());
+        }
+
+        $logger = new NullLogger();
+        $reconciler = new PaymentTransferReconciler(
+            $resolver,
+            $service,
+            $kernel->get('payment_transfer.repository'),
+            $kernel->get('state_machine_state.repository'),
+            $kernel->get(ClockInterface::class),
+            $logger,
+            $booker,
+            $kernel->get(PaymentProviderRegistry::class),
+        );
+        $task = new ReconcileOpenPaymentTransfersTaskHandler($kernel->get('scheduled_task.repository'), $logger, $reconciler);
+
+        $task->run();
+        $pending = $service->getById($this->transfer->id);
+        static::assertSame(PaymentTransferStates::STATE_CREATED, $pending->statusMachineState?->getTechnicalName());
+        static::assertNull($pending->providerRef);
+        static::assertNotNull($pending->submittedAt);
+
+        $task->run();
+        $settled = $service->getById($this->transfer->id);
+        static::assertSame(PaymentTransferStates::STATE_SUCCEEDED, $settled->statusMachineState?->getTechnicalName());
+        static::assertSame('payout-1', $settled->providerRef);
+        static::assertSame(1, $settled->submitAttempts);
+        static::assertEquals($pending->submittedAt, $settled->submittedAt);
+        static::assertSame([
+            [PaymentTransferRequest::class, $this->transfer->outNo],
+            [PaymentTransferQuery::class, $this->transfer->outNo],
+            [PaymentTransferQuery::class, $this->transfer->outNo],
+        ], $requests);
+        static::assertEquals($unsubmitted->getUpdatedAt(), $service->getById($unsubmitted->id)->getUpdatedAt());
+        static::assertEquals($unsupported->getUpdatedAt(), $service->getById($unsupported->id)->getUpdatedAt());
     }
 
     public function testPendingApprovalDoesNotClaimAnAttempt(): void
@@ -587,14 +666,28 @@ class PaymentTransferApprovalExecutionTest extends TestCase
 
     private function submitter(GatewayInterface $gateway): PaymentTransferSubmitter
     {
+        return new PaymentTransferSubmitter($this->transferResolver($gateway), static::getContainer()->get(PaymentTransferResultBooker::class), static::getContainer()->get(PaymentTransferApprovalService::class));
+    }
+
+    private function transferResolver(GatewayInterface $gateway): PaymentConfigResolver
+    {
         $factory = static::createStub(PaymentGatewayFactory::class);
         $factory->method('createForPayment')->willReturn($gateway);
-        $product = new PaymentProduct('alipay_h5', 'alipay', 'alipay', [PaymentInteraction::REDIRECT], 'Alipay');
-        $provider = new PaymentProvider('alipay', 'Alipay', [], ['alipay_h5' => $product], $factory, static::createStub(PaymentNotificationExtractorInterface::class), capabilities: [PaymentCapability::TRANSFER]);
+        $alipay = static::getContainer()->get(PaymentProviderRegistry::class)->get('alipay');
+        $provider = new PaymentProvider(
+            $alipay->technicalName,
+            $alipay->label,
+            $alipay->credentials,
+            $alipay->products,
+            $factory,
+            $alipay->notificationExtractor,
+            capabilities: $alipay->capabilities,
+            transferRules: $alipay->transferRules,
+        );
         $resolver = static::createStub(PaymentConfigResolver::class);
-        $resolver->method('resolveForTransfer')->willReturn(new ResolvedPaymentConfig($provider, $product, [], [], [], [], $this->transfer->accountId));
+        $resolver->method('resolveForTransfer')->willReturn(new ResolvedPaymentConfig($provider, $alipay->products['alipay_h5'], [], [], [], [], $this->transfer->accountId));
 
-        return new PaymentTransferSubmitter($resolver, static::getContainer()->get(PaymentTransferResultBooker::class), static::getContainer()->get(PaymentTransferApprovalService::class));
+        return $resolver;
     }
 
     private function submitTransfer(string $graph, int $bindingVersion = 0): void

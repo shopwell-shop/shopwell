@@ -409,9 +409,7 @@ class PaymentTransferServiceTest extends TestCase
         static::assertSame('tr_1A2B3C', $written['providerStageRef']);
         static::assertNull($written['confirmPayload']);
         static::assertArrayNotHasKey('submitAttempts', $written);
-        $submittedAt = $written['submittedAt'];
-        static::assertInstanceOf(\DateTimeImmutable::class, $submittedAt);
-        static::assertSame(self::NOW, $submittedAt->format(\DATE_ATOM));
+        static::assertArrayNotHasKey('submittedAt', $written);
     }
 
     /**

@@ -772,6 +772,7 @@ return static function (ContainerConfigurator $container): void {
             service(ClockInterface::class),
             service('logger'),
             service(PaymentTransferResultBooker::class),
+            service(PaymentProviderRegistry::class),
         ]);
 
     // the administration side of a payout: booking the intent (no channel involved), submitting it

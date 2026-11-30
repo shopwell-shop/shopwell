@@ -33,8 +33,9 @@ class ReconcileOpenPaymentTransfersTaskHandlerTest extends TestCase
             ->method('search')
             ->willReturn(new EntitySearchResult(
                 'state_machine_state',
-                4,
+                5,
                 new StateMachineStateCollection([
+                    PaymentTransferReconcilerFixture::state(PaymentTransferStates::STATE_CREATED),
                     PaymentTransferReconcilerFixture::state(PaymentTransferStates::STATE_SUBMITTED),
                     PaymentTransferReconcilerFixture::state(PaymentTransferStates::STATE_PROCESSING),
                     PaymentTransferReconcilerFixture::state(PaymentTransferStates::STATE_AWAITING_USER_CONFIRM),

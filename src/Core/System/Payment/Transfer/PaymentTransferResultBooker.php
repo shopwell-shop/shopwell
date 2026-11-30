@@ -46,7 +46,7 @@ final class PaymentTransferResultBooker
     {
         $this->connection->transactional(function () use ($transfer): void {
             $claimed = $this->connection->executeStatement(
-                'UPDATE payment_transfer SET submit_attempts = 1, updated_at = UTC_TIMESTAMP(3)
+                'UPDATE payment_transfer SET submit_attempts = 1, submitted_at = UTC_TIMESTAMP(3), updated_at = UTC_TIMESTAMP(3)
                  WHERE id = :id AND status_id = :statusId AND submit_attempts = 0',
                 ['id' => Uuid::fromHexToBytes($transfer->id), 'statusId' => Uuid::fromHexToBytes($transfer->statusId)],
                 ['id' => ParameterType::BINARY, 'statusId' => ParameterType::BINARY]
