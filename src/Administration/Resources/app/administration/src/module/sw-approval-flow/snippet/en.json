@@ -14,6 +14,8 @@
             "purpose": "Purpose"
         },
         "notification": {
+            "approved": "Your request was approved.",
+            "rejected": "Your request was rejected.",
             "assigned": "An approval is waiting for your review.",
             "overdue": "An approval task is overdue.",
             "taskUnavailable": "This task no longer requires your review."

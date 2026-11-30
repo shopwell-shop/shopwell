@@ -99,12 +99,14 @@ While a stored file is kept, the document also keeps its order version and confi
 The missing file is rendered from the current order.
 To get fresh files for an existing document, generate a new document instead of regenerating it.
 
-### Remind approvers when a task is overdue
+### Approval task and result notifications
 
 Approval nodes can define a time limit in minutes.
 Assigning a new approval task sends the assignee a private Administration notification, including after a transfer or when adding a reviewer.
 Assignment and default timeout notifications link to the specific task on the approval request.
 Plugins can register timeout handlers with the `approval_flow.timeout_policy` service tag.
+
+When a request is approved or rejected, its initiator receives a private notification linking to the completed request.
 
 ### Run two approval branches in parallel
 

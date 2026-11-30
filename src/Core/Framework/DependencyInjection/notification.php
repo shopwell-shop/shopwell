@@ -4,6 +4,7 @@ namespace Shopwell\Core\Framework\DependencyInjection;
 
 use Doctrine\DBAL\Connection;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskNotifier;
+use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultNotifier;
 use Shopwell\Core\Framework\Notification\Api\NotificationController;
 use Shopwell\Core\Framework\Notification\NotificationBulkEntityExtension;
 use Shopwell\Core\Framework\Notification\NotificationDefinition;
@@ -28,6 +29,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([service(Connection::class), service(NotificationService::class)])
         ->tag('kernel.event_subscriber')
         ->tag('approval_flow.timeout_policy', ['type' => ApprovalTaskNotifier::TYPE]);
+
+    $services->set(ApprovalResultNotifier::class)
+        ->args([service(Connection::class), service(NotificationService::class)])
+        ->tag('kernel.event_subscriber');
 
     $services->set(NotificationController::class)
         ->public()

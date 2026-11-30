@@ -3,6 +3,7 @@
 namespace Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Request;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
@@ -26,6 +27,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Notification\NotificationService;
 use Shopwell\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseHelper\TestUser;
@@ -78,8 +80,8 @@ class ApprovalRequestStartTest extends TestCase
         $bindings = $this->runtime->get(ApprovalBindingService::class);
         $bindings->save('payment:transfer', '1.0.0', $releaseId, 0, Context::createDefaultContext());
         $bindings->activate('payment:transfer', 1, 0, Context::createDefaultContext());
-        $source = new AdminApiSource(Uuid::randomHex());
-        $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create']);
+        $source = new AdminApiSource(TestUser::createNewTestUser($this->connection)->getUserId());
+        $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create', 'approval_flow:access']);
         $this->context = Context::createDefaultContext($source);
         $this->request = $this->requests->create(
             'payment:transfer',
@@ -179,6 +181,72 @@ class ApprovalRequestStartTest extends TestCase
         static::assertSame(3, $decision->aggregateVersion);
         static::assertSame('approved', $this->connection->fetchOne('SELECT status FROM approval_flow_task'));
         static::assertSame('completed', $this->connection->fetchOne('SELECT status FROM approval_flow_execution WHERE node_id = :node', ['node' => 'review']));
+    }
+
+    #[DataProvider('finalOutcomes')]
+    public function testOnlyTheInitiatorReceivesTheCommittedResultOnce(ApprovalOutcome $outcome, string $message): void
+    {
+        $started = $this->requests->start($this->request->getId(), $this->context);
+        $task = $this->connection->fetchAssociative('SELECT id, execution_id FROM approval_flow_task');
+        static::assertNotFalse($task);
+        $reviewer = new AdminApiSource($this->reviewerId);
+        $reviewer->setPermissions([ApprovalInstanceService::DECIDE_PRIVILEGE, 'approval_flow:access']);
+        $instances = $this->runtime->get(ApprovalInstanceService::class);
+        $decision = $instances->decide(
+            $started->instanceId,
+            Uuid::fromBytesToHex($task['id']),
+            Uuid::randomHex(),
+            $started->aggregateVersion,
+            $outcome,
+            'Reviewed.',
+            Context::createDefaultContext($reviewer),
+        );
+
+        $notifications = static::getContainer()->get(NotificationService::class);
+        $inbox = fn () => $notifications->getNotifications($this->context, 10, null)['notifications'];
+        static::assertCount(0, $inbox());
+
+        $executionId = Uuid::fromBytesToHex($task['execution_id']);
+        $commandId = Uuid::randomHex();
+        $finish = fn () => $instances->progress(
+            $started->instanceId,
+            $executionId,
+            $commandId,
+            $decision->aggregateVersion,
+            Context::createDefaultContext(),
+        );
+        $this->connection->beginTransaction();
+        try {
+            $finish();
+            static::assertCount(1, $inbox());
+        } finally {
+            $this->connection->rollBack();
+        }
+        static::assertCount(0, $inbox());
+
+        $completed = $finish();
+        static::assertSame($outcome, $completed->outcome);
+        static::assertEquals($completed, $finish());
+        $received = $inbox();
+        static::assertCount(1, $received);
+        $notice = $received->first();
+        static::assertNotNull($notice);
+        static::assertSame($message, $notice->getMessage());
+        static::assertSame($this->request->getInitiatorId(), $notice->getRecipientUserId());
+        static::assertEquals([[
+            'label' => 'Transfer approval',
+            'route' => ['name' => 'sw.approval.flow.detail', 'params' => ['id' => $this->request->getId()]],
+        ]], $notice->getActions());
+
+        $outsider = new AdminApiSource(Uuid::randomHex());
+        $outsider->setIsAdmin(true);
+        static::assertCount(0, $notifications->getNotifications(Context::createDefaultContext($outsider), 10, null)['notifications']);
+    }
+
+    public static function finalOutcomes(): iterable
+    {
+        yield 'approved request' => [ApprovalOutcome::Approved, 'sw-approval-flow.notification.approved'];
+        yield 'rejected request' => [ApprovalOutcome::Rejected, 'sw-approval-flow.notification.rejected'];
     }
 
     public function testUnknownRequestUsesTheStableNotFoundError(): void
