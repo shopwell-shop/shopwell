@@ -481,7 +481,8 @@ Raw actor JSON, command hashes, deployment content and Payment's private payout 
 These read responses do not authorize a decision or a payment.
 
 The initiator receives the original submitted form.
-Participants receive only explicit field grants from their actually assigned `core:approval@1.0.0` nodes in the frozen node plan; unspecified fields are hidden and explicit hidden rules win.
+Participants receive the field grants frozen for their assigned approval tasks, including tasks created by extension nodes that declare `requestApproval`.
+Unspecified fields are hidden and explicit hidden rules take precedence.
 This reads publication bytes without requiring retained executable artifacts or re-running the graph.
 Nested object paths retain their object shape and omit ungranted siblings; null, false, zero, empty maps and lists retain their JSON types.
 The current dot reference syntax cannot address property names containing literal dots.

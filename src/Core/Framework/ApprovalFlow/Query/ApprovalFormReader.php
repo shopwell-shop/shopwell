@@ -2,7 +2,7 @@
 
 namespace Shopwell\Core\Framework\ApprovalFlow\Query;
 
-use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\CoreNodeType;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\NodeEffectType;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalFieldConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\NodePlanCompiler;
 use Shopwell\Core\Framework\Form\LineItemTotal;
@@ -14,7 +14,7 @@ use Shopwell\Core\Framework\Log\Package;
  * @phpstan-import-type NodePlan from NodePlanCompiler
  *
  * @phpstan-type FieldRules object{fields: list<object{field: string, access: string}>}&\stdClass
- * @phpstan-type AssignedNodes array{nodePlanJson: string, nodeIds: list<string>}
+ * @phpstan-type AssignedNodes array{contractJson: string, nodePlanJson: string, nodeIds: list<string>}
  *
  * @internal
  */
@@ -28,7 +28,7 @@ class ApprovalFormReader
     {
         $rules = [];
         foreach ($assignmentsByRelease as $assignment) {
-            foreach ($this->fieldRules($assignment['nodePlanJson'], $assignment['nodeIds']) as $field => $allowed) {
+            foreach ($this->fieldRules($assignment) as $field => $allowed) {
                 $rules[$field] = ($rules[$field] ?? true) && $allowed;
             }
         }
@@ -75,24 +75,35 @@ class ApprovalFormReader
     }
 
     /**
-     * @param list<string> $assignedNodeIds
+     * @param AssignedNodes $assignment
      *
      * @return array<string, bool>
      */
-    private function fieldRules(string $nodePlanJson, array $assignedNodeIds): array
+    private function fieldRules(array $assignment): array
     {
+        /** @var object{nodeTypes: list<object{type: string, version: string, allowedEffects: list<string>}>} $contract */
+        $contract = json_decode($assignment['contractJson'], flags: \JSON_THROW_ON_ERROR);
+        $approvalTypes = [];
+        foreach ($contract->nodeTypes as $type) {
+            if (\in_array(NodeEffectType::RequestApproval->value, $type->allowedEffects, true)) {
+                $approvalTypes[$type->type . '@' . $type->version] = true;
+            }
+        }
+
+        $assigned = array_fill_keys($assignment['nodeIds'], true);
         /** @var NodePlan $plan */
-        $plan = json_decode($nodePlanJson, flags: \JSON_THROW_ON_ERROR);
+        $plan = json_decode($assignment['nodePlanJson'], flags: \JSON_THROW_ON_ERROR);
         $rules = [];
         foreach ($plan->nodes as $node) {
-            if (!\in_array($node->nodeId, $assignedNodeIds, true) || $node->type !== CoreNodeType::APPROVAL || $node->typeVersion !== '1.0.0') {
+            if (!isset($assigned[$node->nodeId], $approvalTypes[$node->type . '@' . $node->typeVersion])) {
                 continue;
             }
-            // These are immutable, validated publication bytes, not a new plugin configuration input.
+            // Creating an approval task requires the executor to use the published ApprovalNodeConfiguration.
             /** @var FieldRules $configuration */
             $configuration = $node->configuration;
             foreach ($configuration->fields as $field) {
-                $rules[$field->field] = ($rules[$field->field] ?? true) && $field->access !== ApprovalFieldConfiguration::HIDDEN;
+                $visible = \in_array($field->access, [ApprovalFieldConfiguration::READ_ONLY, ApprovalFieldConfiguration::EDITABLE], true);
+                $rules[$field->field] = ($rules[$field->field] ?? true) && $visible;
             }
         }
 

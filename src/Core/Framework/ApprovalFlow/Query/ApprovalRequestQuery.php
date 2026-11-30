@@ -202,7 +202,11 @@ class ApprovalRequestQuery
                 ];
                 if ($task->getAssigneeId() === $userId) {
                     $release = $releases[$diagramId];
-                    $assignments[$release->getId()]['nodePlanJson'] = $release->getNodePlanJson();
+                    $assignments[$release->getId()] ??= [
+                        'contractJson' => $release->getContractJson(),
+                        'nodePlanJson' => $release->getNodePlanJson(),
+                        'nodeIds' => [],
+                    ];
                     $assignments[$release->getId()]['nodeIds'][] = $execution->getNodeId();
                 }
             }

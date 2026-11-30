@@ -195,6 +195,7 @@ The design catalog exposes the property to editors, and publication checks that 
 
 The approval node editor lists fields from the selected business form schema.
 Designers can grant read-only access or explicitly hide fields for reviewers using the existing node field rules.
+Custom nodes that declare `requestApproval` and use `ApprovalNodeConfiguration` can grant reviewers access through the same frozen field rules.
 
 ### Call a published approval subflow
 

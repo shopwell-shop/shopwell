@@ -18,7 +18,10 @@ Request-level results are deduplicated, counted and paginated after applying own
 Only the initiator or a user with an assigned task may read a detail; unknown and unrelated IDs both return 404.
 There is no manager-wide visibility override in these personal routes.
 
-The initiator reads the original form; participants read explicit grants from their assigned `core:approval@1.0.0` nodes in the frozen node plan.
+The initiator reads the original form.
+Participants read field grants from the frozen node plan for their assigned approval tasks.
+An extension node declares `requestApproval` and compiles its field rules into `ApprovalNodeConfiguration`.
+The reader resolves the node’s exact type and version from that release’s frozen declarations.
 Unspecified fields are hidden, explicit hidden rules take priority, and unsupported nodes and versions grant no field access.
 Nested objects retain only visible branches; lists are atomic and are omitted when element rules would require unsupported projection.
 Literal dots in property names cannot be addressed by the current field reference syntax.

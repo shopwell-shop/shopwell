@@ -8,10 +8,20 @@ use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
+use Shopwell\Core\Framework\ApprovalFlow\Diagnostics\GraphDiagnostics;
+use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\ApprovalExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeLoader;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\NodeEffectType;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Specification\NodeTypeSpecification;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompiler;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalFieldConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalNodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestView;
+use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\Context;
@@ -27,6 +37,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
+ * @phpstan-import-type GraphPayload from GraphDiagnostics
+ *
  * @internal
  */
 #[Package('framework')]
@@ -198,6 +210,38 @@ class ApprovalRequestQueryTest extends TestCase
         static::assertArrayNotHasKey('businessRevision', $detail);
     }
 
+    public function testReviewerReadsFieldGrantsFromACustomApprovalAfterPublication(): void
+    {
+        $kernel = static::getContainer();
+        $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [LegalReviewCompiler::class, LegalReviewExecutor::class]);
+        $runtime = ApprovalRuntimeFixture::container($kernel, $manifest, static function (ContainerBuilder $container): void {
+            $container->register(LegalReviewLoader::class)->addTag('approval_flow.node_type_loader');
+            $container->register(LegalReviewCompiler::class)->addTag('approval_flow.node_compiler');
+            $container->register(LegalReviewExecutor::class)->addTag('approval_flow.node_executor');
+        });
+        /** @var GraphPayload $graph */
+        $graph = json_decode(GraphFixture::json(), flags: \JSON_THROW_ON_ERROR);
+        $graph->meta->formSchemaRef = 'urn:shopwell:form:transfer:1.0.0';
+        $graph->nodes[0]->config->businessType = 'approval:transfer';
+        $graph->nodes[1]->type = LegalReviewLoader::TYPE;
+        $graph->nodes[1]->config = (object) ['lawyer' => $this->reviewerId];
+        $context = Context::createDefaultContext();
+        $draft = $runtime->get(ApprovalDraftService::class)->create('Legal review', json_encode($graph, \JSON_THROW_ON_ERROR), $context);
+        $releases = $runtime->get(ApprovalReleaseService::class);
+        $release = $releases->publish($draft->definitionId, 1, $releases->preview($draft, 1), $context);
+        $runtime->get(ApprovalBindingService::class)->activateRelease('approval:transfer', '1.0.0', $release->id, 0, 0, $context);
+        $requests = $runtime->get(ApprovalRequestService::class);
+        $author = $this->context($this->authorId);
+        $request = $requests->create('approval:transfer', Uuid::randomHex(), 1, hash('sha256', 'legal'), '{"amount":900,"currency":"CNY","recipient":"Private","purpose":"Contract renewal"}', $author);
+        $requests->start($request->getId(), $author);
+
+        // The reader runs in the ordinary kernel, without the node extension.
+        $detail = $kernel->get(ApprovalRequestQuery::class)->detail($request->getId(), $this->context($this->reviewerId));
+        static::assertSame([$this->reviewerId], array_column($detail['tasks'], 'assigneeId'));
+        static::assertEquals((object) ['purpose' => 'Contract renewal'], $detail['form']);
+        static::assertSame(['form.purpose'], array_keys(get_object_vars($detail['formLabels'])));
+    }
+
     public function testOutsidersCannotReadARequestEvenWithItsIdentifier(): void
     {
         $this->expectExceptionObject(ApprovalFlowException::requestNotFound($this->request->getId()));
@@ -303,5 +347,64 @@ class ApprovalRequestQueryTest extends TestCase
         $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create', 'approval_flow_task:decide']);
 
         return Context::createDefaultContext($source);
+    }
+}
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+class LegalReviewLoader implements NodeTypeLoader
+{
+    public const TYPE = 'legal:review';
+
+    public function load(): array
+    {
+        return [new NodeTypeSpecification(
+            self::TYPE,
+            '1.0.0',
+            'legal.review',
+            self::class,
+            '{"$id":"urn:legal:review","type":"object","required":["lawyer"],"properties":{"lawyer":{"type":"string"}},"additionalProperties":false}',
+            ['in' => 'input', 'out' => 'output'],
+            [NodeEffectType::RequestApproval],
+        )];
+    }
+}
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+class LegalReviewCompiler implements NodeCompiler
+{
+    public function getTypes(): array
+    {
+        return [LegalReviewLoader::TYPE => ['1.0.0']];
+    }
+
+    public function compile(string $type, string $version, string $configurationJson): ApprovalNodeConfiguration
+    {
+        /** @var object{lawyer: string} $configuration */
+        $configuration = json_decode($configurationJson, flags: \JSON_THROW_ON_ERROR);
+
+        return new ApprovalNodeConfiguration(
+            [$configuration->lawyer],
+            ApprovalNodeConfiguration::SINGLE,
+            [new ApprovalFieldConfiguration('form.purpose', ApprovalFieldConfiguration::READ_ONLY, required: false)],
+            ApprovalNodeConfiguration::EMPTY_INCIDENT,
+        );
+    }
+}
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+class LegalReviewExecutor extends ApprovalExecutor
+{
+    public function getType(): string
+    {
+        return LegalReviewLoader::TYPE;
     }
 }

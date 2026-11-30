@@ -14,11 +14,13 @@ use Shopwell\Core\Framework\Log\Package;
 #[CoversClass(ApprovalFormReader::class)]
 class ApprovalFormReaderTest extends TestCase
 {
+    private const CONTRACT = '{"nodeTypes":[{"type":"core:approval","version":"1.0.0","allowedEffects":["requestApproval"]}]}';
+
     public function testOnlyGrantedFieldsAreReturnedAndJsonShapesRemainIntact(): void
     {
         $plan = '{"nodes":[{"nodeId":"review","type":"core:approval","typeVersion":"1.0.0","configuration":{"fields":[{"field":"form.amount","access":"readOnly"},{"field":"form.empty","access":"readOnly"},{"field":"form.items","access":"editable"},{"field":"form.secret","access":"hidden"}]}}]}';
 
-        $form = (new ApprovalFormReader())->read('{"amount":0,"empty":{},"items":[],"secret":"private","unspecified":false}', ['release' => ['nodePlanJson' => $plan, 'nodeIds' => ['review']]]);
+        $form = (new ApprovalFormReader())->read('{"amount":0,"empty":{},"items":[],"secret":"private","unspecified":false}', ['release' => ['contractJson' => self::CONTRACT, 'nodePlanJson' => $plan, 'nodeIds' => ['review']]]);
 
         static::assertSame('{"amount":0,"empty":{},"items":[]}', json_encode($form, \JSON_THROW_ON_ERROR));
     }
@@ -27,7 +29,7 @@ class ApprovalFormReaderTest extends TestCase
     {
         $plan = '{"nodes":[{"nodeId":"review","type":"core:approval","typeVersion":"1.0.0","configuration":{"fields":[{"field":"form.address.city","access":"readOnly"}]}}]}';
 
-        $form = (new ApprovalFormReader())->read('{"address":{"city":"Shanghai","street":"private"},"address.city":"another-secret"}', ['release' => ['nodePlanJson' => $plan, 'nodeIds' => ['review']]]);
+        $form = (new ApprovalFormReader())->read('{"address":{"city":"Shanghai","street":"private"},"address.city":"another-secret"}', ['release' => ['contractJson' => self::CONTRACT, 'nodePlanJson' => $plan, 'nodeIds' => ['review']]]);
 
         static::assertSame('{"address":{"city":"Shanghai"}}', json_encode($form, \JSON_THROW_ON_ERROR));
     }
@@ -36,7 +38,7 @@ class ApprovalFormReaderTest extends TestCase
     {
         $plan = '{"nodes":[{"nodeId":"review","type":"core:approval","typeVersion":"1.0.0","configuration":{"fields":[{"field":"form.address","access":"readOnly"},{"field":"form.address.street","access":"hidden"},{"field":"form.items","access":"readOnly"},{"field":"form.items.secret","access":"hidden"}]}}]}';
 
-        $form = (new ApprovalFormReader())->read('{"address":{"city":"Shanghai","street":"private"},"items":[{"secret":"private"}]}', ['release' => ['nodePlanJson' => $plan, 'nodeIds' => ['review']]]);
+        $form = (new ApprovalFormReader())->read('{"address":{"city":"Shanghai","street":"private"},"items":[{"secret":"private"}]}', ['release' => ['contractJson' => self::CONTRACT, 'nodePlanJson' => $plan, 'nodeIds' => ['review']]]);
 
         static::assertSame('{"address":{"city":"Shanghai"}}', json_encode($form, \JSON_THROW_ON_ERROR));
     }
@@ -45,7 +47,7 @@ class ApprovalFormReaderTest extends TestCase
     {
         $plan = '{"nodes":[{"nodeId":"review","type":"core:approval","typeVersion":"1.0.0","configuration":{"fields":[{"field":"form.address","access":"hidden"},{"field":"form.address.city","access":"readOnly"}]}}]}';
 
-        $form = (new ApprovalFormReader())->read('{"address":{"city":"Shanghai","street":"private"}}', ['release' => ['nodePlanJson' => $plan, 'nodeIds' => ['review']]]);
+        $form = (new ApprovalFormReader())->read('{"address":{"city":"Shanghai","street":"private"}}', ['release' => ['contractJson' => self::CONTRACT, 'nodePlanJson' => $plan, 'nodeIds' => ['review']]]);
 
         static::assertSame('{}', json_encode($form, \JSON_THROW_ON_ERROR));
     }
@@ -54,21 +56,50 @@ class ApprovalFormReaderTest extends TestCase
     {
         $plan = '{"nodes":[{"nodeId":"other","type":"core:approval","typeVersion":"1.0.0","configuration":{"fields":[{"field":"form.secret","access":"readOnly"}]}},{"nodeId":"custom","type":"finance:review","typeVersion":"1.0.0","configuration":{"fields":[{"field":"form.secret","access":"readOnly"}]}}]}';
 
-        static::assertSame('{}', json_encode((new ApprovalFormReader())->read('{"secret":"private"}', ['release' => ['nodePlanJson' => $plan, 'nodeIds' => ['custom']]]), \JSON_THROW_ON_ERROR));
+        static::assertSame('{}', json_encode((new ApprovalFormReader())->read('{"secret":"private"}', ['release' => ['contractJson' => self::CONTRACT, 'nodePlanJson' => $plan, 'nodeIds' => ['custom']]]), \JSON_THROW_ON_ERROR));
+    }
+
+    public function testOnlyTheDeclaredApprovalVersionCanGrantParticipantAccess(): void
+    {
+        $contract = '{"nodeTypes":[{"type":"legal:review","version":"1.0.0","allowedEffects":["advance"]},{"type":"legal:review","version":"2.0.0","allowedEffects":["requestApproval"]}]}';
+        $plan = '{"nodes":[{"nodeId":"route","type":"legal:review","typeVersion":"1.0.0","configuration":{"fields":[{"field":"form.internal","access":"readOnly"}]}},{"nodeId":"review","type":"legal:review","typeVersion":"2.0.0","configuration":{"fields":[{"field":"form.contract","access":"readOnly"},{"field":"form.unknown","access":"unsupported"}]}}]}';
+        $assignments = ['release' => ['contractJson' => $contract, 'nodePlanJson' => $plan, 'nodeIds' => ['route', 'review']]];
+
+        $form = (new ApprovalFormReader())->read('{"contract":"signed","internal":true,"unknown":true}', $assignments);
+
+        static::assertEquals((object) ['contract' => 'signed'], $form);
     }
 
     public function testAHiddenRuleIsNotOverriddenByAnotherAssignedNode(): void
     {
         $plan = '{"nodes":[{"nodeId":"first","type":"core:approval","typeVersion":"1.0.0","configuration":{"fields":[{"field":"form.secret","access":"hidden"}]}},{"nodeId":"second","type":"core:approval","typeVersion":"1.0.0","configuration":{"fields":[{"field":"form.secret","access":"readOnly"}]}}]}';
 
-        static::assertSame('{}', json_encode((new ApprovalFormReader())->read('{"secret":"private"}', ['release' => ['nodePlanJson' => $plan, 'nodeIds' => ['first', 'second']]]), \JSON_THROW_ON_ERROR));
+        static::assertSame('{}', json_encode((new ApprovalFormReader())->read('{"secret":"private"}', ['release' => ['contractJson' => self::CONTRACT, 'nodePlanJson' => $plan, 'nodeIds' => ['first', 'second']]]), \JSON_THROW_ON_ERROR));
+    }
+
+    public function testParentAndSubflowUseTheirOwnReleaseForTheSameNodeId(): void
+    {
+        $parent = '{"nodes":[{"nodeId":"review","type":"core:approval","typeVersion":"1.0.0","configuration":{"fields":[{"field":"form.amount","access":"readOnly"},{"field":"form.recipient","access":"hidden"}]}}]}';
+        $child = '{"nodes":[{"nodeId":"review","type":"legal:review","typeVersion":"2.0.0","configuration":{"fields":[{"field":"form.purpose","access":"readOnly"},{"field":"form.recipient","access":"readOnly"}]}}]}';
+        $assignments = [
+            'parent' => ['contractJson' => self::CONTRACT, 'nodePlanJson' => $parent, 'nodeIds' => ['review']],
+            'child' => [
+                'contractJson' => '{"nodeTypes":[{"type":"legal:review","version":"2.0.0","allowedEffects":["requestApproval"]}]}',
+                'nodePlanJson' => $child,
+                'nodeIds' => ['review'],
+            ],
+        ];
+
+        $form = (new ApprovalFormReader())->read('{"purpose":"Contract renewal","amount":100,"recipient":"Private"}', $assignments);
+
+        static::assertEquals((object) ['purpose' => 'Contract renewal', 'amount' => 100], $form);
     }
 
     public function testNumericObjectKeysDoNotBecomeArrayOffsets(): void
     {
         $plan = '{"nodes":[{"nodeId":"review","type":"core:approval","typeVersion":"1.0.0","configuration":{"fields":[{"field":"form.1","access":"readOnly"},{"field":"form.report.2026.amount","access":"readOnly"}]}}]}';
 
-        $form = (new ApprovalFormReader())->read('{"1":false,"secret":null,"report":{"2026":{"amount":100,"secret":true}}}', ['release' => ['nodePlanJson' => $plan, 'nodeIds' => ['review']]]);
+        $form = (new ApprovalFormReader())->read('{"1":false,"secret":null,"report":{"2026":{"amount":100,"secret":true}}}', ['release' => ['contractJson' => self::CONTRACT, 'nodePlanJson' => $plan, 'nodeIds' => ['review']]]);
 
         static::assertSame('{"1":false,"report":{"2026":{"amount":100}}}', json_encode($form, \JSON_THROW_ON_ERROR));
     }
