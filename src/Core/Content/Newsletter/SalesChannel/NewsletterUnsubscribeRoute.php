@@ -2,6 +2,7 @@
 
 namespace Shopwell\Core\Content\Newsletter\SalesChannel;
 
+use Shopwell\Core\Checkout\Customer\Service\EmailIdnConverter;
 use Shopwell\Core\Content\Newsletter\Aggregate\NewsletterRecipient\NewsletterRecipientCollection;
 use Shopwell\Core\Content\Newsletter\Aggregate\NewsletterRecipient\NewsletterRecipientEntity;
 use Shopwell\Core\Content\Newsletter\Event\NewsletterUnsubscribeEvent;
@@ -92,6 +93,8 @@ class NewsletterUnsubscribeRoute extends AbstractNewsletterUnsubscribeRoute
         if (($request = $this->requestStack->getMainRequest()) !== null && $request->getClientIp() !== null) {
             $this->rateLimiter->ensureAccepted(RateLimiter::NEWSLETTER_UNSUBSCRIBE_FORM, $request->getClientIp());
         }
+
+        EmailIdnConverter::encodeDataBag($dataBag);
 
         $data = $dataBag->only('email');
 

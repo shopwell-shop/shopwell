@@ -359,3 +359,9 @@ Its sync requests queue the indexing of the products they write, so extensions s
 
 `sw-order-user-card` was removed without replacement, as no Administration page used it anymore.
 The order pages show the customer data in `sw-order-general-info`, `sw-order-detail-details` and `sw-order-create-details-header`; move overrides of `sw-order-user-card` to these components.
+
+## Removed `sw-product-detail.loadLanguage()` and `languageCriteria`
+
+The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` were deprecated and are removed.
+The page no longer calls `loadLanguage()` on a language switch, because `Shopwell.Context.api.language` is already loaded at startup and on every language switch.
+Read `Shopwell.Context.api.language` instead, and watch `Shopwell.Context.api.languageId` to react to a language switch.

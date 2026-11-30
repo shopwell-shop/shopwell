@@ -186,6 +186,7 @@ use Shopwell\Storefront\Pagelet\Header\HeaderPageletLoader;
 use Shopwell\Storefront\Pagelet\Menu\Offcanvas\MenuOffcanvasPageletLoader;
 use Shopwell\Storefront\Pagelet\Newsletter\Account\NewsletterAccountPageletLoader;
 use Shopwell\Storefront\Pagelet\Wishlist\GuestWishlistPageletLoader;
+use Shopwell\Storefront\Resources\views\components\Sw\Grid\Container;
 use Shopwell\Storefront\Storybook\StorybookService;
 use Shopwell\Storefront\Theme\DatabaseSalesChannelThemeLoader;
 use Shopwell\Storefront\Theme\Mail\MailThemeConfigSubscriber;
@@ -409,6 +410,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('twig'),
         ]);
+
+    $services->set(Container::class)
+        ->args([service(UrlEncodingTwigFilter::class)])
+        ->autoconfigure(true);
 
     $services->set(UrlEncodingTwigFilter::class)
         ->tag('twig.extension');

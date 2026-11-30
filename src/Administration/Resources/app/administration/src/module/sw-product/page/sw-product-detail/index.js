@@ -498,7 +498,15 @@ export default {
             return this.repositoryFactory.create('language');
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed. The language auto-fetching service loads the content language.
+         */
         languageCriteria() {
+            Shopwell.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail.languageCriteria is deprecated. Read Shopwell.Context.api.language instead.',
+            );
+
             const criteria = new Criteria();
             criteria.setTotalCountMode(0);
             criteria.addAssociation('locale');
@@ -1160,7 +1168,12 @@ export default {
 
         onChangeLanguage(languageId) {
             Shopwell.Store.get('context').setApiLanguageId(languageId);
-            this.loadLanguage(languageId);
+
+            if (!Shopwell.Feature.isActive('V6_8_0_0')) {
+                Shopwell.Feature.silence('V6_8_0_0', () => {
+                    this.loadLanguage(languageId);
+                });
+            }
 
             this.initState();
         },
@@ -1524,7 +1537,15 @@ export default {
             return true;
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed. The language auto-fetching service loads the content language.
+         */
         async loadLanguage(newLanguageId) {
+            Shopwell.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-detail.loadLanguage() is deprecated. Read Shopwell.Context.api.language instead.',
+            );
+
             const language = await this.languageRepository.get(
                 newLanguageId,
                 { ...Shopwell.Context.api, inheritance: true },

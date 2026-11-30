@@ -868,6 +868,12 @@ When updating an Elasticsearch/OpenSearch mapping references an analyzer/normali
 
 ## Administration
 
+### Deprecated `sw-product-detail.loadLanguage()` and `languageCriteria`
+
+The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` are deprecated and will be removed in v6.8.0.
+`Shopwell.Context.api.language` is already loaded at startup and on every language switch, so the page stops calling `loadLanguage()` on a language switch with v6.8.0.
+Read `Shopwell.Context.api.language` instead, and watch `Shopwell.Context.api.languageId` to react to a language switch.
+
 ### Core popovers render with `mt-floating-ui` before 6.8
 
 `sw-context-button`, `sw-select-result-list` and `sw-multi-tag-select` render their popovers with `mt-floating-ui` instead of the deprecated `sw-popover`, also while `V6_8_0_0` is off.
@@ -1297,6 +1303,10 @@ Theme overrides of the notice templates should keep the link's `aria-label` and 
 
 
 ## API
+
+### Newsletter unsubscribe accepts internationalized domains
+
+`POST /store-api/newsletter/unsubscribe` now accepts the original Unicode-domain email address used to subscribe, so these recipients can unsubscribe through the Store API and Storefront form.
 
 ### Submit an employee approval form
 

@@ -102,6 +102,15 @@ Shopwell.Component.register(
  * @sw-package discovery
  */
 Shopwell.Component.register(
+    'sw-experience-studio-grid-editor',
+    () => import('./component/sw-experience-studio-grid-editor'),
+);
+
+/**
+ * @private
+ * @sw-package discovery
+ */
+Shopwell.Component.register(
     'sw-experience-studio-settings-fields',
     () => import('./component/sw-experience-studio-settings-fields'),
 );
