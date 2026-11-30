@@ -12,6 +12,7 @@ use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
+use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingStore;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTaskTimeoutRunner;
@@ -35,6 +36,7 @@ use Shopwell\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseHelper\TestUser;
 use Shopwell\Core\Framework\Uuid\Uuid;
+use Shopwell\Core\System\Payment\Api\Struct\PaymentTransferDraft;
 use Shopwell\Core\System\Payment\App\PaymentAppEntity;
 use Shopwell\Core\System\Payment\App\PaymentCredentialCipher;
 use Shopwell\Core\System\Payment\Exception\PaymentGatewayException;
@@ -51,11 +53,14 @@ use Shopwell\Core\System\Payment\Provider\PaymentProviderRegistry;
 use Shopwell\Core\System\Payment\Provider\ResolvedPaymentConfig;
 use Shopwell\Core\System\Payment\ScheduledTask\ReconcileOpenPaymentTransfersTaskHandler;
 use Shopwell\Core\System\Payment\Transfer\Api\PaymentTransferPresenter;
+use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalBooking;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalException;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalRequestService;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalRequestStore;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalResultHandler;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalService;
+use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalView;
+use Shopwell\Core\System\Payment\Transfer\PaymentTransferBooking;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferEntity;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferReconciler;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferResultBooker;
@@ -250,6 +255,70 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         ], $requests);
         static::assertEquals($unsubmitted->getUpdatedAt(), $service->getById($unsubmitted->id)->getUpdatedAt());
         static::assertEquals($unsupported->getUpdatedAt(), $service->getById($unsupported->id)->getUpdatedAt());
+    }
+
+    public function testApplicantCanCorrectTheRecipientAfterAConfirmedFailure(): void
+    {
+        $kernel = static::getContainer();
+        $system = Context::createDefaultContext();
+        $source = new AdminApiSource($this->reviewerId);
+        $source->setPermissions(['payment_transfer:create']);
+        $applicant = Context::createDefaultContext($source);
+        $transfers = $kernel->get(PaymentTransferService::class);
+        $view = $kernel->get(PaymentTransferApprovalView::class);
+        $result = $this->complete(ApprovalOutcome::Approved);
+        $kernel->get(PaymentTransferApprovalResultHandler::class)->handle($result, $this->request, $system);
+        $kernel->get(PaymentTransferResultBooker::class)->claim($this->transfer);
+        $attempted = $transfers->getById($this->transfer->id);
+        static::assertFalse($view->detail($attempted, $applicant)['canReapply']);
+
+        $transfers->markFailed($attempted, 'PAYEE_NOT_EXIST', 'Unknown recipient');
+        $failed = $transfers->getById($attempted->id);
+        static::assertTrue($view->detail($failed, $applicant)['canReapply']);
+        $kernel->get('payment_app_account.repository')->create([[
+            'paymentAppId' => $failed->paymentAppId, 'accountId' => $failed->accountId, 'enabled' => true, 'position' => 0,
+        ]], $system);
+        $kernel->get('payment_app_channel.repository')->create([[
+            'paymentAppId' => $failed->paymentAppId, 'channelTechnicalName' => $failed->channel, 'enabled' => true,
+        ]], $system);
+        $store = $kernel->get(PaymentTransferApprovalRequestStore::class);
+        $booking = new PaymentTransferApprovalBooking(
+            $this->connection,
+            $kernel->get(ApprovalBindingStore::class),
+            $kernel->get(PaymentTransferBooking::class),
+            $store,
+            new PaymentTransferApprovalRequestService($store, $this->runtime->get(ApprovalRequestService::class), $kernel->get(PaymentTransferPresenter::class)),
+            $transfers,
+        );
+        $draft = new PaymentTransferDraft(
+            paymentAppId: $failed->paymentAppId,
+            provider: $failed->provider,
+            channel: $failed->channel,
+            identityType: 'alipay_logon_id',
+            identityValue: 'corrected@example.test',
+            holderName: 'Corrected recipient',
+            amount: $failed->amount,
+            currency: $failed->currency,
+            outNo: 'corrected123',
+            accountId: $failed->accountId,
+        );
+        $replacement = $booking->reapply($failed->id, $draft, $applicant);
+        static::assertFalse($replacement['replayed']);
+        $new = $replacement['transfer'];
+        static::assertNotSame($failed->recipientId, $new->recipientId);
+        static::assertSame(0, $new->submitAttempts);
+        $approval = $view->detail($new, $applicant);
+        static::assertSame('pending', $approval['status']);
+        static::assertNotSame($this->request->getInstanceId(), $approval['instanceId']);
+        static::assertSame($failed->id, $approval['previousTransfer']['id']);
+
+        $retry = $booking->reapply($failed->id, $draft, $applicant);
+        static::assertTrue($retry['replayed']);
+        static::assertSame($new->id, $retry['transfer']->id);
+        $original = $transfers->getById($failed->id);
+        static::assertSame('PAYEE_NOT_EXIST', $original->failureCode);
+        static::assertSame($failed->recipientId, $original->recipientId);
+        static::assertSame(1, $original->submitAttempts);
     }
 
     public function testPendingApprovalDoesNotClaimAnAttempt(): void
@@ -719,7 +788,8 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         $system = Context::createDefaultContext();
         $releaseId = ApprovalRuntimeFixture::publish($kernel, $this->runtime, str_replace('finance-user', $this->reviewerId, $graph));
         $this->runtime->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $releaseId, $bindingVersion, $bindingVersion, $system);
-        $this->transfer = PaymentTransferApprovalFixture::create($kernel);
+        $credentials = $kernel->get(PaymentCredentialCipher::class)->encrypt(['app_id' => 'test-merchant']);
+        $this->transfer = PaymentTransferApprovalFixture::create($kernel, $credentials);
         $source = new AdminApiSource($this->reviewerId);
         $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create']);
         $service = new PaymentTransferApprovalRequestService(

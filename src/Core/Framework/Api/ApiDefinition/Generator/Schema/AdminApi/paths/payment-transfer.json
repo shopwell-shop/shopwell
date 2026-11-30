@@ -429,7 +429,7 @@
                     },
                     "canReapply": {
                       "type": "boolean",
-                      "description": "Original initiator may create a fresh request after rejection or cancellation, before any payment attempt."
+                      "description": "The original initiator may reapply after rejection or withdrawal before payout, or after the provider confirms that an approved payout failed."
                     },
                     "previousTransfer": {
                       "type": [
@@ -577,7 +577,7 @@
                     },
                     "canReapply": {
                       "type": "boolean",
-                      "description": "Original initiator may create a fresh request after rejection or cancellation, before any payment attempt."
+                      "description": "The original initiator may reapply after rejection or withdrawal before payout, or after the provider confirms that an approved payout failed."
                     },
                     "previousTransfer": {
                       "type": [
@@ -761,8 +761,8 @@
         "tags": [
           "Payment transfer"
         ],
-        "summary": "Edit and reapply a refused or withdrawn payout",
-        "description": "Only the original initiator with payment_transfer:create may reapply a rejected or withdrawn approval before any payment attempt. Approval Flow uses the currently active release and a new outNo. The original request is preserved and linked from the new one. Retries with the same outNo and original transfer return the same new transfer.",
+        "summary": "Create a revised transfer for fresh approval",
+        "description": "Only the original initiator with payment_transfer:create may reapply after rejection or withdrawal before any payment attempt, or after an approved payout attempt reaches the failed state. Approval Flow uses the currently active release and a new outNo. The original request is preserved and linked from the new one. Retries with the same outNo and original transfer return the same new transfer.",
         "operationId": "reapplyPaymentTransfer",
         "requestBody": {
           "required": true,

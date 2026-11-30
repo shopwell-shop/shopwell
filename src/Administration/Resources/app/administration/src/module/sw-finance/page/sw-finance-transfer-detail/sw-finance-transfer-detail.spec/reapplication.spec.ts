@@ -6,25 +6,29 @@ describe('transfer reapplication', () => {
         cleanupWrapper();
     });
 
-    it('opens the shared form for a withdrawn request and navigates to the replacement', async () => {
-        const { wrapper, routerPush } = await createWrapper(
-            transfer,
-            () => true,
-            {},
-            {
-                status: 'canceled',
-                canReapply: true,
-            },
-        );
+    it.each([
+        { state: 'canceled', approval: 'canceled', attempts: 0 },
+        { state: 'failed', approval: 'approved', attempts: 1 },
+    ] as const)(
+        'opens the shared form for a $state transfer and navigates to the new request',
+        async ({ state, approval, attempts }) => {
+            const { wrapper, routerPush } = await createWrapper(
+                { ...transfer, statusMachineState: { technicalName: state }, submitAttempts: attempts },
+                () => true,
+                {},
+                { status: approval, canReapply: true },
+            );
 
-        await wrapper.get('.sw-finance-transfer-detail__button-reapply').trigger('click');
+            expect(wrapper.find('.sw-finance-transfer-detail__button-submit').exists()).toBe(false);
+            await wrapper.get('.sw-finance-transfer-detail__button-reapply').trigger('click');
 
-        const modal = wrapper.getComponent({ name: 'sw-finance-transfer-create-modal' });
-        expect(modal.attributes('source-transfer-id')).toBe('transfer-1');
-        await wrapper.get('.reapply-created').trigger('click');
-        await flushPromises();
-        expect(routerPush).toHaveBeenCalledWith({ name: 'sw.finance.transferDetail', params: { id: 'new-transfer' } });
-    });
+            const modal = wrapper.getComponent({ name: 'sw-finance-transfer-create-modal' });
+            expect(modal.attributes('source-transfer-id')).toBe('transfer-1');
+            await wrapper.get('.reapply-created').trigger('click');
+            await flushPromises();
+            expect(routerPush).toHaveBeenCalledWith({ name: 'sw.finance.transferDetail', params: { id: 'new-transfer' } });
+        },
+    );
 
     it('links each reapplication to its transfer and shows its approval status', async () => {
         const { wrapper } = await createWrapper(

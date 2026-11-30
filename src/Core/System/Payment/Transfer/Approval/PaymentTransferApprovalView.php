@@ -3,7 +3,6 @@
 namespace Shopwell\Core\System\Payment\Transfer\Approval;
 
 use Shopwell\Core\Framework\Api\Context\AdminApiSource;
-use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
@@ -90,8 +89,7 @@ class PaymentTransferApprovalView
         $canAct = $source instanceof AdminApiSource
             && $source->getIntegrationId() === null
             && $source->getUserId() === $request->getInitiatorId()
-            && $context->isAllowed('payment_transfer:create')
-            && $transfer->submitAttempts === 0;
+            && $context->isAllowed('payment_transfer:create');
         $state = $transfer->statusMachineState?->getTechnicalName();
         $form = $context->isAllowed('payment_transfer:update')
             ? json_decode($request->getFormJson(), associative: true, flags: \JSON_THROW_ON_ERROR)
@@ -102,11 +100,9 @@ class PaymentTransferApprovalView
             'releaseId' => $release?->getId(),
             'releaseName' => $release?->getDefinition()?->getName(),
             'revision' => $release?->getDraftRevision(),
-            'canCancel' => $canAct && $state === PaymentTransferStates::STATE_CREATED && $instance?->getStatus() === ApprovalInstanceStatus::Running,
-            'canReapply' => $canAct && (
-                ($state === PaymentTransferStates::STATE_CREATED && $result?->outcome === ApprovalOutcome::Rejected)
-                || ($state === PaymentTransferStates::STATE_CANCELED && $instance?->getStatus() === ApprovalInstanceStatus::Withdrawn)
-            ),
+            'canCancel' => $canAct && $transfer->submitAttempts === 0
+                && $state === PaymentTransferStates::STATE_CREATED && $instance?->getStatus() === ApprovalInstanceStatus::Running,
+            'canReapply' => $canAct && PaymentTransferReapplication::isAvailable($transfer, $instance?->getStatus(), $result?->outcome),
             'previousTransfer' => $this->evidence->previousTransfer($transferId, $context),
             'reapplications' => $this->reapplications($transferId, $context),
             'recipientLabel' => $form['recipient'] ?? null,

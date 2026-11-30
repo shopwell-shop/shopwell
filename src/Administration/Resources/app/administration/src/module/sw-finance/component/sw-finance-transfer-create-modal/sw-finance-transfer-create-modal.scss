@@ -7,13 +7,20 @@
 
     &__group {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
         gap: var(--scale-size-16) var(--scale-size-24);
-        padding-bottom: var(--scale-size-24);
-        margin-bottom: var(--scale-size-24);
+        align-items: start;
+        padding-bottom: var(--scale-size-16);
+        margin-bottom: var(--scale-size-16);
         border-bottom: 1px solid var(--color-border-primary-default);
 
+        > :is(.mt-field, .mt-select, .mt-textarea) {
+            min-width: 0;
+            margin-bottom: 0;
+        }
+
         &:last-of-type {
+            padding-bottom: 0;
             border-bottom: 0;
             margin-bottom: 0;
         }
@@ -21,17 +28,20 @@
 
     &__group-title {
         grid-column: 1 / -1;
-        margin: 0 0 var(--scale-size-8);
+        margin: 0;
         font-size: var(--font-size-s);
         font-weight: var(--font-weight-semibold);
     }
 
     &__field-recipient,
-    &__no-recipients {
+    &__no-recipients,
+    &__field-note {
         grid-column: 1 / -1;
     }
 
-    &__field-note {
-        grid-column: 1 / -1;
+    &__footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--scale-size-8);
     }
 }

@@ -4,9 +4,7 @@ namespace Shopwell\Core\System\Payment\Transfer\Approval;
 
 use Doctrine\DBAL\Connection;
 use Shopwell\Core\Framework\Api\Context\AdminApiSource;
-use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingStore;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopwell\Core\Framework\Log\Package;
@@ -15,7 +13,6 @@ use Shopwell\Core\System\Payment\Api\Struct\PaymentTransferDraft;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferBooking;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferEntity;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferService;
-use Shopwell\Core\System\Payment\Transfer\PaymentTransferStates;
 
 /**
  * Books Administration transfers and starts their approval in the same transaction.
@@ -69,10 +66,7 @@ class PaymentTransferApprovalBooking
             }
 
             $previous = $this->transfers->getById($transferId);
-            $state = $previous->statusMachineState?->getTechnicalName();
-            $withdrawn = $state === PaymentTransferStates::STATE_CANCELED && $approval['status'] === ApprovalInstanceStatus::Withdrawn;
-            $rejected = $state === PaymentTransferStates::STATE_CREATED && $approval['outcome'] === ApprovalOutcome::Rejected;
-            if ($previous->submitAttempts !== 0 || (!$withdrawn && !$rejected)) {
+            if (!PaymentTransferReapplication::isAvailable($previous, $approval['status'], $approval['outcome'])) {
                 throw PaymentTransferApprovalException::blocked('reapplication_unavailable');
             }
 

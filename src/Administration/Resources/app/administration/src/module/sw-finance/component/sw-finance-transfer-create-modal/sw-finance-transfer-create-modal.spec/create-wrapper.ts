@@ -119,10 +119,11 @@ export async function createWrapper(
         props,
         global: {
             stubs: {
-                'sw-modal': {
+                'mt-modal-root': {
                     template:
-                        '<div><slot></slot><slot name="modal-footer"></slot><button class="modal-close" @click="$emit(\'modal-close\')">Close</button></div>',
+                        '<div><slot></slot><button class="modal-close" @click="$emit(\'change\', false)">Close</button></div>',
                 },
+                'mt-modal': { template: '<div><slot></slot><slot name="footer"></slot></div>' },
                 'sw-loader': true,
                 'mt-banner': { template: '<div><slot></slot></div>' },
                 'mt-select': selectStub,
