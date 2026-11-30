@@ -1,0 +1,28 @@
+{% block sw_approval_flow_destination_modal %}
+<mt-modal-root :is-open="true" @change="!$event && close()">
+    <mt-modal width="s" :title="$t('sw-approval-flow.designer.changeDestination')" :subtitle="currentRoute">
+        <div class="sw-approval-flow-destination-modal">
+            <mt-search
+                v-if="options.length > 6 || searchTerm"
+                v-model="searchTerm"
+                size="small"
+                :placeholder="$t('sw-approval-flow.designer.searchNodes')"
+            />
+            <mt-button
+                v-for="option in filteredOptions"
+                :key="option.value"
+                variant="tertiary"
+                class="sw-approval-flow-destination-modal__option"
+                @click="choose(option)"
+            >
+                <mt-icon :name="nodeViews[option.target]?.icon ?? 'regular-square'" size="18px" decorative />
+                {{ option.label }}
+            </mt-button>
+            <span v-if="!filteredOptions.length" role="status">{{ $t('sw-approval-flow.designer.noMatchingNodes') }}</span>
+        </div>
+        <template #footer>
+            <mt-button variant="secondary" @click="close">{{ $t('global.default.cancel') }}</mt-button>
+        </template>
+    </mt-modal>
+</mt-modal-root>
+{% endblock %}

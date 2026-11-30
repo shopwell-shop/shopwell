@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import type { CanvasEditorState, CanvasExtensionContext } from 'src/core/canvas-editor/canvas-extension.types';
 import type ApprovalDesignerService from './approval-designer.service';
 import type { ApprovalDesignGraph } from '../approval-flow-design.types';
 import { APPROVAL_NODE_STEP } from './approval-editing.extension';
@@ -7,6 +8,7 @@ import type { ApprovalDesignConnection, ApprovalDesignNode } from './approval-ed
 
 /** @private */
 export const RECONNECT = 'approval:reconnect';
+const CHANGE_DESTINATION = 'approval:change-destination';
 type Reconnect = ApprovalDestination & { connectionId: string };
 
 // An occupied single input may be widened only for alternative outputs of the same decision.
@@ -100,12 +102,52 @@ export function reconnectTargets(
     );
 }
 
+function registerDestinationPicker(
+    { commands, ui }: CanvasExtensionContext<ApprovalDesignGraph>,
+    designer: ApprovalDesignerService,
+): void {
+    function canChange({ document, canEdit }: CanvasEditorState<ApprovalDesignGraph>, connectionId: unknown): boolean {
+        if (!canEdit) {
+            return false;
+        }
+        const edge = document.connections.find(({ id }) => id === connectionId);
+        return !!edge && reconnectTargets(document, edge, designer).length > 0;
+    }
+
+    ui.registerComponent({
+        name: CHANGE_DESTINATION,
+        position: 'dialog',
+        component: 'sw-approval-flow-destination-modal',
+        when: ({ canEdit }) => canEdit,
+    });
+    ui.registerAction({
+        name: CHANGE_DESTINATION,
+        position: 'edge-menu',
+        command: CHANGE_DESTINATION,
+        labelKey: 'sw-approval-flow.designer.changeDestination',
+        icon: 'regular-turn-right',
+        order: 10,
+        payload: (_state, { connectionId }) => connectionId,
+        when: (state, { connectionId }) => canChange(state, connectionId),
+    });
+    commands.register({
+        name: CHANGE_DESTINATION,
+        mutatesDocument: false,
+        canExecute: canChange,
+        execute(document, connectionId, context) {
+            context.ui.openDialog(CHANGE_DESTINATION, { connectionId });
+            return document;
+        },
+    });
+}
+
 /** @private */
 export function registerApprovalReconnect(designer: ApprovalDesignerService): void {
     designer.registerExtension({
         name: RECONNECT,
-        setup({ commands }) {
-            commands.register({
+        setup(context) {
+            registerDestinationPicker(context, designer);
+            context.commands.register({
                 name: RECONNECT,
                 canExecute: ({ document }, payload) => {
                     const edit = payload as Reconnect;

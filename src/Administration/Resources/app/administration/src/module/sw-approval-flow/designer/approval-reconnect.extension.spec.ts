@@ -91,6 +91,35 @@ function setup() {
 }
 
 describe('changing the next step of an approval connection', () => {
+    it('offers the connection action only for an editable edge with an alternative', () => {
+        const { designer, graph, selected } = setup();
+        const session = designer.createSession(graph, {});
+        const target = { connectionId: selected.id };
+        const action = 'approval:change-destination';
+
+        expect(session.actions('edge-menu', target).map(({ name }) => name)).toContain(action);
+        expect(session.runAction(action, target)).toBe(true);
+        expect(session.activeDialog).toMatchObject({
+            component: { component: 'sw-approval-flow-destination-modal' },
+            props: target,
+        });
+        session.context.ui.closeDialog();
+        expect(session.getState().canUndo).toBe(false);
+
+        expect(session.getState().document).toEqual(graph);
+
+        // A serial edge has nowhere else to go when the downstream inputs are occupied.
+        const serial = { ...graph, nodes: [graph.nodes[1], graph.nodes[3]], connections: [selected] };
+        const single = designer.createSession(serial, {});
+        const viewer = designer.createSession(graph, { canEdit: () => false });
+        for (const unavailable of [single, viewer]) {
+            expect(unavailable.actions('edge-menu', target).map(({ name }) => name)).not.toContain(action);
+            expect(unavailable.runAction(action, target)).toBe(false);
+            expect(unavailable.execute(action, selected.id)).toBe(false);
+            expect(unavailable.activeDialog).toBeNull();
+        }
+    });
+
     it('widens an exclusive sibling input and restores the exact draft in one undo', () => {
         const { designer, graph, selected, edit, finance } = setup();
         const session = designer.createSession(graph, {});

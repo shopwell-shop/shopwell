@@ -93,7 +93,31 @@ export function useApprovalEditorSession() {
         graph.value?.connections.find((edge) => edge.id === state.value?.selection.connectionId),
     );
 
+    const edgeActionIds = computed(() => {
+        const editor = session.value;
+        if (!state.value || !editor) {
+            return [];
+        }
+
+        // Adjacent connections often share an action. Only resolve the full menu if that action is unavailable here.
+        let availableAction: string | undefined;
+        return state.value.document.connections
+            .filter(({ id }) => {
+                const target = { connectionId: id };
+                if (availableAction && editor.canRunAction(availableAction, target)) {
+                    return true;
+                }
+
+                availableAction = editor
+                    .actions('edge-menu', target)
+                    .find((action) => editor.canRunAction(action.name, target))?.name;
+                return availableAction !== undefined;
+            })
+            .map(({ id }) => id);
+    });
+
     return {
+        edgeActionIds,
         selectedEdge,
         editorSession: session,
         editorState: state,

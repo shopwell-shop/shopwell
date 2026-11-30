@@ -192,19 +192,6 @@ export default Shopwell.Component.wrapComponentConfig({
                 .filter(({ id }) => session.actions('node-menu', { nodeId: id }).length > 0)
                 .map(({ id }) => id);
         },
-        edgeActionIds(): string[] {
-            const session = this.editorSession;
-            if (!this.editorState || !session) {
-                return [];
-            }
-
-            return this.editorState.document.connections
-                .filter(({ id }) => {
-                    const target = { connectionId: id };
-                    return session.actions('edge-menu', target).some((action) => session.canRunAction(action.name, target));
-                })
-                .map(({ id }) => id);
-        },
         canvasActions() {
             const menu = this.canvasMenu;
             if (!menu || menu.kind === 'insert' || !this.editorState || !this.editorSession) {

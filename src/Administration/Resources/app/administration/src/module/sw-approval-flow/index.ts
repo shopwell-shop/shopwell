@@ -134,6 +134,11 @@ Shopwell.Component.register(
     () => import('./component/sw-approval-flow-connection-settings'),
 );
 /** @private */
+Shopwell.Component.register(
+    'sw-approval-flow-destination-modal',
+    () => import('./component/sw-approval-flow-destination-modal'),
+);
+/** @private */
 Shopwell.Component.register('sw-approval-flow-column-sum', () => import('./component/sw-approval-flow-column-sum'));
 
 /** @private */

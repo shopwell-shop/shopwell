@@ -40,7 +40,6 @@ computed
   canEdit: boolean  [private]
   canvasActions: any  [private]
   diagnostics: ApprovalGraphDiagnostic[]  [private]
-  edgeActionIds: string[]  [private]
   insertionOptions: any  [private]
   nodeActionIds: string[]  [private]
   nodeOptions: NodeOption[]  [private]

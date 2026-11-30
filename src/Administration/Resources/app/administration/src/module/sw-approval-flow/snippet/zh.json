@@ -359,6 +359,7 @@
             "removeNode": "删除节点",
             "connectionSettings": "连线设置",
             "connectionSource": "起点",
+            "changeDestination": "更改下一节点",
             "nextNode": "下一步",
             "connectionActions": "连线操作",
             "removeConnection": "删除连线",

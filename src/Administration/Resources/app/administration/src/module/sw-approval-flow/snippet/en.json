@@ -359,6 +359,7 @@
             "removeNode": "Remove node",
             "connectionSettings": "Connection settings",
             "connectionSource": "From",
+            "changeDestination": "Change next step",
             "nextNode": "Next step",
             "connectionActions": "Connection actions",
             "removeConnection": "Remove connection",
