@@ -289,6 +289,7 @@
                     "typeVersion",
                     "position",
                     "ports",
+                    "name",
                     "labelSnippet",
                     "branches"
                 ],
@@ -355,6 +356,10 @@
                                 }
                             }
                         }
+                    },
+                    "name": {
+                        "type": ["string", "null"],
+                        "description": "Node name from this diagram’s published version, or null for an unnamed node."
                     },
                     "labelSnippet": {
                         "type": [

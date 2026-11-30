@@ -309,6 +309,7 @@
             "end": "End"
         },
         "designer": {
+            "nodeName": "Node name",
             "timeoutMinutes": "Approval time limit (minutes)",
             "timeoutHelp": "Use 0 for no limit.",
             "subflowRelease": "Published version",

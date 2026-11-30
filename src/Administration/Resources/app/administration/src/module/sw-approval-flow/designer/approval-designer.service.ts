@@ -188,10 +188,10 @@ export default class ApprovalDesignerService {
                 assigneeNames,
             );
             views.set(node.id, {
-                title: translate(types.get(key)?.labelSnippet ?? key) ?? key,
                 icon: presentation?.icon ?? presentation?.picker?.icon,
                 shape: presentation?.shape,
                 ...view,
+                title: node.name ?? view?.title ?? translate(types.get(key)?.labelSnippet ?? key) ?? key,
             });
         }
         return Object.fromEntries(views);

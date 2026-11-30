@@ -390,6 +390,12 @@
                 "sw_approval_flow_list_content"
             ]
         },
+        "sw-approval-flow-node-name": {
+            "file": "module/sw-approval-flow/component/sw-approval-flow-node-name",
+            "visibility": "private",
+            "extends": null,
+            "blocks": []
+        },
         "sw-approval-flow-node-picker": {
             "file": "module/sw-approval-flow/component/sw-approval-flow-node-picker",
             "visibility": "private",

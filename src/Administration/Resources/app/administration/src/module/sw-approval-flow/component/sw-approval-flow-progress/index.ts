@@ -72,7 +72,7 @@ export default Shopwell.Component.wrapComponentConfig({
                     ) ?? [];
                 const names = reviewers.map((task) => task.name).join(this.$t('sw-approval-flow.detail.choiceSeparator'));
                 const view: ApprovalNodeView = {
-                    title: node.labelSnippet && this.$te(node.labelSnippet) ? this.$t(node.labelSnippet) : key,
+                    title: this.nodeTitle(node),
                     icon: presentation?.icon ?? presentation?.picker?.icon,
                     shape: presentation?.shape,
                     summary: step ? [names, step.statusLabel].filter(Boolean).join(' · ') : undefined,
@@ -100,6 +100,14 @@ export default Shopwell.Component.wrapComponentConfig({
         },
     },
     methods: {
+        nodeTitle(node: ApprovalDiagram['nodes'][number]): string {
+            if (node.name) {
+                return node.name;
+            }
+            return node.labelSnippet && this.$te(node.labelSnippet)
+                ? this.$t(node.labelSnippet)
+                : `${node.type}@${node.typeVersion}`;
+        },
         selectDiagram(id: string): void {
             this.diagramId = id;
             this.selectedNode = null;

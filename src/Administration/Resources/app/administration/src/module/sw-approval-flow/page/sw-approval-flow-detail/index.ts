@@ -89,6 +89,12 @@ export default Shopwell.Component.wrapComponentConfig({
             if (!this.detail || this.detail.request.status !== 'running' || !this.acl.can('approval_flow.editor')) {
                 return [];
             }
+            const namesByDiagram = new Map(
+                this.detail.diagrams.map((diagram) => [
+                    diagram.id,
+                    new Map(diagram.nodes.map((node) => [node.id, node.name])),
+                ]),
+            );
             return this.steps.flatMap((step) =>
                 step.tasks
                     .filter(
@@ -99,7 +105,9 @@ export default Shopwell.Component.wrapComponentConfig({
                     )
                     .map((task) => ({
                         id: task.id,
-                        sequence: step.sequence,
+                        label:
+                            namesByDiagram.get(step.diagramId)?.get(step.nodeId) ??
+                            this.$t('sw-approval-flow.detail.step', { number: step.sequence }),
                         dueAt: task.dueAt,
                         isAdditionalReview: task.blockedTaskId !== null || task.afterTaskId !== null,
                     })),

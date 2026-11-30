@@ -77,6 +77,7 @@ export interface ApprovalDiagram extends ApprovalCanvasGraph {
     id: string;
     meta: ApprovalCanvasGraph['meta'] & { name: string };
     nodes: (ApprovalCanvasGraph['nodes'][number] & {
+        name: string | null;
         labelSnippet: string | null;
         branches: { id: string; label: string | null }[];
     })[];

@@ -2,6 +2,7 @@
 import { flushPromises } from '@vue/test-utils';
 import type { CanvasExtension } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalNodeInsertion } from '../../../designer/approval-designer.service';
+import { approvalNodeNameExtension } from '../../../designer/approval-node-name.extension';
 import { registerConditionNode } from '../../../designer/approval-condition.extension';
 import ApprovalDesignerService from '../../../designer/approval-designer.service';
 import type { ApprovalDesignGraph, ApprovalGraphDiagnostic } from '../../../approval-flow-design.types';
@@ -20,6 +21,50 @@ function buttonWithLabel(wrapper: Awaited<ReturnType<typeof createWrapper>>['wra
 }
 
 describe('approval flow designer', () => {
+    it('saves node names through the editor and restores the default title when cleared', async () => {
+        const { wrapper, saveDraft } = await createWrapper(true, connectedGraph(), [], approvalNodeNameExtension);
+        saveDraft.mockResolvedValue({ definitionId, revision: 4, graphJson: '', diagnostics: [] });
+        await wrapper.get('.select-approval').trigger('click');
+        const input = wrapper.get('input[aria-label="sw-approval-flow.designer.nodeName"]');
+        await input.setValue('Finance review');
+        expect(wrapper.get('.sw-approval-flow-designer__settings-header h3').text()).toBe('Finance review');
+        await buttonWithLabel(wrapper, 'save').trigger('click');
+        await flushPromises();
+        const saved = JSON.parse(saveDraft.mock.calls[0][2]) as ApprovalDesignGraph;
+        expect(saved.nodes.find((node) => node.id === 'approval')?.name).toBe('Finance review');
+
+        await input.setValue('');
+        await buttonWithLabel(wrapper, 'save').trigger('click');
+        await flushPromises();
+        const cleared = JSON.parse(saveDraft.mock.calls[1][2]) as ApprovalDesignGraph;
+        expect(cleared.nodes.find((node) => node.id === 'approval')).not.toHaveProperty('name');
+        await buttonWithLabel(wrapper, 'undo').trigger('click');
+        expect(wrapper.get('.sw-approval-flow-designer__settings-header h3').text()).toBe('Finance review');
+    });
+
+    it('reads a third-party node name without the naming extension', async () => {
+        const document = connectedGraph();
+        Object.assign(document.nodes[1], { type: 'example:review', name: 'Compliance review' });
+        const { wrapper } = await createWrapper(true, document);
+        await wrapper.get('.select-approval').trigger('click');
+
+        expect(wrapper.get('.sw-approval-flow-designer__settings-header h3').text()).toBe('Compliance review');
+        expect(wrapper.find('input[aria-label="sw-approval-flow.designer.nodeName"]').exists()).toBe(false);
+    });
+
+    it('shows the selected node name read-only for a viewer', async () => {
+        const document = connectedGraph();
+        document.nodes[0].name = 'Application';
+        const { wrapper } = await createWrapper(false, document, [], approvalNodeNameExtension);
+        await wrapper.get('.select-approval').trigger('click');
+        const field = () => wrapper.get<HTMLInputElement>('input[aria-label="sw-approval-flow.designer.nodeName"]');
+        expect(field().element.disabled).toBe(true);
+        expect(field().element.value).toBe('');
+
+        await wrapper.get('.select-start').trigger('click');
+        expect(field().element.value).toBe('Application');
+    });
+
     it('keeps the edited document after a revision conflict', async () => {
         const { wrapper, saveDraft } = await createWrapper();
         saveDraft.mockRejectedValue({ response: { status: 409 } });

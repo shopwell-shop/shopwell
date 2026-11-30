@@ -49,6 +49,7 @@ export interface ApprovalDesignGraph {
     meta: { name: string; editingMode: string; formSchemaRef: string };
     nodes: {
         id: string;
+        name?: string;
         type: string;
         typeVersion: string;
         config: Record<string, ApprovalJsonValue>;

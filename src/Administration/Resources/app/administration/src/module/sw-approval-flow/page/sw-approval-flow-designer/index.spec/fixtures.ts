@@ -149,6 +149,7 @@ export async function createWrapper(
                         'selectedConnection',
                     ],
                     template: `<section class="canvas">
+                        <button class="select-approval" @click="$emit('select-node', 'approval')">Review</button>
                         <button class="select-start" @click="$emit('select-node', 'start')">Start</button>
                         <button class="move-node" @click="$emit('move-node', 'approval', { x: 50, y: 0 })">Move</button>
                         <button v-if="canInsert" class="insert-on-line" @click="$emit('insert-node', 'line', $event.currentTarget)">Insert</button>
@@ -162,6 +163,7 @@ export async function createWrapper(
                         <output class="node-count">{{ document.nodes.length }}</output>
                     </section>`,
                 },
+                'sw-approval-flow-node-name': await wrapTestComponent('sw-approval-flow-node-name', { sync: true }),
                 'sw-approval-flow-node-settings': {
                     name: 'sw-approval-flow-node-settings',
                     props: ['settingsFocus', 'businessTypes'],
@@ -189,7 +191,10 @@ export async function createWrapper(
                 'mt-button': { template: '<button><slot/></button>' },
                 'mt-banner': { template: '<div role="alert"><slot/></div>' },
                 'mt-select': true,
-                'mt-text-field': true,
+                'mt-text-field': {
+                    props: ['label', 'modelValue', 'disabled'],
+                    template: `<input :aria-label="label" :value="modelValue" :disabled="disabled" @input="$emit('update:modelValue', $event.target.value)"/>`,
+                },
                 'mt-loader': true,
                 'mt-icon': true,
             },

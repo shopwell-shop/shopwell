@@ -23,6 +23,7 @@ use Shopwell\Core\Framework\Log\Package;
  *   id: string,
  *   type: string,
  *   typeVersion: string,
+ *   name?: string,
  *   config: \stdClass,
  *   ports: list<Port>,
  *   position: object{x: int|float, y: int|float}&\stdClass,

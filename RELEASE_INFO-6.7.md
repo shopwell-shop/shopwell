@@ -360,6 +360,7 @@ Payment transfer submission starts the initial approval tasks through the intern
 Personal request queries are available at `GET /api/_action/approval-flow/requests` (`view=todo|done|started`) and `GET /api/_action/approval-flow/requests/{requestId}` with `approval_flow:access`.
 The personal todo list returns `dueAt`, the earliest deadline among the current user’s pending tasks on the request.
 The personal detail returns each task’s own `dueAt`.
+Approval graph nodes accept an optional `name`, which the personal detail exposes in the published diagram for that instance.
 The initiating user can call `POST /api/_action/approval-flow/requests/{requestId}/remind` to notify the current approvers once per request every 10 minutes.
 The reminder response and the initiator’s running request detail include the UTC timestamp `nextReminderAt` for that cooldown.
 Lists apply ownership before pagination; details restrict form fields to the participant's assigned nodes and include personal decision history.

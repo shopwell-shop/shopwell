@@ -85,7 +85,7 @@
                         class="sw-approval-flow-detail__task-actions"
                     >
                         <div class="sw-approval-flow-detail__task-info">
-                            <span>{{ $t('sw-approval-flow.detail.step', { number: task.sequence }) }}</span>
+                            <span>{{ task.label }}</span>
                             <sw-approval-flow-task-deadline
                                 v-if="task.dueAt"
                                 :due-at="task.dueAt"

@@ -39,6 +39,7 @@ export const detail: ApprovalDetail = {
             nodes: [
                 {
                     id: 'review',
+                    name: null,
                     type: 'core:approval',
                     typeVersion: '1.0.0',
                     position: { x: 0, y: 152 },
@@ -129,6 +130,7 @@ export async function createWrapper(
                 'mt-dropdown-menu-portal': { template: '<div><slot/></div>' },
                 'mt-action-menu': { template: '<div><slot/></div>' },
                 'mt-action-menu-item': { template: `<button @click="$emit('select')"><slot/></button>` },
+                'mt-tabs': true,
                 'mt-icon': true,
                 'mt-button': { template: '<button><slot/></button>' },
                 'mt-banner': { template: '<section role="alert"><slot/></section>' },

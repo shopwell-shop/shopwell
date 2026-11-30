@@ -31,6 +31,7 @@ computed
   visits: any  [private]
 
 methods
+  nodeTitle(node: ApprovalDiagram['nodes'][number]): string  [private]
   selectDiagram(id: string): void  [private]
 
 blocks

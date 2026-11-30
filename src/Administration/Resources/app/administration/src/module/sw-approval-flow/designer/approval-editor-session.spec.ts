@@ -1,6 +1,7 @@
 /** @sw-package framework */
 import { effectScope } from 'vue';
 import ApprovalDesignerService from './approval-designer.service';
+import { approvalNodeNameExtension, SET_NODE_NAME } from './approval-node-name.extension';
 import { APPROVAL_NODE_STEP } from './approval-editing.extension';
 import { canConnect, useApprovalEditorSession } from './approval-editor-session';
 import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../approval-flow-design.types';
@@ -29,6 +30,24 @@ function document(): ApprovalDesignGraph {
 }
 
 describe('approval editor session', () => {
+    it('removes the naming panel and command together and preserves the named node', () => {
+        const graph = document();
+        graph.nodes[0].type = 'purchase:budget';
+        const designer = new ApprovalDesignerService();
+        designer.registerExtension(approvalNodeNameExtension);
+        const session = designer.createSession(graph, {});
+        const target = { nodeId: 'first' };
+
+        expect(session.components('panel', target)).toHaveLength(1);
+        expect(session.execute(SET_NODE_NAME, { id: 'first', name: 'Budget review' })).toBe(true);
+        session.uninstall(approvalNodeNameExtension.name);
+
+        expect(session.components('panel', target)).toEqual([]);
+        expect(session.context.commands.canExecute(SET_NODE_NAME)).toBe(false);
+        expect(session.getState().document.nodes[0].name).toBe('Budget review');
+        session.dispose();
+    });
+
     it('keeps destinations through branch renames and reordering, and undoes branch removal with its link', () => {
         const designer = new ApprovalDesignerService();
         const descriptor: ApprovalNodeDescriptor = {

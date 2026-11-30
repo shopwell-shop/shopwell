@@ -14,7 +14,7 @@ use Shopwell\Core\Framework\Log\Package;
  * @phpstan-import-type GraphPayload from GraphDiagnostics
  * @phpstan-import-type Port from GraphDiagnostics
  *
- * @phpstan-type DiagramNode array{id: string, type: string, typeVersion: string, position: object{x: int|float, y: int|float}, ports: list<Port>, labelSnippet: string|null, branches: list<array{id: string, label: string|null}>}
+ * @phpstan-type DiagramNode array{id: string, name: string|null, type: string, typeVersion: string, position: object{x: int|float, y: int|float}, ports: list<Port>, labelSnippet: string|null, branches: list<array{id: string, label: string|null}>}
  * @phpstan-type Diagram array{meta: array{name: string, editingMode: string}, nodes: list<DiagramNode>, connections: list<array{id: string, source: string, sourcePort: string, target: string, targetPort: string}>}
  * @phpstan-type InstanceDiagram array{id: string, takenConnections: list<string>, meta: Diagram['meta'], nodes: list<DiagramNode>, connections: Diagram['connections']}
  */
@@ -67,6 +67,7 @@ class ApprovalDiagramReader
 
             $nodes[] = [
                 'id' => $node->id,
+                'name' => $node->name ?? null,
                 'type' => $node->type,
                 'typeVersion' => $node->typeVersion,
                 'position' => $node->position,

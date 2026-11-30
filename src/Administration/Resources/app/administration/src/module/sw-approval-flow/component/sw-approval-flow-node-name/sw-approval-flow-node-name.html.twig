@@ -1,0 +1,9 @@
+<mt-text-field
+    v-if="node"
+    :key="node.id"
+    :model-value="node.name ?? ''"
+    :label="$t('sw-approval-flow.designer.nodeName')"
+    :disabled="!state.canEdit"
+    :max-length="255"
+    @update:model-value="setName(node.id, $event)"
+/>

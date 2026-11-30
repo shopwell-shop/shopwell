@@ -203,6 +203,8 @@ class ApprovalFormControllerTest extends TestCase
         $nodes = array_column($diagram['nodes'], null, 'id');
         static::assertSame([$diagram['id']], array_values(array_unique(array_column($detail['executions'], 'diagramId'))));
         static::assertSame(['id' => 'medical', 'label' => 'Medical review'], $nodes['route']['branches'][0]);
+        static::assertSame('Medical leave review', $nodes['review']['name']);
+        static::assertNull($nodes['ordinary-review']['name']);
         static::assertSame('sw-approval-flow.node.approval', $nodes['review']['labelSnippet']);
         static::assertArrayHasKey('ordinary-review', $nodes);
         static::assertArrayNotHasKey('config', $nodes['route']);
@@ -656,6 +658,7 @@ class ApprovalFormControllerTest extends TestCase
             $toEnd->source = $target;
             $graph->connections[] = $toEnd;
         }
+        $graph->nodes[1]->name = 'Medical leave review';
         $graph->connections[0]->target = 'route';
         foreach (['medical' => 'review', 'sealed' => 'seal-review', 'unsealed' => 'standard-review', 'provided' => 'provided-review', 'missing' => 'missing-review', 'fallback' => 'ordinary-review'] as $port => $target) {
             $graph->connections[] = [

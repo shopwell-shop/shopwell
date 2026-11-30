@@ -2,6 +2,45 @@
 import { createWrapper, detail } from './create-wrapper';
 
 describe('approval progress', () => {
+    it('labels my parallel tasks from their own published diagrams and keeps the step number for unnamed nodes', async () => {
+        const diagram = detail.diagrams[0];
+        const review = diagram.nodes[0];
+        const step = detail.executions[0];
+        const task = { ...detail.tasks[0], status: 'pending' };
+        const { wrapper } = await createWrapper(
+            jest.fn().mockResolvedValue({
+                ...detail,
+                diagrams: [
+                    {
+                        ...diagram,
+                        nodes: [
+                            { ...review, name: 'Finance review' },
+                            { ...review, id: 'unnamed' },
+                        ],
+                    },
+                    { ...diagram, id: 'subflow', nodes: [{ ...review, name: 'Manager review' }] },
+                ],
+                executions: [
+                    step,
+                    { ...step, id: 'second', diagramId: 'subflow', sequence: 3 },
+                    { ...step, id: 'third', nodeId: 'unnamed', sequence: 4 },
+                ],
+                tasks: [task, { ...task, id: 'peer', executionId: 'second' }, { ...task, id: 'last', executionId: 'third' }],
+            }),
+        );
+
+        expect(wrapper.findAll('.sw-approval-flow-detail__task-info').map((row) => row.text())).toEqual([
+            'Finance review',
+            'Manager review',
+            'sw-approval-flow.detail.step',
+        ]);
+        expect(wrapper.getComponent({ name: 'sw-approval-flow-canvas' }).props('views')).toMatchObject({
+            review: { title: 'Finance review' },
+        });
+        await wrapper.findAll('[data-testid="decision-approve"]')[1].trigger('click');
+        expect(wrapper.get('.decision-dialog').text()).toContain('peer:approved');
+    });
+
     it('keeps repeated visits and their reviewers separate and highlights only live work', async () => {
         const review = detail.executions[0];
         const load = jest.fn().mockResolvedValue({

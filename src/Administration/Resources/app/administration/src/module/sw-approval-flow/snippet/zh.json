@@ -309,6 +309,7 @@
             "end": "结束"
         },
         "designer": {
+            "nodeName": "节点名称",
             "timeoutMinutes": "审批时限（分钟）",
             "timeoutHelp": "填 0 表示不限时。",
             "subflowRelease": "发布版本",
