@@ -12,7 +12,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalReleaseLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceWriteGuard;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\NotifyApprovalAssignee;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskNotifier;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseStore;
@@ -61,9 +61,9 @@ final class ApprovalRuntimeFixture
         foreach ($services as $id => $service) {
             $runtime->register($id)->setSynthetic(true)->setPublic(true);
         }
-        $runtime->register(NotifyApprovalAssignee::class)
-            ->setArguments([new Reference(NotificationService::class)])
-            ->addTag('approval_flow.timeout_policy', ['type' => NotifyApprovalAssignee::TYPE]);
+        $runtime->register(ApprovalTaskNotifier::class)
+            ->setArguments([new Reference(Connection::class), new Reference(NotificationService::class)])
+            ->addTag('approval_flow.timeout_policy', ['type' => ApprovalTaskNotifier::TYPE]);
         $runtime->getDefinition(ApprovalDraftService::class)->setPublic(true);
         $runtime->getDefinition(ApprovalBindingService::class)->setPublic(true);
         $runtime->getDefinition(ApprovalRequestService::class)->setPublic(true);

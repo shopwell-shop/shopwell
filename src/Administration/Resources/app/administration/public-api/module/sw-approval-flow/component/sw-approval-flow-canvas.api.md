@@ -13,12 +13,14 @@ component sw-approval-flow-canvas  private  ts  [private]
 
 props
   canInsert?: boolean  default=false  [private]
-  document: ApprovalDesignGraph  [private]
+  document: ApprovalCanvasGraph  [private]
   nodeActionIds?: string[]  default=factory  [private]
+  progress?: Record<string, string>  default=undefined  [private]
   readOnly?: boolean  default=false  [private]
   selectedConnection?: string  default=null  [private]
   selectedId?: string  default=null  [private]
   selectedOutput?: string  default=undefined  [private]
+  takenOutputs?: Record<string, string[]>  default=undefined  [private]
   views: Record<string, ApprovalNodeView>  [private]
 
 emits

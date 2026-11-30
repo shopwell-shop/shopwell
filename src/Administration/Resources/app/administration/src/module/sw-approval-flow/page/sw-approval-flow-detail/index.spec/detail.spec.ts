@@ -19,6 +19,29 @@ describe('approval detail', () => {
         expect(wrapper.find('a').attributes('data-route')).toBe('sw.approval.flow.done');
     });
 
+    it('opens the notified task and does not substitute a different pending task for a stale link', async () => {
+        const pending = { ...detail.tasks[0], status: 'pending' };
+        const load = jest.fn().mockResolvedValue({
+            ...detail,
+            tasks: [pending, { ...pending, id: 'parallel-task' }],
+        });
+        const { wrapper } = await createWrapper(load);
+
+        expect(wrapper.findAll('[data-testid="decision-approve"]')).toHaveLength(2);
+        await wrapper.setProps({ taskId: 'parallel-task' });
+        await flushPromises();
+        expect(wrapper.findAll('[data-testid="decision-approve"]')).toHaveLength(1);
+        await wrapper.get('[data-testid="decision-approve"]').trigger('click');
+        expect(wrapper.get('.decision-dialog').text()).toContain('parallel-task:approved');
+
+        await wrapper.setProps({ taskId: 'transferred-task' });
+        await flushPromises();
+        expect(wrapper.find('.decision-dialog').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="decision-approve"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('sw-approval-flow.notification.taskUnavailable');
+        expect(wrapper.text()).toContain('Transfer approval');
+    });
+
     it('orders visible fields by their frozen section and groups nested values with their parent field', async () => {
         const load = jest.fn().mockResolvedValue({
             ...detail,

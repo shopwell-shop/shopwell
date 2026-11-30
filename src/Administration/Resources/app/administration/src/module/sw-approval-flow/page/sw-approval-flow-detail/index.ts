@@ -42,7 +42,10 @@ export default Shopwell.Component.wrapComponentConfig({
         'formControlRegistry',
         'acl',
     ],
-    props: { requestId: { type: String, required: true } },
+    props: {
+        requestId: { type: String, required: true },
+        taskId: { type: String, required: false, default: null },
+    },
     data(): {
         detail: ApprovalDetail | null;
         isLoading: boolean;
@@ -71,7 +74,12 @@ export default Shopwell.Component.wrapComponentConfig({
             }
             return this.steps.flatMap((step) =>
                 step.tasks
-                    .filter((task) => task.status === 'pending' && task.assigneeId === userId)
+                    .filter(
+                        (task) =>
+                            task.status === 'pending' &&
+                            task.assigneeId === userId &&
+                            (!this.taskId || task.id === this.taskId),
+                    )
                     .map((task) => ({
                         id: task.id,
                         sequence: step.sequence,
@@ -235,15 +243,16 @@ export default Shopwell.Component.wrapComponentConfig({
             });
         },
     },
-    watch: {
-        requestId: {
-            immediate: true,
-            handler() {
+    created() {
+        this.$watch(
+            () => [this.requestId, this.taskId],
+            () => {
                 this.decisionTarget = null;
                 this.decisionSaved = false;
                 void this.loadDetail();
             },
-        },
+            { immediate: true },
+        );
     },
     beforeUnmount() {
         this.loadRevision += 1;

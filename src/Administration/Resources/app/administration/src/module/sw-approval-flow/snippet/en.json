@@ -14,7 +14,9 @@
             "purpose": "Purpose"
         },
         "notification": {
-            "overdue": "You have an overdue approval in My approvals."
+            "assigned": "An approval is waiting for your review.",
+            "overdue": "An approval task is overdue.",
+            "taskUnavailable": "This task no longer requires your review."
         },
         "general": {
             "title": "Approvals",

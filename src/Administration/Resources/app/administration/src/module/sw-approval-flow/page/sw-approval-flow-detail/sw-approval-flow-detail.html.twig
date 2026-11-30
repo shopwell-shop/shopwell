@@ -48,62 +48,6 @@
                 </mt-button>
             </mt-banner>
             <template v-else-if="detail">
-                {% block sw_approval_flow_detail_summary %}
-                <mt-card
-                    :title="$t('sw-approval-flow.detail.summary')"
-                    position-identifier="sw-approval-flow-detail-summary"
-                >
-                    <dl class="sw-approval-flow-detail__fields">
-                        <div><dt>{{ $t('sw-approval-flow.list.status') }}</dt><dd><sw-approval-flow-status-badge
-                            :status="detail.request.status"
-                            :outcome="detail.request.outcome"
-                        /></dd></div>
-                        <div><dt>{{ $t('sw-approval-flow.list.initiator') }}</dt><dd>{{ detail.request.initiatorName ?? $t('sw-approval-flow.general.deletedUser') }}</dd></div>
-                        <div><dt>{{ $t('sw-approval-flow.list.createdAt') }}</dt><dd>{{ date(detail.request.createdAt) }}</dd></div>
-                    </dl>
-                </mt-card>
-                {% endblock %}
-                {% block sw_approval_flow_detail_form %}
-                <mt-card
-                    :title="$t('sw-approval-flow.detail.form')"
-                    position-identifier="sw-approval-flow-detail-form"
-                >
-                    <section
-                        v-for="section in formSections"
-                        :key="section.id"
-                        class="sw-approval-flow-detail__section"
-                    >
-                        <h3 v-if="section.title">
-                            {{ section.title }}
-                        </h3>
-                        <dl class="sw-approval-flow-detail__fields">
-                            <div
-                                v-for="field in section.rows"
-                                :key="field.path"
-                            >
-                                <dt>{{ field.label }}</dt>
-                                <dd>
-                                    <component
-                                        :is="field.component"
-                                        v-if="field.component"
-                                        v-bind="field.readerProps"
-                                        :value="field.value"
-                                    />
-                                    <template v-else-if="field.selectedLabels">
-                                        {{ field.selectedLabels.join($t('sw-approval-flow.detail.choiceSeparator')) }}
-                                    </template>
-                                    <template v-else>
-                                        {{ formValue(field.value) }}
-                                    </template>
-                                </dd>
-                            </div>
-                        </dl>
-                    </section>
-                    <p v-if="!formSections.length">
-                        {{ $t('sw-approval-flow.detail.noVisibleFields') }}
-                    </p>
-                </mt-card>
-                {% endblock %}
                 {% block sw_approval_flow_detail_task_actions %}
                 <mt-card
                     v-if="actionableTasks.length"
@@ -159,6 +103,69 @@
                             {{ $t('sw-approval-flow.decision.addSign') }}
                         </mt-button>
                     </div>
+                </mt-card>
+                <mt-banner
+                    v-else-if="taskId"
+                    variant="neutral"
+                    role="status"
+                >
+                    {{ $t('sw-approval-flow.notification.taskUnavailable') }}
+                </mt-banner>
+                {% endblock %}
+                {% block sw_approval_flow_detail_summary %}
+                <mt-card
+                    :title="$t('sw-approval-flow.detail.summary')"
+                    position-identifier="sw-approval-flow-detail-summary"
+                >
+                    <dl class="sw-approval-flow-detail__fields">
+                        <div><dt>{{ $t('sw-approval-flow.list.status') }}</dt><dd><sw-approval-flow-status-badge
+                            :status="detail.request.status"
+                            :outcome="detail.request.outcome"
+                        /></dd></div>
+                        <div><dt>{{ $t('sw-approval-flow.list.initiator') }}</dt><dd>{{ detail.request.initiatorName ?? $t('sw-approval-flow.general.deletedUser') }}</dd></div>
+                        <div><dt>{{ $t('sw-approval-flow.list.createdAt') }}</dt><dd>{{ date(detail.request.createdAt) }}</dd></div>
+                    </dl>
+                </mt-card>
+                {% endblock %}
+                {% block sw_approval_flow_detail_form %}
+                <mt-card
+                    :title="$t('sw-approval-flow.detail.form')"
+                    position-identifier="sw-approval-flow-detail-form"
+                >
+                    <section
+                        v-for="section in formSections"
+                        :key="section.id"
+                        class="sw-approval-flow-detail__section"
+                    >
+                        <h3 v-if="section.title">
+                            {{ section.title }}
+                        </h3>
+                        <dl class="sw-approval-flow-detail__fields">
+                            <div
+                                v-for="field in section.rows"
+                                :key="field.path"
+                            >
+                                <dt>{{ field.label }}</dt>
+                                <dd>
+                                    <component
+                                        :is="field.component"
+                                        v-if="field.component"
+                                        v-bind="field.readerProps"
+                                        :value="field.value"
+                                    />
+                                    <template v-else-if="field.selectedLabels">
+                                        {{ field.selectedLabels.join($t('sw-approval-flow.detail.choiceSeparator')) }}
+                                    </template>
+                                    <template v-else>
+                                        {{ formValue(field.value) }}
+                                    </template>
+                                </dd>
+                            </div>
+                        </dl>
+                    </section>
+                    <p v-if="!formSections.length">
+                        {{ $t('sw-approval-flow.detail.noVisibleFields') }}
+                    </p>
                 </mt-card>
                 {% endblock %}
                 {% block sw_approval_flow_detail_progress %}

@@ -31,6 +31,7 @@ data
   transferStates: any  [private]
 
 computed
+  awaitingResult: boolean  [private]
   canApprove: boolean  [private]
   canCancelApproval: boolean  [private]
   canDecide: boolean  [private]
@@ -66,8 +67,8 @@ methods
   onReject(): void  [private]
   onTransferDecided(): void  [private]
   stateLabelOf(technicalName: string | null | undefined, fallback: string): string  [private]
-  transferStateLabel(stateId: string): string  [private]
-  transferStateVariant(stateId: string): string  [private]
+  transferStateLabel(transfer: PaymentTransfer): string  [private]
+  transferStateVariant(transfer: PaymentTransfer): string  [private]
 
 blocks
   sw_finance_transfer_detail  [private]

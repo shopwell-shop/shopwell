@@ -73,8 +73,8 @@ methods
   recipientLabel(item: PaymentTransfer): string  [private]
   reviewerLabel(id: string): string  [private]
   stateLabelOf(technicalName: string | null | undefined, fallback: string): string  [private]
-  transferStateLabel(stateId: string): string  [private]
-  transferStateVariant(stateId: string): string  [private]
+  transferStateLabel(transfer: PaymentTransfer): string  [private]
+  transferStateVariant(transfer: PaymentTransfer): string  [private]
   updateCriteria(filters: unknown[]): void  [private]
 
 blocks

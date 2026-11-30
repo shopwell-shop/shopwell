@@ -245,8 +245,13 @@ Shopwell.Module.register('sw-approval-flow', {
         },
         detail: {
             component: 'sw-approval-flow-detail',
-            path: 'detail/:id',
-            props: { default: (route: { params: { id: string } }) => ({ requestId: route.params.id }) },
+            path: 'detail/:id/:taskId?',
+            props: {
+                default: (route: { params: { id: string; taskId?: string } }) => ({
+                    requestId: route.params.id,
+                    taskId: route.params.taskId,
+                }),
+            },
             meta: { privilege: 'approval_flow.viewer', parentPath: 'sw.approval.flow.todo' },
         },
     },

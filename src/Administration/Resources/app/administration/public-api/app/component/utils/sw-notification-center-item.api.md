@@ -21,11 +21,13 @@ emits
   center-close(...args: any[])  [private]
 
 computed
+  hasStatusTitle: any  [private]
   itemHeaderClass: any  [private]
   notificationActions: any  [private]
+  statusIcon: any  [private]
 
 methods
-  handleAction(action: any): any  [private]
+  actionLink(action: any): any  [private]
   isNotificationFromSameDay(): any  [private]
   onDelete(): any  [private]
 
@@ -41,5 +43,5 @@ blocks
     sw_notification_center_item_header  [private]
       sw_notification_center_item_header_delete  [private]
       sw_notification_center_item_header_timestamp  [private]
-      sw_notification_center_item_header_title  [after v-if] [private]
+      sw_notification_center_item_header_title  [private]
 ```

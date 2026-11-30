@@ -102,7 +102,8 @@ To get fresh files for an existing document, generate a new document instead of 
 ### Remind approvers when a task is overdue
 
 Approval nodes can define a time limit in minutes.
-The default timeout policy sends a private Administration notification to the current approver.
+Assigning a new approval task sends the assignee a private Administration notification, including after a transfer or when adding a reviewer.
+Assignment and default timeout notifications link to the specific task on the approval request.
 Plugins can register timeout handlers with the `approval_flow.timeout_policy` service tag.
 
 ### Run two approval branches in parallel

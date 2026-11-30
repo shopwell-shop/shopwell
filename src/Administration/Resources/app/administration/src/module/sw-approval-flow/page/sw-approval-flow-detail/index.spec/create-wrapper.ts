@@ -132,5 +132,8 @@ export async function createWrapper(
         },
     });
     await flushPromises();
-    return { wrapper: wrapper as unknown as VueWrapper<ComponentPublicInstance<{ requestId: string }>>, load };
+    return {
+        wrapper: wrapper as unknown as VueWrapper<ComponentPublicInstance<{ requestId: string; taskId?: string }>>,
+        load,
+    };
 }

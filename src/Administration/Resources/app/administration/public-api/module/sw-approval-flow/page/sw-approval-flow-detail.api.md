@@ -13,11 +13,13 @@ component sw-approval-flow-detail  private  ts  [private]
 
 inject
   acl  [private]
+  approvalDesignerService  [private]
   approvalFlowApiService  [private]
   formControlRegistry  [private]
 
 props
   requestId: string  [private]
+  taskId?: string  default=null  [private]
 
 data
   decisionSaved: any  [private]
@@ -49,7 +51,7 @@ blocks
     sw_approval_flow_detail_decision  [after v-if] [private]
     sw_approval_flow_detail_decisions  [private]
     sw_approval_flow_detail_form  [private]
-    sw_approval_flow_detail_progress  [after v-if] [private]
-    sw_approval_flow_detail_summary  [private]
+    sw_approval_flow_detail_progress  [private]
+    sw_approval_flow_detail_summary  [after v-if] [private]
     sw_approval_flow_detail_task_actions  [private]
 ```
