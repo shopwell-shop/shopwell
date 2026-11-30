@@ -159,9 +159,15 @@
                                 "schema": {
                                     "type": "object",
                                     "required": [
-                                        "status"
+                                        "status",
+                                        "nextReminderAt"
                                     ],
                                     "properties": {
+                                        "nextReminderAt": {
+                                            "type": ["string", "null"],
+                                            "format": "date-time",
+                                            "description": "Earliest time for another reminder, or null when there are no pending approvers."
+                                        },
                                         "status": {
                                             "type": "string",
                                             "enum": [
@@ -632,6 +638,7 @@
                     "transfers",
                     "addSigns",
                     "formSections",
+                    "nextReminderAt",
                     "canResubmitForm",
                     "withdrawalAction",
                     "withdrawal"
@@ -773,6 +780,11 @@
                                 }
                             }
                         }
+                    },
+                    "nextReminderAt": {
+                        "type": ["string", "null"],
+                        "format": "date-time",
+                        "description": "Last reminder cooldown deadline for the initiator of a running request. May be in the past. Otherwise null."
                     },
                     "canResubmitForm": {
                         "type": "boolean",

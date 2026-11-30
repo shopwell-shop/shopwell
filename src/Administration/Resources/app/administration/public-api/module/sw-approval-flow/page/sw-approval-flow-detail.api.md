@@ -28,6 +28,7 @@ data
   isLoading: any  [private]
   loadError: any  [private]
   loadRevision: any  [private]
+  reminderTime: any  [private]
   remindingRequestId: any  [private]
   submissionOpen: any  [private]
   withdrawalOpen: any  [private]

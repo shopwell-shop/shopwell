@@ -119,11 +119,19 @@ class ApprovalRequestControllerTest extends TestCase
         static::assertSame(404, $browser->getResponse()->getStatusCode());
 
         $author->authorizeBrowser($browser);
+        $deadline = null;
         foreach (['sent', 'recent'] as $expected) {
             $browser->request('POST', $url);
             static::assertSame(200, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
             $content = (string) $browser->getResponse()->getContent();
-            static::assertSame(['status' => $expected], json_decode($content, true, flags: \JSON_THROW_ON_ERROR));
+            $body = json_decode($content, true, flags: \JSON_THROW_ON_ERROR);
+            static::assertSame($expected, $body['status']);
+            static::assertIsString($body['nextReminderAt']);
+            if ($expected === 'sent') {
+                $lastReminder = $db->fetchOne('SELECT last_reminded_at FROM approval_flow_request WHERE id = ?', [Uuid::fromHexToBytes($request->getId())]);
+                $deadline = (new \DateTimeImmutable($lastReminder, new \DateTimeZone('UTC')))->modify('+10 minutes')->format(\DateTimeInterface::RFC3339_EXTENDED);
+            }
+            static::assertSame($deadline, $body['nextReminderAt']);
             $this->assertResponseSchema('/_action/approval-flow/requests/{requestId}/remind', $content, 'post');
         }
         $recipients = $db->fetchFirstColumn('SELECT LOWER(HEX(recipient_user_id)) FROM notification WHERE message = ?', ['sw-approval-flow.notification.reminder']);
@@ -133,13 +141,38 @@ class ApprovalRequestControllerTest extends TestCase
         $db->executeStatement('UPDATE approval_flow_request SET last_reminded_at = UTC_TIMESTAMP() - INTERVAL 11 MINUTE WHERE id = ?', [Uuid::fromHexToBytes($request->getId())]);
         $db->executeStatement('UPDATE approval_flow_task SET status = ? WHERE execution_id = ? AND assignee_id = ?', ['approved', $execution, Uuid::fromHexToBytes($second)]);
         $browser->request('POST', $url);
-        static::assertSame('{"status":"sent"}', $browser->getResponse()->getContent());
+        $receipt = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame('sent', $receipt['status']);
+        static::assertIsString($receipt['nextReminderAt']);
         $recipients = $db->fetchFirstColumn('SELECT LOWER(HEX(recipient_user_id)) FROM notification WHERE message = ?', ['sw-approval-flow.notification.reminder']);
         static::assertEqualsCanonicalizing([$first->getUserId(), $first->getUserId(), $second], $recipients);
 
         $db->executeStatement('UPDATE approval_flow_instance SET status = ? WHERE id = ?', ['withdrawn', $instance]);
         $browser->request('POST', $url);
-        static::assertSame('{"status":"noPending"}', $browser->getResponse()->getContent());
+        static::assertSame('{"status":"noPending","nextReminderAt":null}', $browser->getResponse()->getContent());
+    }
+
+    public function testReopenedDetailShowsTheSavedDeadlineOnlyToTheInitiator(): void
+    {
+        $db = static::getContainer()->get(Connection::class);
+        $author = TestUser::createNewTestUser($db, ['approval_flow:access']);
+        $reviewer = TestUser::createNewTestUser($db, ['approval_flow:access']);
+        $request = $this->createRequest($reviewer->getUserId(), $author->getUserId());
+        $url = '/api/_action/approval-flow/requests/' . $request->getId();
+
+        $browser = $this->getBrowser(authorized: false);
+        $author->authorizeBrowser($browser);
+        $browser->request('POST', $url . '/remind');
+        $receipt = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertIsString($receipt['nextReminderAt']);
+        $browser->request('GET', $url);
+        $detail = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame($receipt['nextReminderAt'], $detail['nextReminderAt']);
+
+        $reviewer->authorizeBrowser($browser);
+        $browser->request('GET', $url);
+        $detail = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertNull($detail['nextReminderAt']);
     }
 
     public function testTheFormWithdrawalRouteCannotWithdrawABusinessTransfer(): void

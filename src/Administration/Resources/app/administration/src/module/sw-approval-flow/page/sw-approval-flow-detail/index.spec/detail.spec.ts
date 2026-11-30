@@ -26,12 +26,41 @@ describe('approval detail', () => {
         expect(wrapper.find('[data-testid="remind-approvers"]').exists()).toBe(false);
         Shopwell.Store.get('session').currentUser = { id: 'author' } as Entity<'user'>;
         await flushPromises();
-        remind.mockResolvedValueOnce('noPending');
+        remind.mockResolvedValueOnce({ status: 'noPending', nextReminderAt: null });
         await wrapper.get('[data-testid="remind-approvers"]').trigger('click');
         await flushPromises();
         expect(remind).toHaveBeenCalledWith('request-one');
         expect(load).toHaveBeenCalledTimes(2);
         expect(wrapper.find('[data-testid="remind-approvers"]').exists()).toBe(false);
+    });
+
+    it('restores the reminder deadline on open and enables the button when it expires', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+        try {
+            const running = {
+                ...detail,
+                request: { ...detail.request, initiatorId: 'reviewer' },
+                tasks: [{ ...detail.tasks[0], status: 'pending' }],
+                nextReminderAt: new Date(Date.now() + 1000).toISOString(),
+            };
+            const { wrapper, remind } = await createWrapper(jest.fn().mockResolvedValue(running));
+            const button = wrapper.get('[data-testid="remind-approvers"]');
+            expect(button.attributes('disabled')).toBeDefined();
+            expect(button.text()).toContain('sw-approval-flow.reminder.availableAt');
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(button.attributes('disabled')).toBeUndefined();
+
+            const nextReminderAt = new Date(Date.now() + 2000).toISOString();
+            remind.mockResolvedValueOnce({ status: 'recent', nextReminderAt });
+            await button.trigger('click');
+            await flushPromises();
+            expect(button.attributes('disabled')).toBeDefined();
+            await jest.advanceTimersByTimeAsync(2000);
+            expect(button.attributes('disabled')).toBeUndefined();
+            wrapper.unmount();
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it('reloads the request after withdrawal and shows the reason after earlier opinions', async () => {

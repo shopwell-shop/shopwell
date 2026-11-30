@@ -359,6 +359,7 @@ Internal progression preserves the caller Context; authorization belongs to its 
 Payment transfer submission starts the initial approval tasks through the internal request path.
 Personal request queries are available at `GET /api/_action/approval-flow/requests` (`view=todo|done|started`) and `GET /api/_action/approval-flow/requests/{requestId}` with `approval_flow:access`.
 The initiating user can call `POST /api/_action/approval-flow/requests/{requestId}/remind` to notify the current approvers once per request every 10 minutes.
+The reminder response and the initiator’s running request detail include the UTC timestamp `nextReminderAt` for that cooldown.
 Lists apply ownership before pagination; details restrict form fields to the participant's assigned nodes and include personal decision history.
 The request detail includes the published canvas geometry for the main flow and each invoked subflow, together with recorded connections and execution IDs scoped to their diagram.
 The Administration displays these diagrams on the read-only designer canvas and highlights progress from the request history.

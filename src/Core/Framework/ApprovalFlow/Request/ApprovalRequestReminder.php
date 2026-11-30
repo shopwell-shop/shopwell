@@ -18,7 +18,7 @@ use Shopwell\Core\Framework\Uuid\Uuid;
 #[Package('framework')]
 final class ApprovalRequestReminder
 {
-    private const COOLDOWN_SECONDS = 600;
+    private const COOLDOWN = 'PT10M';
 
     public function __construct(
         private readonly Connection $connection,
@@ -26,7 +26,12 @@ final class ApprovalRequestReminder
     ) {
     }
 
-    public function remind(string $requestId, Context $context): ApprovalReminderResult
+    public static function nextReminderAt(\DateTimeInterface $lastRemindedAt): \DateTimeImmutable
+    {
+        return \DateTimeImmutable::createFromInterface($lastRemindedAt)->add(new \DateInterval(self::COOLDOWN));
+    }
+
+    public function remind(string $requestId, Context $context): ApprovalReminderReceipt
     {
         $source = $context->getSource();
         if (!$source instanceof AdminApiSource || !$source->isDirectUser()) {
@@ -35,7 +40,7 @@ final class ApprovalRequestReminder
 
         $id = Uuid::fromHexToBytes($requestId);
 
-        return RetryableTransaction::transactional($this->connection, function () use ($requestId, $id, $source, $context): ApprovalReminderResult {
+        return RetryableTransaction::transactional($this->connection, function () use ($requestId, $id, $source, $context): ApprovalReminderReceipt {
             // Serialize reminders with decisions and transfers before reading pending tasks.
             $instance = $this->connection->fetchAssociative(
                 'SELECT id, status FROM approval_flow_instance
@@ -47,24 +52,30 @@ final class ApprovalRequestReminder
                 throw ApprovalFlowException::requestNotFound($requestId);
             }
             if ($instance['status'] !== ApprovalInstanceStatus::Running->value) {
-                return ApprovalReminderResult::NoPendingApprovers;
+                return new ApprovalReminderReceipt(ApprovalReminderResult::NoPendingApprovers);
             }
 
-            $elapsed = $this->connection->fetchOne(
-                'SELECT TIMESTAMPDIFF(SECOND, last_reminded_at, UTC_TIMESTAMP(3)) FROM approval_flow_request WHERE id = :id FOR UPDATE',
+            $timing = $this->connection->fetchAssociative(
+                'SELECT last_reminded_at, UTC_TIMESTAMP(3) AS current_time_utc FROM approval_flow_request WHERE id = :id FOR UPDATE',
                 ['id' => $id],
             );
-            if ($elapsed !== null && (int) $elapsed < self::COOLDOWN_SECONDS) {
-                return ApprovalReminderResult::RecentlyReminded;
+            \assert($timing !== false);
+            $utc = new \DateTimeZone('UTC');
+            $now = new \DateTimeImmutable($timing['current_time_utc'], $utc);
+            if ($timing['last_reminded_at'] !== null) {
+                $next = self::nextReminderAt(new \DateTimeImmutable($timing['last_reminded_at'], $utc));
+                if ($now < $next) {
+                    return new ApprovalReminderReceipt(ApprovalReminderResult::RecentlyReminded, $next);
+                }
             }
 
             if ($this->notifier->remindPending(Uuid::fromBytesToHex($instance['id']), $context) === 0) {
-                return ApprovalReminderResult::NoPendingApprovers;
+                return new ApprovalReminderReceipt(ApprovalReminderResult::NoPendingApprovers);
             }
 
-            $this->connection->executeStatement('UPDATE approval_flow_request SET last_reminded_at = UTC_TIMESTAMP(3) WHERE id = :id', ['id' => $id]);
+            $this->connection->executeStatement('UPDATE approval_flow_request SET last_reminded_at = :now WHERE id = :id', ['now' => $timing['current_time_utc'], 'id' => $id]);
 
-            return ApprovalReminderResult::Sent;
+            return new ApprovalReminderReceipt(ApprovalReminderResult::Sent, self::nextReminderAt($now));
         });
     }
 }

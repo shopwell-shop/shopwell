@@ -51,7 +51,12 @@ class ApprovalRequestController
     #[Route(path: '/api/_action/approval-flow/requests/{requestId}/remind', name: 'api.action.approval_flow.request.remind', requirements: ['requestId' => '[0-9a-fA-F]{32}'], defaults: [PlatformRequest::ATTRIBUTE_ACL => ['approval_flow:access']], methods: [Request::METHOD_POST])]
     public function remind(string $requestId, Context $context): JsonResponse
     {
-        return new JsonResponse(['status' => $this->reminder->remind($requestId, $context)->value]);
+        $receipt = $this->reminder->remind($requestId, $context);
+
+        return new JsonResponse([
+            'status' => $receipt->status->value,
+            'nextReminderAt' => $receipt->nextReminderAt?->format(\DateTimeInterface::RFC3339_EXTENDED),
+        ]);
     }
 
     #[Route(path: '/api/_action/approval-flow/requests/{requestId}', name: 'api.action.approval_flow.request.detail', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['approval_flow:access']], methods: [Request::METHOD_GET])]

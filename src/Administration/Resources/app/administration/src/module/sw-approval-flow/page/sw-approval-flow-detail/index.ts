@@ -51,6 +51,7 @@ export default Shopwell.Component.wrapComponentConfig({
         detail: ApprovalDetail | null;
         isLoading: boolean;
         remindingRequestId: string | null;
+        reminderTime: string;
         loadError: string | null;
         loadRevision: number;
         decisionTarget: TaskActionTarget | null;
@@ -62,6 +63,7 @@ export default Shopwell.Component.wrapComponentConfig({
             detail: null,
             isLoading: false,
             remindingRequestId: null,
+            reminderTime: '',
             loadError: null,
             loadRevision: 0,
             decisionTarget: null,
@@ -272,6 +274,27 @@ export default Shopwell.Component.wrapComponentConfig({
     },
     created() {
         this.$watch(
+            () => this.detail?.nextReminderAt,
+            (deadline, _, onCleanup) => {
+                this.reminderTime = '';
+                const remaining = deadline ? Date.parse(deadline) - Date.now() : 0;
+                if (!deadline || remaining <= 0) {
+                    return;
+                }
+                this.reminderTime = Shopwell.Utils.format.date(deadline, {
+                    year: undefined,
+                    month: undefined,
+                    day: undefined,
+                    hour: '2-digit',
+                    minute: '2-digit',
+                });
+                const timer = window.setTimeout(() => {
+                    this.reminderTime = '';
+                }, remaining);
+                onCleanup(() => window.clearTimeout(timer));
+            },
+        );
+        this.$watch(
             () => [this.requestId, this.taskId],
             () => {
                 this.decisionTarget = null;
@@ -289,16 +312,17 @@ export default Shopwell.Component.wrapComponentConfig({
     methods: {
         async remindApprovers() {
             const requestId = this.requestId;
-            if (this.remindingRequestId === requestId) {
+            if (this.remindingRequestId === requestId || this.reminderTime) {
                 return;
             }
             this.remindingRequestId = requestId;
             const notifications = useNotification();
             try {
-                const status = await this.approvalFlowApiService.remind(requestId);
-                if (requestId !== this.requestId) {
+                const { status, nextReminderAt } = await this.approvalFlowApiService.remind(requestId);
+                if (requestId !== this.requestId || !this.detail) {
                     return;
                 }
+                this.detail.nextReminderAt = nextReminderAt;
                 const message = this.$t(`sw-approval-flow.reminder.${status}`);
                 if (status === 'sent') {
                     notifications.createNotificationSuccess({ message });

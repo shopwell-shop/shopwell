@@ -6,6 +6,7 @@ import type { ApprovalDetail } from '../../../service/approval-flow.api.service'
 
 /** @private */
 export const detail: ApprovalDetail = {
+    nextReminderAt: null,
     withdrawal: null,
     canResubmitForm: false,
     withdrawalAction: null,
@@ -91,7 +92,7 @@ export async function createWrapper(
     controls = new FormControlRegistry(),
 ) {
     Shopwell.Store.get('session').currentUser = { id: 'reviewer' } as Entity<'user'>;
-    const remind = jest.fn().mockResolvedValue('sent');
+    const remind = jest.fn().mockResolvedValue({ status: 'sent', nextReminderAt: null });
     const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-detail', { sync: true }), {
         props: { requestId: 'request-one' },
         global: {

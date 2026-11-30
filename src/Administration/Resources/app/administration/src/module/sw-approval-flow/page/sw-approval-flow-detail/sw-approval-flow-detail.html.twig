@@ -19,11 +19,11 @@
             v-if="canRemind"
             variant="secondary"
             data-testid="remind-approvers"
-            :disabled="remindingRequestId === requestId"
+            :disabled="remindingRequestId === requestId || !!reminderTime"
             :is-loading="remindingRequestId === requestId"
             @click="remindApprovers"
         >
-            {{ $t('sw-approval-flow.reminder.action') }}
+            {{ reminderTime ? $t('sw-approval-flow.reminder.availableAt', { time: reminderTime }) : $t('sw-approval-flow.reminder.action') }}
         </mt-button>
         <mt-button
             v-if="detail?.canResubmitForm && !taskId"
@@ -42,7 +42,7 @@
         </mt-button>
         <mt-button
             variant="secondary"
-            :disabled="isLoading || decisionTarget !== null || withdrawalOpen"
+            :disabled="isLoading || decisionTarget !== null || withdrawalOpen || remindingRequestId === requestId"
             @click="loadDetail"
         >
             {{ $t('sw-approval-flow.general.refresh') }}

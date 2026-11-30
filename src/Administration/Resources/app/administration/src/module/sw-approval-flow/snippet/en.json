@@ -22,6 +22,7 @@
             "taskUnavailable": "This task no longer requires your review."
         },
         "reminder": {
+            "availableAt": "Remind after {time}",
             "action": "Remind approvers",
             "sent": "Current approvers have been notified.",
             "recent": "A reminder was sent recently. You can send another 10 minutes after the last reminder.",

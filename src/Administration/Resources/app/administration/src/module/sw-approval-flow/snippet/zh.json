@@ -22,6 +22,7 @@
             "taskUnavailable": "这条待办当前无需你处理。"
         },
         "reminder": {
+            "availableAt": "{time} 后可催办",
             "action": "催办",
             "sent": "已提醒当前审批人。",
             "recent": "这张申请已催办，请在上次催办 10 分钟后再试。",

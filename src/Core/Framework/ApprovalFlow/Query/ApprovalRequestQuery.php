@@ -18,6 +18,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormResubmission;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
+use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestReminder;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestWithdrawalEvent;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -123,7 +124,7 @@ class ApprovalRequestQuery
     }
 
     /**
-     * @return array{request: RequestSummary, canResubmitForm: bool, withdrawalAction: array{path: string, confirmationSnippet: string}|null, withdrawal: WithdrawalSummary|null, form: \stdClass, formLabels: \stdClass, formSections: list<array{id: string, title: string, fields: list<string>}>, participantNames: \stdClass, diagrams: list<InstanceDiagram>, executions: list<ExecutionSummary>, tasks: list<TaskSummary>, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
+     * @return array{request: RequestSummary, nextReminderAt: string|null, canResubmitForm: bool, withdrawalAction: array{path: string, confirmationSnippet: string}|null, withdrawal: WithdrawalSummary|null, form: \stdClass, formLabels: \stdClass, formSections: list<array{id: string, title: string, fields: list<string>}>, participantNames: \stdClass, diagrams: list<InstanceDiagram>, executions: list<ExecutionSummary>, tasks: list<TaskSummary>, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
      */
     public function detail(string $requestId, Context $context): array
     {
@@ -203,7 +204,11 @@ class ApprovalRequestQuery
         $names = $this->userNames([$request->getInitiatorId(), ...array_column($tasks, 'assigneeId')], $context);
         $history = $this->taskHistory($executions, $operations);
         $withdrawalAction = null;
+        $nextReminderAt = null;
         if ($request->getInitiatorId() === $userId && $request->getInstance()?->getStatus() === ApprovalInstanceStatus::Running) {
+            if ($request->getLastRemindedAt() !== null) {
+                $nextReminderAt = ApprovalRequestReminder::nextReminderAt($request->getLastRemindedAt());
+            }
             $event = new ApprovalRequestWithdrawalEvent($request, $binding, $context);
             $this->events->dispatch($event);
             $withdrawalAction = $event->getAction();
@@ -211,6 +216,7 @@ class ApprovalRequestQuery
 
         return [
             'request' => $this->summary($request, $names[$request->getInitiatorId()] ?? null),
+            'nextReminderAt' => $nextReminderAt?->format(\DateTimeInterface::RFC3339_EXTENDED),
             'canResubmitForm' => $this->resubmission->isAvailable($request, $context),
             'withdrawalAction' => $withdrawalAction,
             'withdrawal' => $history['withdrawal'],

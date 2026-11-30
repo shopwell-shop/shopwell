@@ -86,6 +86,7 @@ export interface ApprovalDiagram extends ApprovalCanvasGraph {
 
 /** @private */
 export interface ApprovalDetail {
+    nextReminderAt: string | null;
     request: ApprovalRequest;
     canResubmitForm: boolean;
     withdrawalAction: { path: string; confirmationSnippet: string } | null;
@@ -299,8 +300,9 @@ export default class ApprovalFlowApiService extends ApiService {
         return this.httpClient
             .post<{
                 status: 'sent' | 'recent' | 'noPending';
+                nextReminderAt: string | null;
             }>(`/_action/approval-flow/requests/${requestId}/remind`, {}, { headers: this.getBasicHeaders() })
-            .then((response) => response.data.status);
+            .then((response) => response.data);
     }
 
     decide(instanceId: string, taskId: string, command: ApprovalDecision): Promise<ApprovalDecisionReceipt> {
