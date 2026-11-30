@@ -12,6 +12,8 @@ import type { ActiveApprovalForm, ApprovalFormEntry } from '../../service/approv
 import template from './sw-approval-flow-submit-modal.html.twig';
 import './sw-approval-flow-submit-modal.scss';
 
+type FormLeaveAction = { kind: 'close' } | { kind: 'switch'; type: string | null };
+
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
     name: 'sw-approval-flow-submit-modal',
@@ -30,7 +32,7 @@ export default Shopwell.Component.wrapComponentConfig({
             form: null as ActiveApprovalForm | null,
             values: {} as Record<string, unknown>,
             initialValues: {} as Record<string, unknown>,
-            confirmingClose: false,
+            pendingAction: null as FormLeaveAction | null,
             submissionId: '',
             loading: true,
             savingAction: null as 'draft' | 'submit' | null,
@@ -95,6 +97,12 @@ export default Shopwell.Component.wrapComponentConfig({
         canSaveDraft(): boolean {
             return !!this.form && !this.saving && !this.uncertain && this.error !== 'draftConflict';
         },
+        saveDraftLabel(): string {
+            if (this.pendingAction?.kind === 'switch') {
+                return 'sw-approval-flow.submit.saveAndSwitch';
+            }
+            return this.retryDraft ? 'sw-approval-flow.submit.retryDraft' : 'sw-approval-flow.submit.saveDraft';
+        },
         reloadLabel(): string {
             if (this.error === 'loadError') {
                 return 'sw-approval-flow.general.retry';
@@ -139,14 +147,22 @@ export default Shopwell.Component.wrapComponentConfig({
             const snippet = field['x-shopwell-label-snippet'];
             return snippet ? this.$t(snippet) : (field.title ?? key);
         },
-        requestClose() {
-            if (this.saving) {
+        requestLeave(action: FormLeaveAction) {
+            if (this.saving || (action.kind === 'switch' && action.type === this.entry?.type)) {
                 return;
             }
+
             if (Shopwell.Utils.types.isEqual(this.values, this.initialValues)) {
-                this.$emit('close');
+                this.leaveForm(action);
             } else {
-                this.confirmingClose = true;
+                this.pendingAction = action;
+            }
+        },
+        leaveForm(action: FormLeaveAction) {
+            if (action.kind === 'switch') {
+                void this.selectForm(action.type);
+            } else {
+                this.$emit('close');
             }
         },
         async loadEntries() {
@@ -163,7 +179,7 @@ export default Shopwell.Component.wrapComponentConfig({
             this.retryDraft = false;
             this.values = {};
             this.initialValues = {};
-            this.confirmingClose = false;
+            this.pendingAction = null;
             this.uncertain = false;
             try {
                 if (this.draftId || this.sourceId) {
@@ -207,14 +223,14 @@ export default Shopwell.Component.wrapComponentConfig({
                 this.submissionId = this.draftId ?? Shopwell.Utils.createId();
             }
         },
-        async selectForm(type: string) {
+        async selectForm(type: string | null) {
             const revision = ++this.loadRevision;
             const entry = this.entries.find((item) => item.type === type);
             this.entry = entry ?? null;
             this.form = null;
             this.values = {};
             this.initialValues = {};
-            this.confirmingClose = false;
+            this.pendingAction = null;
             this.error = '';
             this.detail = '';
             this.uncertain = false;
@@ -283,26 +299,33 @@ export default Shopwell.Component.wrapComponentConfig({
             this.detail = '';
             try {
                 await this.approvalFlowApiService.saveDraft(this.entry, this.submissionId, this.payload);
-                if (revision !== this.loadRevision) {
-                    return;
-                }
-                this.$emit('saved');
-                this.$emit('close');
-                if (this.$route.name !== 'sw.approval.flow.drafts') {
-                    await this.$router.push({ name: 'sw.approval.flow.drafts' });
-                }
             } catch (error) {
                 if (revision !== this.loadRevision) {
                     return;
                 }
                 const status = isAxiosError(error) ? error.response?.status : undefined;
-                this.confirmingClose = false;
+                this.pendingAction = null;
                 this.retryDraft = !status || status >= 500;
                 this.error = status === 409 ? 'draftConflict' : 'draftSaveError';
+                return;
             } finally {
                 if (revision === this.loadRevision) {
                     this.savingAction = null;
                 }
+            }
+
+            if (revision !== this.loadRevision) {
+                return;
+            }
+            this.$emit('saved');
+            if (this.pendingAction?.kind === 'switch') {
+                await this.selectForm(this.pendingAction.type);
+                return;
+            }
+
+            this.$emit('close');
+            if (this.$route.name !== 'sw.approval.flow.drafts') {
+                await this.$router.push({ name: 'sw.approval.flow.drafts' });
             }
         },
         validateAnswers(): boolean {

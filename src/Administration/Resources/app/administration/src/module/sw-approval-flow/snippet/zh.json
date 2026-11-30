@@ -50,6 +50,9 @@
             "reopen": "重新打开",
             "unsavedTitle": "退出填写？",
             "unsavedMessage": "放弃修改将丢失本次填写的内容。",
+            "switchTitle": "切换申请类型？",
+            "saveAndSwitch": "保存草稿并切换",
+            "discardAndSwitch": "放弃并切换",
             "keepFilling": "继续填写"
         },
         "views": {

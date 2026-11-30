@@ -1,9 +1,9 @@
 {% block sw_approval_flow_submit %}
 <mt-modal-root
-    v-if="!confirmingClose"
+    v-if="!pendingAction"
     :is-open="true"
     :closable="!saving"
-    @change="!$event && requestClose()"
+    @change="!$event && requestLeave({ kind: 'close' })"
 >
     <mt-modal
         :width="modalWidth"
@@ -34,7 +34,7 @@
                     :label="$t('sw-approval-flow.submit.type')"
                     :placeholder="$t('sw-approval-flow.submit.choose')"
                     :disabled="saving || uncertain || retryDraft"
-                    @update:model-value="selectForm"
+                    @update:model-value="requestLeave({ kind: 'switch', type: $event })"
                 />
                 <div
                     v-if="form"
@@ -101,7 +101,7 @@
                 <mt-button
                     variant="secondary"
                     :disabled="saving"
-                    @click="requestClose"
+                    @click="requestLeave({ kind: 'close' })"
                 >
                     {{ $t('global.default.cancel') }}
                 </mt-button>
@@ -113,7 +113,7 @@
                     :disabled="!canSaveDraft"
                     @click="saveDraft"
                 >
-                    {{ $t(retryDraft ? 'sw-approval-flow.submit.retryDraft' : 'sw-approval-flow.submit.saveDraft') }}
+                    {{ $t(saveDraftLabel) }}
                 </mt-button>
                 <mt-button
                     data-testid="submit-application"
@@ -132,11 +132,11 @@
     v-else
     :is-open="true"
     :closable="!saving"
-    @change="!$event && !saving && (confirmingClose = false)"
+    @change="!$event && !saving && (pendingAction = null)"
 >
     <mt-modal
         width="s"
-        :title="$t('sw-approval-flow.submit.unsavedTitle')"
+        :title="$t(pendingAction.kind === 'switch' ? 'sw-approval-flow.submit.switchTitle' : 'sw-approval-flow.submit.unsavedTitle')"
     >
         <p>{{ $t('sw-approval-flow.submit.unsavedMessage') }}</p>
         <template #footer>
@@ -144,14 +144,14 @@
                 <mt-button
                     variant="tertiary"
                     :disabled="saving"
-                    @click="$emit('close')"
+                    @click="leaveForm(pendingAction)"
                 >
-                    {{ $t('sw-discard-changes-modal.actions.discard') }}
+                    {{ $t(pendingAction.kind === 'switch' ? 'sw-approval-flow.submit.discardAndSwitch' : 'sw-discard-changes-modal.actions.discard') }}
                 </mt-button>
                 <mt-button
                     variant="secondary"
                     :disabled="saving"
-                    @click="confirmingClose = false"
+                    @click="pendingAction = null"
                 >
                     {{ $t('sw-approval-flow.submit.keepFilling') }}
                 </mt-button>
@@ -161,7 +161,7 @@
                     :disabled="!canSaveDraft"
                     @click="saveDraft"
                 >
-                    {{ $t(retryDraft ? 'sw-approval-flow.submit.retryDraft' : 'sw-approval-flow.submit.saveDraft') }}
+                    {{ $t(saveDraftLabel) }}
                 </mt-button>
             </div>
         </template>

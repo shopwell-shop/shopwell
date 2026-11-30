@@ -5,6 +5,9 @@ import FormControlRegistry, { type PublishedSchema } from 'src/app/service/form-
 import { registerChoiceInputs } from 'src/module/sw-form-design/choice-controls';
 
 import { registerLineItems } from 'src/module/sw-form-design/line-items';
+import type ApprovalFlowApiService from '../../service/approval-flow.api.service';
+
+type SaveDraft = ApprovalFlowApiService['saveDraft'];
 
 const entry = { type: 'form:leave', version: '2.0.0', label: 'Leave', labelSnippet: '' };
 const schema: PublishedSchema = {
@@ -14,7 +17,7 @@ const schema: PublishedSchema = {
 
 async function openForm(publishedSchema = schema, entries = [entry], sourceId?: string, draftId?: string) {
     const service = {
-        saveDraft: jest.fn().mockResolvedValue({ revision: 1 }),
+        saveDraft: jest.fn<ReturnType<SaveDraft>, Parameters<SaveDraft>>().mockResolvedValue({ revision: 1 }),
         resumeDraft: jest.fn().mockResolvedValue({
             entry,
             schema: publishedSchema,
@@ -422,6 +425,65 @@ describe('employee form submission', () => {
         await flushPromises();
         expect(service.activeForm).toHaveBeenCalledWith(other);
         expect(wrapper.get('input').attributes('aria-label')).toBe('Reason');
+    });
+
+    it('keeps or discards edits when switching types, including clearing the selection', async () => {
+        const other = { ...entry, type: 'form:expense', label: 'Expenses' };
+        const { wrapper, service } = await openForm(schema, [entry, other]);
+        const choose = async (type: string) => {
+            await wrapper.get('select').setValue(type);
+            await flushPromises();
+        };
+        await choose(entry.type);
+        await wrapper.get('input').setValue('Edited');
+        await choose(other.type);
+        expect(service.activeForm).toHaveBeenCalledTimes(1);
+        await wrapper.get('footer button:nth-child(2)').trigger('click');
+        expect(wrapper.get('select').element.value).toBe(entry.type);
+        expect(wrapper.get('input').element.value).toBe('Edited');
+        await choose('');
+        await wrapper.get('footer button:first-child').trigger('click');
+        expect(wrapper.find('input').exists()).toBe(false);
+        await choose(other.type);
+        await wrapper.get('input').setValue('Temporary');
+        await wrapper.get('input').setValue('');
+        await choose(entry.type);
+        expect(service.activeForm.mock.calls).toEqual([[entry], [other], [entry]]);
+        expect(service.saveDraft).not.toHaveBeenCalled();
+        expect(wrapper.emitted('close')).toBeUndefined();
+    });
+
+    it('opens the selected form only after saving the previous answers, with a fresh submission ID', async () => {
+        const other = { ...entry, type: 'form:expense', label: 'Expenses' };
+        const { wrapper, service, push } = await openForm(schema, [entry, other]);
+        await wrapper.get('select').setValue(entry.type);
+        await flushPromises();
+        await wrapper.get('input').setValue('Partial leave request');
+        service.saveDraft.mockRejectedValueOnce({ isAxiosError: true, response: { status: 422 } });
+        const saveAndSwitch = async () => {
+            await wrapper.get('select').setValue(other.type);
+            await wrapper.get('footer button:last-child').trigger('click');
+            await flushPromises();
+        };
+        await saveAndSwitch();
+        expect(wrapper.get('[role="alert"]').text()).toContain('draftSaveError');
+        expect(wrapper.get('select').element.value).toBe(entry.type);
+        expect(wrapper.get('input').element.value).toBe('Partial leave request');
+        expect(service.activeForm).toHaveBeenCalledTimes(1);
+        await saveAndSwitch();
+        expect(service.saveDraft.mock.calls[1]).toEqual(service.saveDraft.mock.calls[0]);
+        expect(service.saveDraft).toHaveBeenLastCalledWith(entry, expect.any(String), {
+            bindingId: 'binding',
+            values: { reason: 'Partial leave request' },
+            draftRevision: 0,
+        });
+        expect(wrapper.emitted('saved')).toHaveLength(1);
+        expect(wrapper.emitted('close')).toBeUndefined();
+        expect(push).not.toHaveBeenCalled();
+        expect(wrapper.get('select').element.value).toBe(other.type);
+        expect(wrapper.get('input').element.value).toBe('');
+        await wrapper.get('[data-testid="save-draft"]').trigger('click');
+        expect(service.saveDraft.mock.calls[2][1]).not.toBe(service.saveDraft.mock.calls[1][1]);
     });
 
     it('shows an empty state when no flow is active', async () => {

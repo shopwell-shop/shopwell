@@ -50,6 +50,9 @@
             "reopen": "Reopen draft",
             "unsavedTitle": "Leave this application?",
             "unsavedMessage": "Discarding changes will lose the edits from this session.",
+            "switchTitle": "Switch application type?",
+            "saveAndSwitch": "Save draft and switch",
+            "discardAndSwitch": "Discard and switch",
             "keepFilling": "Continue editing"
         },
         "views": {
