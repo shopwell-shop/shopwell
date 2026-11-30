@@ -260,48 +260,19 @@ class PaymentTransferApprovalExecutionTest extends TestCase
     public function testApplicantCanCorrectTheRecipientAfterAConfirmedFailure(): void
     {
         $kernel = static::getContainer();
-        $system = Context::createDefaultContext();
         $source = new AdminApiSource($this->reviewerId);
         $source->setPermissions(['payment_transfer:create']);
         $applicant = Context::createDefaultContext($source);
         $transfers = $kernel->get(PaymentTransferService::class);
         $view = $kernel->get(PaymentTransferApprovalView::class);
-        $result = $this->complete(ApprovalOutcome::Approved);
-        $kernel->get(PaymentTransferApprovalResultHandler::class)->handle($result, $this->request, $system);
-        $kernel->get(PaymentTransferResultBooker::class)->claim($this->transfer);
-        $attempted = $transfers->getById($this->transfer->id);
+        $attempted = $this->claimApprovedTransfer();
         static::assertFalse($view->detail($attempted, $applicant)['canReapply']);
 
         $transfers->markFailed($attempted, 'PAYEE_NOT_EXIST', 'Unknown recipient');
         $failed = $transfers->getById($attempted->id);
         static::assertTrue($view->detail($failed, $applicant)['canReapply']);
-        $kernel->get('payment_app_account.repository')->create([[
-            'paymentAppId' => $failed->paymentAppId, 'accountId' => $failed->accountId, 'enabled' => true, 'position' => 0,
-        ]], $system);
-        $kernel->get('payment_app_channel.repository')->create([[
-            'paymentAppId' => $failed->paymentAppId, 'channelTechnicalName' => $failed->channel, 'enabled' => true,
-        ]], $system);
-        $store = $kernel->get(PaymentTransferApprovalRequestStore::class);
-        $booking = new PaymentTransferApprovalBooking(
-            $this->connection,
-            $kernel->get(ApprovalBindingStore::class),
-            $kernel->get(PaymentTransferBooking::class),
-            $store,
-            new PaymentTransferApprovalRequestService($store, $this->runtime->get(ApprovalRequestService::class), $kernel->get(PaymentTransferPresenter::class)),
-            $transfers,
-        );
-        $draft = new PaymentTransferDraft(
-            paymentAppId: $failed->paymentAppId,
-            provider: $failed->provider,
-            channel: $failed->channel,
-            identityType: 'alipay_logon_id',
-            identityValue: 'corrected@example.test',
-            holderName: 'Corrected recipient',
-            amount: $failed->amount,
-            currency: $failed->currency,
-            outNo: 'corrected123',
-            accountId: $failed->accountId,
-        );
+        $booking = $this->reapplicationBooking($failed);
+        $draft = $this->correctedDraft($failed);
         $replacement = $booking->reapply($failed->id, $draft, $applicant);
         static::assertFalse($replacement['replayed']);
         $new = $replacement['transfer'];
@@ -319,6 +290,68 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         static::assertSame('PAYEE_NOT_EXIST', $original->failureCode);
         static::assertSame($failed->recipientId, $original->recipientId);
         static::assertSame(1, $original->submitAttempts);
+    }
+
+    public function testReplacementRequiresFreshApprovalAndPaysTheCorrectedRecipientOnce(): void
+    {
+        $kernel = static::getContainer();
+        $transfers = $kernel->get(PaymentTransferService::class);
+        $original = $this->claimApprovedTransfer();
+        $transfers->markFailed($original, 'PAYEE_NOT_EXIST', 'Unknown recipient');
+        $draft = $this->correctedDraft($original);
+        $source = new AdminApiSource($this->reviewerId);
+        $source->setPermissions(['payment_transfer:create']);
+        $applicant = Context::createDefaultContext($source);
+        $booking = $this->reapplicationBooking($original);
+        $replacement = $booking->reapply($original->id, $draft, $applicant)['transfer'];
+        $app = $kernel->get(PaymentTransferBooking::class)->resolveApp($replacement->paymentAppId);
+
+        $cipher = $kernel->get(PaymentCredentialCipher::class);
+        $gateway = static::createMock(GatewayInterface::class);
+        $gateway->expects($this->once())->method('execute')->willReturnCallback(static function (PaymentTransferRequest $request) use ($replacement, $draft, $cipher): void {
+            static::assertSame($replacement->id, $request->transfer->id);
+            static::assertSame($replacement->recipientId, $request->recipient->id);
+            static::assertSame($draft->outNo, $request->transfer->outNo);
+            static::assertSame($draft->amount, $request->transfer->amount);
+            static::assertSame($draft->currency, $request->transfer->currency);
+            static::assertSame($draft->identityValue, $cipher->decryptValue($request->recipient->identityValue));
+            $model = $request->getModel();
+            static::assertInstanceOf(PaymentGatewayModel::class, $model);
+            $model->offsetSet(PaymentGatewayModel::RESULT, new TransferResult(TransferResult::STATE_SUCCEEDED, 'corrected-payout'));
+        });
+        $submitter = $this->submitter($gateway);
+        try {
+            $submitter->submit($app, $replacement);
+            static::fail('The original approval must not authorize the replacement payout.');
+        } catch (PaymentTransferApprovalException $exception) {
+            static::assertEquals(PaymentTransferApprovalException::blocked('pending'), $exception);
+        }
+
+        static::assertSame(0, $transfers->getById($replacement->id)->submitAttempts);
+        $system = Context::createDefaultContext();
+        $request = $this->runtime->get(ApprovalRequestService::class)->find(PaymentTransferApprovalRequestService::BUSINESS_TYPE, $replacement->id, 1, $applicant);
+        static::assertNotNull($request);
+        $result = $this->complete(ApprovalOutcome::Approved, $request->getInstanceId());
+        $kernel->get(PaymentTransferApprovalResultHandler::class)->handle($result, $request, $system);
+        $submitter->submit($app, $replacement);
+
+        $paid = $transfers->getById($replacement->id);
+        static::assertSame(PaymentTransferStates::STATE_SUCCEEDED, $paid->statusMachineState?->getTechnicalName());
+        static::assertSame('corrected-payout', $paid->providerRef);
+        try {
+            // A second submitter may already have loaded the transfer before the first payout.
+            $submitter->submit($app, $replacement);
+            static::fail('A paid transfer must not reach the channel again.');
+        } catch (PaymentTransferException $exception) {
+            static::assertSame(PaymentTransferException::TRANSFER_ALREADY_FINALIZED, $exception->getErrorCode());
+        }
+
+        static::assertSame(1, $transfers->getById($paid->id)->submitAttempts);
+        $failed = $transfers->getById($original->id);
+        static::assertSame(PaymentTransferStates::STATE_FAILED, $failed->statusMachineState?->getTechnicalName());
+        static::assertSame('PAYEE_NOT_EXIST', $failed->failureCode);
+        static::assertSame('Unknown recipient', $failed->failureReason);
+        static::assertSame(1, $failed->submitAttempts);
     }
 
     public function testPendingApprovalDoesNotClaimAnAttempt(): void
@@ -744,6 +777,54 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         yield 'reason' => ['metadata', ['note' => 'another-purpose']];
     }
 
+    private function claimApprovedTransfer(): PaymentTransferEntity
+    {
+        $kernel = static::getContainer();
+        $result = $this->complete(ApprovalOutcome::Approved);
+        $kernel->get(PaymentTransferApprovalResultHandler::class)->handle($result, $this->request, Context::createDefaultContext());
+        $kernel->get(PaymentTransferResultBooker::class)->claim($this->transfer);
+
+        return $kernel->get(PaymentTransferService::class)->getById($this->transfer->id);
+    }
+
+    private function reapplicationBooking(PaymentTransferEntity $transfer): PaymentTransferApprovalBooking
+    {
+        $kernel = static::getContainer();
+        $system = Context::createDefaultContext();
+        $kernel->get('payment_app_account.repository')->create([[
+            'paymentAppId' => $transfer->paymentAppId, 'accountId' => $transfer->accountId, 'enabled' => true, 'position' => 0,
+        ]], $system);
+        $kernel->get('payment_app_channel.repository')->create([[
+            'paymentAppId' => $transfer->paymentAppId, 'channelTechnicalName' => $transfer->channel, 'enabled' => true,
+        ]], $system);
+        $store = $kernel->get(PaymentTransferApprovalRequestStore::class);
+
+        return new PaymentTransferApprovalBooking(
+            $this->connection,
+            $kernel->get(ApprovalBindingStore::class),
+            $kernel->get(PaymentTransferBooking::class),
+            $store,
+            new PaymentTransferApprovalRequestService($store, $this->runtime->get(ApprovalRequestService::class), $kernel->get(PaymentTransferPresenter::class)),
+            $kernel->get(PaymentTransferService::class),
+        );
+    }
+
+    private function correctedDraft(PaymentTransferEntity $transfer): PaymentTransferDraft
+    {
+        return new PaymentTransferDraft(
+            paymentAppId: $transfer->paymentAppId,
+            provider: $transfer->provider,
+            channel: $transfer->channel,
+            identityType: 'alipay_logon_id',
+            identityValue: 'corrected@example.test',
+            holderName: 'Corrected recipient',
+            amount: $transfer->amount,
+            currency: $transfer->currency,
+            outNo: 'corrected123',
+            accountId: $transfer->accountId,
+        );
+    }
+
     private function assertClaimBlocked(string $reason): void
     {
         try {
@@ -829,31 +910,31 @@ class PaymentTransferApprovalExecutionTest extends TestCase
     /**
      * @return array{taskId: string, executionId: string}
      */
-    private function pendingReview(): array
+    private function pendingReview(?string $instanceId = null): array
     {
         $task = $this->connection->fetchAssociative(
             'SELECT t.id, t.execution_id FROM approval_flow_task t INNER JOIN approval_flow_execution e ON e.id = t.execution_id WHERE e.instance_id = :id AND t.status = \'pending\'',
-            ['id' => Uuid::fromHexToBytes($this->request->getInstanceId())],
+            ['id' => Uuid::fromHexToBytes($instanceId ?? $this->request->getInstanceId())],
         );
         static::assertNotFalse($task);
 
         return ['taskId' => Uuid::fromBytesToHex($task['id']), 'executionId' => Uuid::fromBytesToHex($task['execution_id'])];
     }
 
-    private function complete(ApprovalOutcome $outcome): ApprovalResult
+    private function complete(ApprovalOutcome $outcome, ?string $instanceId = null): ApprovalResult
     {
-        $task = $this->pendingReview();
-        $instanceId = $this->request->getInstanceId();
+        $instanceId ??= $this->request->getInstanceId();
+        $task = $this->pendingReview($instanceId);
         $instances = $this->runtime->get(ApprovalInstanceService::class);
         $instances->decide($instanceId, $task['taskId'], Uuid::randomHex(), 2, $outcome, '', $this->reviewerContext());
         $instances->progress($instanceId, $task['executionId'], Uuid::randomHex(), 3, Context::createDefaultContext());
 
-        return $this->approvalResult();
+        return $this->approvalResult($instanceId);
     }
 
-    private function approvalResult(): ApprovalResult
+    private function approvalResult(?string $instanceId = null): ApprovalResult
     {
-        $criteria = (new Criteria())->addFilter(new EqualsFilter('instanceId', $this->request->getInstanceId()));
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('instanceId', $instanceId ?? $this->request->getInstanceId()));
         $entity = static::getContainer()->get('approval_flow_result.repository')->search($criteria, Context::createDefaultContext())->first();
         static::assertInstanceOf(ApprovalResultEntity::class, $entity);
 
