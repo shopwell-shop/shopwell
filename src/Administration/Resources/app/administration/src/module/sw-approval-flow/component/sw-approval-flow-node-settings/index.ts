@@ -4,7 +4,11 @@ import { approvalEntryLabel } from '../../designer/approval-design-graph';
 import type { PropType } from 'vue';
 import type Repository from 'src/core/data/repository.data';
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
-import type { ApprovalBusinessDescriptor, ApprovalJsonValue } from '../../approval-flow-design.types';
+import type {
+    ApprovalBusinessDescriptor,
+    ApprovalJsonValue,
+    ApprovalPolicyDescriptor,
+} from '../../approval-flow-design.types';
 import {
     assigneeSources,
     reviewerRoleIds,
@@ -53,6 +57,7 @@ export default Shopwell.Component.wrapComponentConfig({
         businessType: { type: String, default: undefined },
         formSchemaRef: { type: String, default: undefined },
         businessTypes: { type: Array as PropType<ApprovalBusinessDescriptor[]>, required: true },
+        approvalPolicies: { type: Array as PropType<ApprovalPolicyDescriptor[]>, default: () => [] },
         readOnly: { type: Boolean, default: false },
     },
     emits: ['update:configuration', 'select-business'],
@@ -112,18 +117,22 @@ export default Shopwell.Component.wrapComponentConfig({
         timeout(): ApprovalTimeout | undefined {
             return this.node.config.timeout as ApprovalTimeout | undefined;
         },
-        policy(): string {
-            const policy = this.node.config.policy as { kind?: string } | undefined;
+        policyKey(): string {
+            const policy = this.node.config.policy as { kind: string; version?: string } | undefined;
 
-            return policy?.kind ?? 'core:all';
+            return `${policy?.kind ?? 'core:all'}@${policy?.version ?? '1.0.0'}`;
         },
         policyOptions() {
-            const options = ['all', 'any', 'single'].map((name) => ({
-                value: `core:${name}`,
-                label: this.$t(`sw-approval-flow.designer.policy.${name}`),
-            }));
-            if (!options.some((option) => option.value === this.policy)) {
-                options.push({ value: this.policy, label: this.policy });
+            const options = this.approvalPolicies.map(({ key, type, version, labelSnippet }) => {
+                const label = this.$te(labelSnippet) ? this.$t(labelSnippet) : type;
+                const hasOtherVersion = this.approvalPolicies.some(
+                    (policy) => policy.type === type && policy.version !== version,
+                );
+
+                return { value: key, label: hasOtherVersion ? `${label} · ${version}` : label };
+            });
+            if (!options.some(({ value }) => value === this.policyKey)) {
+                options.push({ value: this.policyKey, label: this.policyKey });
             }
 
             return options;
@@ -176,9 +185,10 @@ export default Shopwell.Component.wrapComponentConfig({
             delete configuration.timeout;
             this.$emit('update:configuration', configuration);
         },
-        updatePolicy(kind: string): void {
-            if (kind !== this.policy) {
-                this.update('policy', { kind, reject: 'veto' });
+        updatePolicy(key: string): void {
+            const policy = this.approvalPolicies.find((option) => option.key === key);
+            if (policy && key !== this.policyKey) {
+                this.update('policy', { kind: policy.type, version: policy.version, reject: 'veto' });
             }
         },
         updateReviewers(userIds: string[]): void {

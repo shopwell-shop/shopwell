@@ -9,6 +9,7 @@ import type {
     ApprovalDesignGraph,
     ApprovalNodeDescriptor,
     ApprovalGraphDiagnostic,
+    ApprovalPolicyDescriptor,
 } from '../../../approval-flow-design.types';
 
 /** @private */
@@ -93,10 +94,14 @@ export async function createWrapper(
         diagnostics = [],
         diagnosticPath,
         businessTypes = [],
+        approvalPolicies = [],
+        stubs = {},
     }: {
         diagnostics?: ApprovalGraphDiagnostic[];
         diagnosticPath?: string;
         businessTypes?: ApprovalBusinessDescriptor[];
+        approvalPolicies?: ApprovalPolicyDescriptor[];
+        stubs?: Record<string, object | boolean>;
     } = {},
 ) {
     const saveDraft = jest.fn<Promise<ApprovalDesignDraft>, [string, number, string]>();
@@ -126,7 +131,7 @@ export async function createWrapper(
                 },
                 approvalDesignerService: designer,
                 approvalFlowDesignApiService: {
-                    catalog: jest.fn().mockResolvedValue({ nodeTypes, businessTypes }),
+                    catalog: jest.fn().mockResolvedValue({ nodeTypes, businessTypes, approvalPolicies }),
                     saveDraft,
                     diagnose: jest.fn().mockResolvedValue(diagnostics),
                 },
@@ -197,6 +202,7 @@ export async function createWrapper(
                 },
                 'mt-loader': true,
                 'mt-icon': true,
+                ...stubs,
             },
         },
     });

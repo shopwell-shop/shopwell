@@ -131,7 +131,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_lo
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
     $graphSchema = (new Filesystem())->readFile(__DIR__ . '/../ApprovalFlow/Resources/schema/graph/1.0.0/approval-graph.schema.json');
-    $services->set(ApprovalDesignCatalog::class)->args([service(NodeTypeRegistry::class), service(ApprovalBusinessTypeRegistry::class), $graphSchema]);
+    $services->set(ApprovalDesignCatalog::class)->args([service(NodeTypeRegistry::class), service(ApprovalBusinessTypeRegistry::class), service(ApprovalPolicyRegistry::class), $graphSchema]);
     $services->set(ApprovalFormReader::class);
     $services->set(ApprovalDiagramReader::class)->args([service(NodeTypeRegistry::class)]);
     $services->set(ApprovalRequestQuery::class)->args([

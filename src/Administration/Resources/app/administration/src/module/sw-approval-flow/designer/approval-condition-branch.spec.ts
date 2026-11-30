@@ -34,6 +34,7 @@ function setup() {
     const condition = { ...descriptor('core:condition', { in: 'input', fallback: 'output' }), outputPortsFrom: 'branches' };
     const catalog = {
         graphSchema: '{}',
+        approvalPolicies: [],
         businessTypes: [],
         nodeTypes: [
             descriptor('core:start', { out: 'output' }),

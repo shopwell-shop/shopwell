@@ -387,9 +387,11 @@
             "conflict": "This draft has changed. Keep your edits and reopen the flow to check the latest revision.",
             "saveError": "Could not save the draft. Check the flow configuration and try again.",
             "policy": {
-                "all": "All reviewers",
-                "any": "Any reviewer",
-                "single": "Single reviewer"
+                "core": {
+                    "all": "All reviewers",
+                    "any": "Any reviewer",
+                    "single": "Single reviewer"
+                }
             }
         }
     },

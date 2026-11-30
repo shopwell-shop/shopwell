@@ -288,6 +288,7 @@
                             :key="selectedNode.id"
                             :node="selectedNode"
                             :business-types="catalog?.businessTypes ?? []"
+                            :approval-policies="catalog?.approvalPolicies ?? []"
                             :business-type="businessType"
                             :form-schema-ref="graph?.meta.formSchemaRef"
                             v-bind="settingsFocus ? { settingsFocus } : {}"

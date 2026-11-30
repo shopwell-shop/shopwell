@@ -17,6 +17,7 @@ inject
   repositoryFactory  [private]
 
 props
+  approvalPolicies?: ApprovalPolicyDescriptor[]  default=factory  [private]
   businessType?: string  default=undefined  [private]
   businessTypes: ApprovalBusinessDescriptor[]  [private]
   formSchemaRef?: string  default=undefined  [private]
@@ -33,7 +34,7 @@ computed
   canReadUsers: boolean  [private]
   fieldPermissions: any  [private]
   fieldRules: FieldRule[]  [private]
-  policy: string  [private]
+  policyKey: string  [private]
   policyOptions: any  [private]
   reviewerCriteria: any  [private]
   reviewerIds: string[]  [private]
@@ -50,7 +51,7 @@ methods
   setFieldAccess(path: string, access: 'default' | 'readOnly' | 'hidden'): void  [private]
   toggleAssigneeSource(arg0: ApprovalAssigneeToggle, enabled: boolean): void  [private]
   update(key: string, value: ApprovalJsonValue): void  [private]
-  updatePolicy(kind: string): void  [private]
+  updatePolicy(key: string): void  [private]
   updateReviewerRoles(ids: string[]): void  [private]
   updateReviewers(userIds: string[]): void  [private]
   updateTimeout(minutes: number | null): void  [private]

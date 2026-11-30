@@ -21,6 +21,46 @@ function buttonWithLabel(wrapper: Awaited<ReturnType<typeof createWrapper>>['wra
 }
 
 describe('approval flow designer', () => {
+    it('saves the selected version of a registered voting policy and retains unavailable draft versions', async () => {
+        const type = 'example:majority';
+        const approvalPolicies = ['1.0.0', '2.0.0'].map((version) => ({
+            key: `${type}@${version}`,
+            type,
+            version,
+            labelSnippet: 'sw-approval-flow.designer.policy.example.majority',
+        }));
+        const document = connectedGraph();
+        document.nodes[1].config.policy = { kind: type, version: '0.9.0', reject: 'veto' };
+        const approval = { ...subflow, key: 'core:approval@1.0.0', type: 'core:approval' };
+        const { wrapper, saveDraft } = await createWrapper(true, document, [approval], undefined, {
+            approvalPolicies,
+            stubs: {
+                'sw-approval-flow-node-settings': await wrapTestComponent('sw-approval-flow-node-settings', { sync: true }),
+                'mt-select': {
+                    props: ['modelValue', 'options'],
+                    template: `<select :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
+                        <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+                    </select>`,
+                },
+            },
+        });
+        saveDraft.mockResolvedValue({ definitionId, revision: 4, graphJson: '', diagnostics: [] });
+        await wrapper.get('.select-approval').trigger('click');
+        const select = wrapper.get<HTMLSelectElement>('select');
+        expect(select.element.value).toBe('example:majority@0.9.0');
+        expect(select.findAll('option').map((option) => option.text())).toEqual([
+            expect.stringContaining(' · 1.0.0'),
+            expect.stringContaining(' · 2.0.0'),
+            'example:majority@0.9.0',
+        ]);
+
+        await select.setValue('example:majority@2.0.0');
+        await buttonWithLabel(wrapper, 'save').trigger('click');
+        await flushPromises();
+        const saved = JSON.parse(saveDraft.mock.calls[0][2]) as ApprovalDesignGraph;
+        expect(saved.nodes[1].config.policy).toEqual({ kind: type, version: '2.0.0', reject: 'veto' });
+    });
+
     it('saves node names through the editor and restores the default title when cleared', async () => {
         const { wrapper, saveDraft } = await createWrapper(true, connectedGraph(), [], approvalNodeNameExtension);
         saveDraft.mockResolvedValue({ definitionId, revision: 4, graphJson: '', diagnostics: [] });

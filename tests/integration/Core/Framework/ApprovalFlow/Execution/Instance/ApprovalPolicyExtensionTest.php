@@ -12,6 +12,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStat
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyHandler;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
+use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDesignCatalog;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -46,6 +47,7 @@ class ApprovalPolicyExtensionTest extends TestCase
         $this->directory = sys_get_temp_dir() . '/approval-policy-' . Uuid::randomHex();
         $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [MajorityPolicy::class, IgnoringVetoPolicy::class]);
         $this->runtime = ApprovalRuntimeFixture::container(static::getContainer(), $manifest, static function (ContainerBuilder $container): void {
+            $container->getDefinition(ApprovalDesignCatalog::class)->setPublic(true);
             $container->register(MajorityPolicy::class)->addTag('approval_flow.approval_policy');
             $container->register(IgnoringVetoPolicy::class)->addTag('approval_flow.approval_policy');
         });
@@ -90,6 +92,10 @@ class ApprovalPolicyExtensionTest extends TestCase
         static::assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM approval_flow_task WHERE status = :status', ['status' => 'cancelled']));
         static::assertSame('example:majority', $connection->fetchOne('SELECT approval_policy FROM approval_flow_execution WHERE id = :id', ['id' => Uuid::fromHexToBytes($executionId)]));
         static::assertSame('1.0.0', $connection->fetchOne('SELECT approval_policy_version FROM approval_flow_execution WHERE id = :id', ['id' => Uuid::fromHexToBytes($executionId)]));
+
+        $result = $service->progress($instanceId, $executionId, Uuid::randomHex(), 5, Context::createDefaultContext());
+        static::assertSame(ApprovalInstanceStatus::Completed, $result->status);
+        static::assertSame(ApprovalOutcome::Approved, $result->outcome);
     }
 
     public function testChangedPolicyArtifactsCannotCommitAnOpinion(): void
@@ -146,7 +152,11 @@ class ApprovalPolicyExtensionTest extends TestCase
         for ($index = 0; $index < 3; ++$index) {
             $reviewers[] = TestUser::createNewTestUser($connection)->getUserId();
         }
-        $graph = str_replace('example:majority', $policy, $this->graph('1.0.0', $reviewers));
+        $catalog = $this->runtime->get(ApprovalDesignCatalog::class)->read();
+        $options = array_column($catalog['approvalPolicies'], null, 'key');
+        $selected = $options[$policy . '@1.0.0'];
+        static::assertSame('sw-approval-flow.designer.policy.' . str_replace(':', '.', $policy), $selected['labelSnippet']);
+        $graph = $this->graph($selected['version'], $reviewers, $selected['type']);
         $releaseId = ApprovalRuntimeFixture::publish(static::getContainer(), $this->runtime, $graph);
         $instanceId = InstanceFixture::create($connection, $releaseId, ApprovalInstanceStatus::Running);
         $service = $this->runtime->get(ApprovalInstanceService::class);
@@ -160,14 +170,14 @@ class ApprovalPolicyExtensionTest extends TestCase
     /**
      * @param list<string> $reviewers
      */
-    private function graph(string $version, array $reviewers = []): string
+    private function graph(string $version, array $reviewers = [], string $policy = 'example:majority'): string
     {
         /** @var object{nodes: list<object{config: object{policy: \stdClass, assignees: list<object{userIds: list<string>}&\stdClass>}&\stdClass}&\stdClass>}&\stdClass $graph */
         $graph = json_decode(GraphFixture::json(), flags: \JSON_THROW_ON_ERROR);
         if ($reviewers !== []) {
             $graph->nodes[1]->config->assignees[0]->userIds = $reviewers;
         }
-        $graph->nodes[1]->config->policy = (object) ['kind' => 'example:majority', 'version' => $version, 'reject' => 'veto'];
+        $graph->nodes[1]->config->policy = (object) ['kind' => $policy, 'version' => $version, 'reject' => 'veto'];
 
         return json_encode($graph, \JSON_THROW_ON_ERROR);
     }

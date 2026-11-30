@@ -316,6 +316,8 @@ Programmatic declarations pass `NodeEffectType` values.
 The internal entry path rejects undeclared effects and changes to compiled approval rules or end outcomes; these checks do not authorize runtime writes.
 These entry services do not authorize task creation or process execution.
 Approval strategies implement `ApprovalPolicyHandler` and register `approval_flow.approval_policy` in their owning module.
+The design catalog exposes registered strategy versions in `approvalPolicies`; the designer saves the selected type and exact version in the node.
+Provide the Administration snippet `sw-approval-flow.designer.policy.<namespace>.<name>` for a translated strategy label.
 Publication pins the selected strategy version and deployment artifact; voting verifies the frozen release and rejects a result that contradicts the published veto rule.
 Node executors receive an optional immutable `NodeExecutionContext` with the submitted form snapshot and can select published output ports through `AdvanceEffect`.
 This supports extension-owned conditional routing along one active path.

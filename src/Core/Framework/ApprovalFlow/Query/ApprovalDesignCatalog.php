@@ -3,6 +3,7 @@
 namespace Shopwell\Core\Framework\ApprovalFlow\Query;
 
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBusinessTypeRegistry;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\NodeEffectType;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Registry\NodeTypeRegistry;
 use Shopwell\Core\Framework\Log\Package;
@@ -11,6 +12,7 @@ use Shopwell\Core\Framework\Log\Package;
  * Projects registered declarations for design tools, without asserting executor or publication availability.
  *
  * @phpstan-type NodeDescriptor array{key: string, type: string, version: string, labelSnippet: string, configurationSchema: string, configurationSchemaId: string, configurationSchemaHash: string, draftConfigurationSchema: string, outputPortsFrom?: string, ports: \stdClass, allowedEffects: list<string>}
+ * @phpstan-type PolicyDescriptor array{key: string, type: string, version: string, labelSnippet: string}
  * @phpstan-type BusinessDescriptor array{key: string, type: string, version: string, labelSnippet: string, formSchema: string, formSchemaId: string, formSchemaHash: string, label?: string}
  *
  * @internal
@@ -21,12 +23,13 @@ class ApprovalDesignCatalog
     public function __construct(
         private readonly NodeTypeRegistry $nodes,
         private readonly ApprovalBusinessTypeRegistry $businessTypes,
+        private readonly ApprovalPolicyRegistry $policies,
         private readonly string $graphSchema,
     ) {
     }
 
     /**
-     * @return array{graphSchema: string, nodeTypes: list<NodeDescriptor>, businessTypes: list<BusinessDescriptor>}
+     * @return array{graphSchema: string, nodeTypes: list<NodeDescriptor>, businessTypes: list<BusinessDescriptor>, approvalPolicies: list<PolicyDescriptor>}
      */
     public function read(): array
     {
@@ -64,6 +67,32 @@ class ApprovalDesignCatalog
             ];
         }
 
-        return ['graphSchema' => $this->graphSchema, 'nodeTypes' => $nodes, 'businessTypes' => $businesses];
+        return [
+            'graphSchema' => $this->graphSchema,
+            'nodeTypes' => $nodes,
+            'businessTypes' => $businesses,
+            'approvalPolicies' => $this->approvalPolicies(),
+        ];
+    }
+
+    /**
+     * @return list<PolicyDescriptor>
+     */
+    private function approvalPolicies(): array
+    {
+        $policies = $this->policies->all();
+        ksort($policies);
+        $descriptors = [];
+        foreach ($policies as $key => $policy) {
+            $type = $policy->getType();
+            $descriptors[] = [
+                'key' => $key,
+                'type' => $type,
+                'version' => $policy->getVersion(),
+                'labelSnippet' => 'sw-approval-flow.designer.policy.' . str_replace(':', '.', $type),
+            ];
+        }
+
+        return $descriptors;
     }
 }

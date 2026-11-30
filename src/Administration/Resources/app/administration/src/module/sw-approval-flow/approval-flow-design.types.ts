@@ -27,7 +27,16 @@ export interface ApprovalBusinessDescriptor {
 }
 
 /** @private */
+export interface ApprovalPolicyDescriptor {
+    key: string;
+    type: string;
+    version: string;
+    labelSnippet: string;
+}
+
+/** @private */
 export interface ApprovalDesignCatalog {
+    approvalPolicies: ApprovalPolicyDescriptor[];
     graphSchema: string;
     nodeTypes: ApprovalNodeDescriptor[];
     businessTypes: ApprovalBusinessDescriptor[];

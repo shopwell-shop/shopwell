@@ -25,18 +25,18 @@ class ApprovalPolicyRegistry
 
     public function get(string $type, string $version): ApprovalPolicyHandler
     {
-        if ($this->policies === null) {
-            $this->policies = $this->load();
-        }
-
-        return $this->policies[$type . '@' . $version] ?? throw ApprovalFlowException::approvalPolicyNotFound($type, $version);
+        return $this->all()[$type . '@' . $version] ?? throw ApprovalFlowException::approvalPolicyNotFound($type, $version);
     }
 
     /**
      * @return array<string, ApprovalPolicyHandler>
      */
-    private function load(): array
+    public function all(): array
     {
+        if ($this->policies !== null) {
+            return $this->policies;
+        }
+
         $policies = [];
         foreach ($this->registeredPolicies as $policy) {
             $type = $policy->getType();
@@ -52,6 +52,6 @@ class ApprovalPolicyRegistry
             $policies[$key] = $policy;
         }
 
-        return $policies;
+        return $this->policies = $policies;
     }
 }
