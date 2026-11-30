@@ -155,7 +155,7 @@
             "form": "申请内容",
             "progress": "流程进度",
             "decisions": "审批记录",
-            "numberedBranch": "条件 {number}",
+            "numberedBranch": "分支 {number}",
             "step": "第 {number} 步",
             "notFound": "申请不存在，或你没有查看权限。",
             "forbidden": "你没有查看审批的权限。",

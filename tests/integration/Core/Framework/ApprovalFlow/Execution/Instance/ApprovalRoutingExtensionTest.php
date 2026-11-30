@@ -18,6 +18,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Registry\NodeTypeRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Specification\NodeTypeSpecification;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\NodeConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
@@ -83,6 +84,17 @@ class ApprovalRoutingExtensionTest extends TestCase
             $receipt = $requests->start($request->getId(), $context);
 
             static::assertSame(['start', 'route', $reviewNode], $connection->fetchFirstColumn('SELECT node_id FROM approval_flow_execution ORDER BY sequence'));
+            // The participant reads the release in a container without the publishing extension.
+            $diagram = $kernel->get(ApprovalRequestQuery::class)->detail($request->getId(), $context)['diagrams'][0];
+            $route = array_column($diagram['nodes'], null, 'id')['route'];
+            $low = ['id' => 'low', 'label' => 'Within budget'];
+            $high = ['id' => 'high', 'label' => 'Over budget'];
+            static::assertSame($reverseBranches ? [$high, $low] : [$low, $high], $route['branches']);
+            static::assertArrayNotHasKey('config', $route);
+            static::assertSame(
+                [$reviewNode === 'review' ? 'route-low' : 'route-high'],
+                array_values(array_intersect($diagram['takenConnections'], ['route-high', 'route-low'])),
+            );
             static::assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM approval_flow_task'));
             static::assertEquals($receipt, $requests->start($request->getId(), $context));
             static::assertSame(3, (int) $connection->fetchOne('SELECT COUNT(*) FROM approval_flow_execution'));
@@ -121,7 +133,10 @@ class ApprovalRoutingExtensionTest extends TestCase
             'id' => 'route',
             'type' => 'example:amount-route',
             'typeVersion' => '1.0.0',
-            'config' => ['threshold' => 1000, 'branches' => array_map(static fn (string $id): array => ['id' => $id], $branchIds)],
+            'config' => [
+                'threshold' => 1000,
+                'routes' => array_map(static fn (string $id): array => ['id' => $id, 'label' => $id === 'low' ? 'Within budget' : 'Over budget'], $branchIds),
+            ],
             'ports' => $ports,
             'position' => ['x' => 0, 'y' => 100],
             'extensions' => new \stdClass(),
@@ -168,10 +183,10 @@ class AmountRouteLoader implements NodeTypeLoader
             version: '1.0.0',
             labelSnippet: 'example.amountRoute',
             source: self::class,
-            configurationSchema: '{"$id":"urn:example:amount-route","type":"object","additionalProperties":false,"properties":{"threshold":{"type":"integer"},"branches":{"type":"array","items":{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}}},"required":["threshold","branches"]}',
+            configurationSchema: '{"$id":"urn:example:amount-route","type":"object","additionalProperties":false,"properties":{"threshold":{"type":"integer"},"routes":{"type":"array","items":{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}}},"required":["threshold","routes"]}',
             ports: ['in' => 'input'],
             allowedEffects: [NodeEffectType::Advance],
-            outputPortsFrom: 'branches',
+            outputPortsFrom: 'routes',
         )];
     }
 }

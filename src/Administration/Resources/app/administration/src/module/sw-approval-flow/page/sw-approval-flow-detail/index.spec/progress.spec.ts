@@ -41,6 +41,35 @@ describe('approval progress', () => {
         expect(wrapper.get('.decision-dialog').text()).toContain('peer:approved');
     });
 
+    it('draws published extension branch names and highlights the recorded connection', async () => {
+        const diagram = detail.diagrams[0];
+        const branches = [
+            { id: 'high', label: 'Over budget' },
+            { id: 'low', label: 'Within budget' },
+        ];
+        const route = { ...diagram.nodes[0], id: 'budget', type: 'example:budget', branches };
+        const connections = branches.map(({ id }) => ({
+            id: `route-${id}`,
+            source: route.id,
+            sourcePort: id,
+            target: 'review',
+            targetPort: 'in',
+        }));
+        const { wrapper } = await createWrapper(
+            jest.fn().mockResolvedValue({
+                ...detail,
+                diagrams: [{ ...diagram, nodes: [...diagram.nodes, route], connections, takenConnections: ['route-low'] }],
+            }),
+        );
+
+        const canvas = wrapper.getComponent({ name: 'sw-approval-flow-canvas' });
+        expect(canvas.props('views')).toMatchObject({
+            budget: { outputOrder: ['high', 'low'], outputLabels: { high: 'Over budget', low: 'Within budget' } },
+        });
+        expect(canvas.props('takenOutputs')).toEqual({ budget: ['low'] });
+        expect(canvas.props('takenConnections')).toEqual(['route-low']);
+    });
+
     it('keeps repeated visits and their reviewers separate and highlights only live work', async () => {
         const review = detail.executions[0];
         const load = jest.fn().mockResolvedValue({

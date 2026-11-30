@@ -85,6 +85,9 @@ A declaration can set `outputPortsFrom: branches` to add an output port for each
 Choose a stable string `id` per entry, distinct from the fixed ports and the other entries on that node.
 For example, a purchasing plugin can use `[{"id":"equipment","label":"Capital expenditure"}]` and return `new AdvanceEffect(['equipment'])`.
 An editor can change the label or the entry's position while keeping the outgoing connection's `sourcePort`.
+In participant diagrams, each entry's optional string `label` is public and follows the order in the published configuration.
+An unnamed branch receives a number in the Administration.
+A fixed output named `fallback` on such a node appears as the default branch after the configured entries.
 A fixed output such as `fallback` is declared in the existing `ports` map.
 The node executor determines which output to select.
 Every output of a node using `outputPortsFrom` needs exactly one connection at publication.

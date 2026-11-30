@@ -84,6 +84,39 @@ describe('approval canvas connections', () => {
         ]);
     });
 
+    it('highlights only the recorded path, including its side of a shared rail and the common join', () => {
+        const ports = ['low', 'medium', 'high'];
+        const owner = graph.nodes[0];
+        const document = {
+            ...graph,
+            nodes: [owner, { ...graph.nodes[2], position: { x: 0, y: 380 } }],
+            connections: ports.map((port) => ({ ...graph.connections[1], id: port, sourcePort: port })),
+        };
+        const view = { [owner.id]: { title: 'Budget', outputOrder: ports } };
+        const takenConnections = ['high'];
+        const { edges } = projectGraph(document, view, { takenConnections });
+        const segment = (id: string, taken: boolean) => ({ id, attrs: { root: { 'data-traversed': taken } } });
+        expect(edges).toMatchObject([
+            segment('connection:low', false),
+            segment('connection:medium', false),
+            segment('connection:high', true),
+            segment('trunk:left', true),
+            segment('rail:["left",1]', false),
+            segment('rail:["left",2]', true),
+            segment('tap:["left","low"]', false),
+            segment('tap:["left","medium"]', false),
+            segment('tap:["left","high"]', true),
+            segment('join:["end","in"]', true),
+        ]);
+
+        const free = { ...document, meta: { ...document.meta, editingMode: 'free' as const } };
+        expect(projectGraph(free, view, { takenConnections }).edges).toMatchObject([
+            segment('connection:low', false),
+            segment('connection:medium', false),
+            segment('connection:high', true),
+        ]);
+    });
+
     it('keeps distinct input ports and free layouts separate', () => {
         const separate = { ...graph, connections: graph.connections.map((e) => ({ ...e, targetPort: e.id })) };
         expect(projectGraph(separate, {}).edges).toHaveLength(2);

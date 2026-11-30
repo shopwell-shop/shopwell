@@ -155,7 +155,7 @@
             "form": "Submitted form",
             "progress": "Process progress",
             "decisions": "Review history",
-            "numberedBranch": "Condition {number}",
+            "numberedBranch": "Branch {number}",
             "step": "Step {number}",
             "notFound": "This request is unavailable or you do not have access.",
             "forbidden": "You do not have permission to view approvals.",

@@ -5,6 +5,15 @@
         border-radius: var(--border-radius-m);
     }
 
+    [data-traversed="true"] {
+        --sw-approval-flow-edge: var(--color-border-positive-default);
+    }
+
+    .x6-graph-svg marker path {
+        fill: context-stroke;
+        stroke: context-stroke;
+    }
+
     [data-progress="completed"] {
         fill: color-mix(in srgb, var(--color-background-positive-default) 36%, var(--color-background-primary-default));
         stroke: color-mix(in srgb, var(--color-border-positive-default) 58%, var(--color-border-secondary-default));

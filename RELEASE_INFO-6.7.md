@@ -368,6 +368,7 @@ The initiating user can call `POST /api/_action/approval-flow/requests/{requestI
 The reminder response and the initiator’s running request detail include the UTC timestamp `nextReminderAt` for that cooldown.
 Lists apply ownership before pagination; details restrict form fields to the participant's assigned nodes and include personal decision history.
 The request detail includes the published canvas geometry for the main flow and each invoked subflow, together with recorded connections and execution IDs scoped to their diagram.
+For node types declaring `outputPortsFrom`, the diagram includes branch IDs and public string labels in their published order, even if the node extension is later removed.
 The Administration displays these diagrams on the read-only designer canvas and highlights progress from the request history.
 Assigned Administration reviewers can submit `approved` or `rejected` opinions at `POST /api/_action/approval-flow/instances/{instanceId}/tasks/{taskId}/decide` with `approval_flow_task:decide`.
 Provide a command ID and expected instance version; retry an uncertain response with the identical payload to retrieve the original receipt.

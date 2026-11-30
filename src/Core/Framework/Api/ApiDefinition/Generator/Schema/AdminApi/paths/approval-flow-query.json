@@ -368,6 +368,7 @@
                         ]
                     },
                     "branches": {
+                        "description": "Outputs of a node declaring outputPortsFrom, in published configuration order followed by fixed outputs. An empty label denotes an unnamed branch, and null denotes the fixed fallback.",
                         "type": "array",
                         "items": {
                             "type": "object",

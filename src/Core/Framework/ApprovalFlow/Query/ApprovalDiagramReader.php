@@ -14,7 +14,9 @@ use Shopwell\Core\Framework\Log\Package;
  * @phpstan-import-type GraphPayload from GraphDiagnostics
  * @phpstan-import-type Port from GraphDiagnostics
  *
- * @phpstan-type DiagramNode array{id: string, name: string|null, type: string, typeVersion: string, position: object{x: int|float, y: int|float}, ports: list<Port>, labelSnippet: string|null, branches: list<array{id: string, label: string|null}>}
+ * @phpstan-type PublishedNodeType object{type: string, version: string, ports: list<object{id: string, direction: string}>, outputPortsFrom?: string}
+ * @phpstan-type Branch array{id: string, label: string|null}
+ * @phpstan-type DiagramNode array{id: string, name: string|null, type: string, typeVersion: string, position: object{x: int|float, y: int|float}, ports: list<Port>, labelSnippet: string|null, branches: list<Branch>}
  * @phpstan-type Diagram array{meta: array{name: string, editingMode: string}, nodes: list<DiagramNode>, connections: list<array{id: string, source: string, sourcePort: string, target: string, targetPort: string}>}
  * @phpstan-type InstanceDiagram array{id: string, takenConnections: list<string>, meta: Diagram['meta'], nodes: list<DiagramNode>, connections: Diagram['connections']}
  */
@@ -52,19 +54,17 @@ class ApprovalDiagramReader
     {
         /** @var GraphPayload $graph */
         $graph = json_decode($release->getGraphJson(), flags: \JSON_THROW_ON_ERROR);
+        /** @var object{nodeTypes: list<PublishedNodeType>} $contract */
+        $contract = json_decode($release->getContractJson(), flags: \JSON_THROW_ON_ERROR);
+        $types = [];
+        foreach ($contract->nodeTypes as $type) {
+            $types[$type->type . '@' . $type->version] = $type;
+        }
+
         $catalog = $this->types->all();
         $nodes = [];
         foreach ($graph->nodes as $node) {
-            $branches = [];
-            if ($node->type === ConditionNodeConfiguration::TYPE && $node->typeVersion === ConditionNodeConfiguration::VERSION) {
-                /** @var list<object{id: string, label: string}> $configured */
-                $configured = $node->config->branches;
-                foreach ($configured as $branch) {
-                    $branches[] = ['id' => $branch->id, 'label' => $branch->label];
-                }
-                $branches[] = ['id' => ConditionNodeConfiguration::FALLBACK, 'label' => null];
-            }
-
+            $identity = $node->type . '@' . $node->typeVersion;
             $nodes[] = [
                 'id' => $node->id,
                 'name' => $node->name ?? null,
@@ -72,8 +72,8 @@ class ApprovalDiagramReader
                 'typeVersion' => $node->typeVersion,
                 'position' => $node->position,
                 'ports' => $node->ports,
-                'labelSnippet' => $catalog[$node->type . '@' . $node->typeVersion]->labelSnippet ?? null,
-                'branches' => $branches,
+                'labelSnippet' => $catalog[$identity]->labelSnippet ?? null,
+                'branches' => $this->branches($types[$identity], $node->config),
             ];
         }
 
@@ -93,5 +93,31 @@ class ApprovalDiagramReader
             'nodes' => $nodes,
             'connections' => $connections,
         ];
+    }
+
+    /**
+     * @param PublishedNodeType $type
+     *
+     * @return list<Branch>
+     */
+    private function branches(object $type, \stdClass $config): array
+    {
+        if (!isset($type->outputPortsFrom)) {
+            return [];
+        }
+
+        /** @var list<object{id: string, label?: mixed}> $outputs */
+        $outputs = $config->{$type->outputPortsFrom} ?? [];
+        $branches = [];
+        foreach ($outputs as $output) {
+            $branches[] = ['id' => $output->id, 'label' => \is_string($output->label ?? null) ? $output->label : ''];
+        }
+        foreach ($type->ports as $port) {
+            if ($port->direction === 'output') {
+                $branches[] = ['id' => $port->id, 'label' => $port->id === ConditionNodeConfiguration::FALLBACK ? null : ''];
+            }
+        }
+
+        return $branches;
     }
 }

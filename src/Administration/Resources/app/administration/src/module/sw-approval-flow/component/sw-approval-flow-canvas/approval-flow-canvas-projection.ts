@@ -319,9 +319,10 @@ export function branchBendPoints(source: PointLike, target: PointLike): PointLik
 function joinIncomingEdges(
     cells: { nodes: NodeMetadata[]; edges: EdgeMetadata[] },
     connections: ApprovalCanvasGraph['connections'],
+    taken: ReadonlySet<string>,
 ): void {
     const byCell = new Map(cells.nodes.map((node) => [String(node.id), node]));
-    const incoming = new Map<string, { edge: EdgeMetadata; bottom: number }[]>();
+    const incoming = new Map<string, { edge: EdgeMetadata; bottom: number; taken: boolean }[]>();
     connections.forEach((connection, index) => {
         const edge = cells.edges[index];
         const source = byCell.get((edge.source as { cell: string }).cell);
@@ -330,6 +331,7 @@ function joinIncomingEdges(
             const group = incoming.get(key) ?? [];
             group.push({
                 edge,
+                taken: taken.has(connection.id),
                 bottom: (source.y ?? 0) + (source.height ?? 0),
             });
             incoming.set(key, group);
@@ -350,10 +352,10 @@ function joinIncomingEdges(
             anchor: { name: 'center', args: { dy: -Math.round(clearance / 2) } },
             connectionPoint: 'anchor',
         };
-        for (const { edge } of group) {
+        for (const { edge, taken: traversed } of group) {
             edge.target = junction;
             edge.router = APPROVAL_JOIN_ROUTER;
-            edge.attrs = { line: { targetMarker: null } };
+            edge.attrs = { root: { 'data-traversed': traversed }, line: { targetMarker: null } };
             edge.zIndex = 0;
         }
         cells.edges.push({
@@ -364,7 +366,7 @@ function joinIncomingEdges(
             router: 'normal',
             zIndex: 0,
             attrs: {
-                root: { pointerEvents: 'none' },
+                root: { pointerEvents: 'none', 'data-traversed': group.some((arm) => arm.taken) },
                 wrap: { pointerEvents: 'none' },
                 line: {
                     stroke: CONNECTION_STROKE,
@@ -426,12 +428,15 @@ export function projectGraph(
     {
         addButton,
         nodeActions,
+        takenConnections = [],
     }: {
+        takenConnections?: string[];
         addButton?: (id: string, distance?: number) => ReturnType<typeof insertionButton>;
         nodeActions?: { ids: string[]; label: string };
     } = {},
 ): { nodes: NodeMetadata[]; edges: EdgeMetadata[] } {
     const vertical = document.meta.editingMode === 'oa';
+    const taken = new Set(takenConnections);
     const actionIds = new Set(nodeActions?.ids);
     const nodes = document.nodes.map((node) =>
         projectNode(
@@ -454,6 +459,7 @@ export function projectGraph(
 
         return {
             id: connectionCell(edge.id),
+            attrs: { root: { 'data-traversed': taken.has(edge.id) } },
             shape: 'edge',
             source: { cell: nodeCell(edge.source), port: edge.sourcePort },
             target: { cell: nodeCell(edge.target), port: edge.targetPort },
@@ -463,9 +469,9 @@ export function projectGraph(
         };
     });
 
-    layoutBranchRows({ nodes, edges }, document, views);
+    layoutBranchRows({ nodes, edges }, document, views, taken);
     if (vertical) {
-        joinIncomingEdges({ nodes, edges }, document.connections);
+        joinIncomingEdges({ nodes, edges }, document.connections, taken);
     }
     if (addButton) {
         document.connections.forEach(({ id }, index) => {

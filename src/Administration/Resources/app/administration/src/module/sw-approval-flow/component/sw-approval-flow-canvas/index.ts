@@ -153,6 +153,7 @@ function useCanvasControls(
         views: Record<string, ApprovalNodeView>;
         canInsert: boolean;
         nodeActionIds: string[];
+        takenConnections?: string[];
     },
     actions: CanvasActions,
 ) {
@@ -163,6 +164,7 @@ function useCanvasControls(
             addButton: props.canInsert
                 ? (id, distance) => insertionButton(id, t('sw-approval-flow.designer.addNode'), actions.insertNode, distance)
                 : undefined,
+            takenConnections: props.takenConnections,
             nodeActions: { ids: props.nodeActionIds, label: t('global.sw-data-grid.actionsMenu') },
         });
 
@@ -280,6 +282,7 @@ export default Shopwell.Component.wrapComponentConfig({
         selectedConnection: { type: String, default: null },
         readOnly: { type: Boolean, default: false },
         progress: { type: Object as PropType<Record<string, string>>, default: undefined },
+        takenConnections: { type: Array as PropType<string[]>, default: undefined },
         takenOutputs: { type: Object as PropType<Record<string, string[]>>, default: undefined },
     },
 

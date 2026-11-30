@@ -95,13 +95,13 @@ function branchCard(branch: Branch, center: number, y: number): NodeMetadata {
 }
 
 type Point = { x: number; y: number };
-type BranchTap = { x: number; port: string };
+type BranchTap = { x: number; port: string; taken: boolean };
 
 function branchConnector(
     id: string,
     source: Point,
     target: Point,
-    branch?: { owner: string; output: string },
+    { taken, branch }: { taken: boolean; branch?: { owner: string; output: string } },
 ): EdgeMetadata {
     return {
         id,
@@ -113,7 +113,7 @@ function branchConnector(
         data: branch,
         zIndex: 0,
         attrs: {
-            root: { pointerEvents: branch ? 'auto' : 'none' },
+            root: { pointerEvents: branch ? 'auto' : 'none', 'data-traversed': taken },
             wrap: { pointerEvents: branch ? 'stroke' : 'none' },
             line: {
                 targetMarker: null,
@@ -129,16 +129,34 @@ function branchConnector(
 // Partition the rail at the trunk and each tap. No two paths paint the same horizontal segment.
 function branchRail(owner: string, origin: Point, cardY: number, taps: BranchTap[]): EdgeMetadata[] {
     const y = (origin.y + cardY) / 2;
-    const edges = [branchConnector('trunk:' + owner, origin, { x: origin.x, y })];
+    const takenTaps = taps.filter((tap) => tap.taken).map((tap) => tap.x);
+    const first = Math.min(origin.x, ...takenTaps);
+    const last = Math.max(origin.x, ...takenTaps);
+    const edges = [branchConnector('trunk:' + owner, origin, { x: origin.x, y }, { taken: takenTaps.length > 0 })];
     const junctions = [...new Set([origin.x, ...taps.map((tap) => tap.x)])].sort((a, b) => a - b);
     for (let index = 1; index < junctions.length; index += 1) {
         const left = junctions[index - 1];
         const right = junctions[index];
-        edges.push(branchConnector('rail:' + JSON.stringify([owner, index]), { x: left, y }, { x: right, y }));
-    }
-    for (const { x, port } of taps) {
         edges.push(
-            branchConnector('tap:' + JSON.stringify([owner, port]), { x, y }, { x, y: cardY }, { owner, output: port }),
+            branchConnector(
+                'rail:' + JSON.stringify([owner, index]),
+                { x: left, y },
+                { x: right, y },
+                { taken: first <= left && right <= last },
+            ),
+        );
+    }
+    for (const { x, port, taken } of taps) {
+        edges.push(
+            branchConnector(
+                'tap:' + JSON.stringify([owner, port]),
+                { x, y },
+                { x, y: cardY },
+                {
+                    taken,
+                    branch: { owner, output: port },
+                },
+            ),
         );
     }
     return edges;
@@ -246,6 +264,7 @@ export function layoutBranchRows(
     cells: Cells,
     document: ApprovalCanvasGraph,
     views: Record<string, ApprovalNodeView>,
+    taken: ReadonlySet<string>,
 ): void {
     if (document.meta.editingMode !== 'oa' || !Object.values(views).some((view) => view.outputOrder?.length)) {
         return;
@@ -277,7 +296,7 @@ export function layoutBranchRows(
                 edge.labels = [];
             }
         }
-        return { x: center, port };
+        return { x: center, port, taken: paths.some((path) => taken.has(path.id)) };
     }
 
     function placeRow(row: RowEntry[], y: number): boolean {

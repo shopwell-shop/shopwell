@@ -122,6 +122,8 @@ export async function createWrapper(
                         'views',
                         'progress',
                         'readOnly',
+                        'takenConnections',
+                        'takenOutputs',
                     ],
                     template: `<button class="canvas" @click="$emit('select-node', 'review')">{{ views.review?.summary }}</button>`,
                 },

@@ -20,6 +20,7 @@ props
   selectedConnection?: string  default=null  [private]
   selectedId?: string  default=null  [private]
   selectedOutput?: string  default=undefined  [private]
+  takenConnections?: string[]  default=undefined  [private]
   takenOutputs?: Record<string, string[]>  default=undefined  [private]
   views: Record<string, ApprovalNodeView>  [private]
 
