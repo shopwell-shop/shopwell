@@ -53,6 +53,7 @@ export default Shopwell.Component.wrapComponentConfig({
         loadRevision: number;
         decisionTarget: TaskActionTarget | null;
         decisionSaved: boolean;
+        withdrawalOpen: boolean;
     } {
         return {
             detail: null,
@@ -61,6 +62,7 @@ export default Shopwell.Component.wrapComponentConfig({
             loadRevision: 0,
             decisionTarget: null,
             decisionSaved: false,
+            withdrawalOpen: false,
         };
     },
     metaInfo() {
@@ -183,12 +185,24 @@ export default Shopwell.Component.wrapComponentConfig({
                 recordedAt: entry.addedAt,
                 aggregateVersion: entry.aggregateVersion,
             }));
-            return [
+            const history = [
                 ...opinions,
                 ...returns,
                 ...transfers,
                 ...addSigns,
-            ].sort((first, second) => first.aggregateVersion - second.aggregateVersion);
+            ];
+            const withdrawal = this.detail.withdrawal;
+            if (withdrawal) {
+                history.push({
+                    key: 'withdrawal',
+                    assigneeId: this.detail.request.initiatorId,
+                    label: this.$t('sw-approval-flow.status.withdrawn'),
+                    reason: withdrawal.reason,
+                    recordedAt: withdrawal.withdrawnAt,
+                    aggregateVersion: withdrawal.aggregateVersion,
+                });
+            }
+            return history.sort((first, second) => first.aggregateVersion - second.aggregateVersion);
         },
         steps() {
             if (!this.detail) {
@@ -249,6 +263,7 @@ export default Shopwell.Component.wrapComponentConfig({
             () => {
                 this.decisionTarget = null;
                 this.decisionSaved = false;
+                this.withdrawalOpen = false;
                 void this.loadDetail();
             },
             { immediate: true },
@@ -278,6 +293,10 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         refreshAfterDecision(): void {
             this.decisionTarget = null;
+            void this.loadDetail();
+        },
+        reloadAfterWithdrawal(): void {
+            this.withdrawalOpen = false;
             void this.loadDetail();
         },
         async loadDetail(): Promise<void> {

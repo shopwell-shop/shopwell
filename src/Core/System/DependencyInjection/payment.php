@@ -13,6 +13,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeSourceDirecto
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\YamlNodeTypeLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Registry\NodeTypeRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
+use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestWithdrawalEvent;
 use Shopwell\Core\Framework\Notification\NotificationService;
 use Shopwell\Core\System\NumberRange\ValueGenerator\AbstractNumberRangeValueGenerator;
 use Shopwell\Core\System\Payment\Account\Api\PaymentAccountController;
@@ -739,7 +740,7 @@ return static function (ContainerConfigurator $container): void {
         service(PaymentTransferApprovalRequestStore::class),
         service(ApprovalRequestService::class),
         service(PaymentTransferService::class),
-    ]);
+    ])->tag('kernel.event_listener', ['event' => ApprovalRequestWithdrawalEvent::class, 'method' => 'collectWithdrawal']);
     $services->set(PaymentTransferApprovalBooking::class)->args([
         service(Connection::class),
         service(ApprovalBindingStore::class),

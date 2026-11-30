@@ -17,6 +17,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
+use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestWithdrawalEvent;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -27,6 +28,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\System\User\UserCollection;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Personal approval queries apply ownership before pagination and return explicit projections.
@@ -46,6 +48,7 @@ use Shopwell\Core\System\User\UserCollection;
  * @phpstan-type AddSignSummary array{taskId: string, addedTaskId: string, position: 'before'|'after', reason: string, addedAt: string|null, aggregateVersion: int}
  * @phpstan-type TransferSummary array{taskId: string, replacementTaskId: string, reason: string, transferredAt: string|null, aggregateVersion: int}
  * @phpstan-type ReturnSummary array{taskId: string, targetExecutionId: string, reason: string, returnedAt: string|null, aggregateVersion: int}
+ * @phpstan-type WithdrawalSummary array{reason: string, withdrawnAt: string|null, aggregateVersion: int}
  * @phpstan-type DecisionSummary array{taskId: string, nodeId: string, assigneeId: string, decision: string, reason: string, decidedAt: string|null, aggregateVersion: int}
  */
 #[Package('framework')]
@@ -67,6 +70,7 @@ class ApprovalRequestQuery
         private readonly Connection $connection,
         private readonly EntityRepository $scopes,
         private readonly ApprovalDiagramReader $diagrams,
+        private readonly EventDispatcherInterface $events,
     ) {
     }
 
@@ -117,7 +121,7 @@ class ApprovalRequestQuery
     }
 
     /**
-     * @return array{request: RequestSummary, form: \stdClass, formLabels: \stdClass, formSections: list<array{id: string, title: string, fields: list<string>}>, participantNames: \stdClass, diagrams: list<InstanceDiagram>, executions: list<ExecutionSummary>, tasks: list<TaskSummary>, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
+     * @return array{request: RequestSummary, withdrawalAction: array{path: string, confirmationSnippet: string}|null, withdrawal: WithdrawalSummary|null, form: \stdClass, formLabels: \stdClass, formSections: list<array{id: string, title: string, fields: list<string>}>, participantNames: \stdClass, diagrams: list<InstanceDiagram>, executions: list<ExecutionSummary>, tasks: list<TaskSummary>, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
      */
     public function detail(string $requestId, Context $context): array
     {
@@ -142,6 +146,7 @@ class ApprovalRequestQuery
         $operationCriteria = (new Criteria())->addFilter(
             new EqualsFilter('instanceId', $request->getInstanceId()),
             new EqualsAnyFilter('operation', [
+                ApprovalInstanceStore::WITHDRAW,
                 ApprovalInstanceStore::DECIDE,
                 ApprovalInstanceStore::RETURN_APPROVAL,
                 ApprovalInstanceStore::TRANSFER_TASK,
@@ -195,9 +200,17 @@ class ApprovalRequestQuery
         \assert($binding !== null);
         $names = $this->userNames([$request->getInitiatorId(), ...array_column($tasks, 'assigneeId')], $context);
         $history = $this->taskHistory($executions, $operations);
+        $withdrawalAction = null;
+        if ($request->getInitiatorId() === $userId && $request->getInstance()?->getStatus() === ApprovalInstanceStatus::Running) {
+            $event = new ApprovalRequestWithdrawalEvent($request, $binding, $context);
+            $this->events->dispatch($event);
+            $withdrawalAction = $event->getAction();
+        }
 
         return [
             'request' => $this->summary($request, $names[$request->getInitiatorId()] ?? null),
+            'withdrawalAction' => $withdrawalAction,
+            'withdrawal' => $history['withdrawal'],
             'form' => $form,
             'formLabels' => $this->forms->labels($form, $binding->getFormSchema()),
             'formSections' => $this->forms->sections($form, $binding->getFormSchema()),
@@ -260,12 +273,21 @@ class ApprovalRequestQuery
     }
 
     /**
-     * @return array{decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
+     * @return array{withdrawal: WithdrawalSummary|null, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
      */
     private function taskHistory(ApprovalNodeExecutionCollection $executions, ApprovalOperationCollection $operations): array
     {
+        $withdrawal = null;
         $receipts = [];
         foreach ($operations as $operation) {
+            if ($operation->getOperation() === ApprovalInstanceStore::WITHDRAW) {
+                $withdrawal = [
+                    'reason' => $operation->getReason(),
+                    'withdrawnAt' => $operation->getCreatedAt()?->format(\DATE_ATOM),
+                    'aggregateVersion' => $operation->getAggregateVersion(),
+                ];
+                continue;
+            }
             $receipts[$operation->getCommandId()] = $operation;
         }
 
@@ -343,6 +365,7 @@ class ApprovalRequestQuery
         usort($addSigns, static fn (array $first, array $second): int => $first['aggregateVersion'] <=> $second['aggregateVersion']);
 
         return [
+            'withdrawal' => $withdrawal,
             'decisions' => $decisions,
             'returns' => $returns,
             'transfers' => $transfers,

@@ -11,6 +11,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormSubmissionService;
 use Shopwell\Core\Framework\ApprovalFlow\Form\PublishedFormEntryProvider;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
+use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestWithdrawalEvent;
 use Shopwell\Core\Framework\Form\FormReleaseStore;
 use Shopwell\Core\Framework\Form\PublishedForm;
 use Shopwell\Core\Framework\Form\PublishedFormRegistry;
@@ -38,7 +39,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $services->set(ApprovalFormSubmissionService::class)->args([
         service('approval_flow.form_entries'), service(ApprovalBindingStore::class), service(ApprovalRequestService::class),
         service(ApprovalRequestStore::class), service('lock.factory'),
-    ]);
+    ])->tag('kernel.event_listener', ['event' => ApprovalRequestWithdrawalEvent::class, 'method' => 'collectWithdrawal']);
     $services->set(ApprovalFormController::class)->args([service(ApprovalFormSubmissionService::class)])->tag('controller.service_arguments');
     $services->set('approval_flow.transfer_form_result', ApprovalFormResultHandler::class)
         ->args(['approval:transfer', '1.0.0', service('event_dispatcher')])->tag('approval_flow.result_handler');

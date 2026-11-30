@@ -16,8 +16,16 @@
     </template>
     <template #smart-bar-actions>
         <mt-button
+            v-if="detail?.withdrawalAction && !taskId"
             variant="secondary"
-            :disabled="isLoading || decisionTarget !== null"
+            data-testid="withdraw-request"
+            @click="withdrawalOpen = true"
+        >
+            {{ $t('sw-approval-flow.withdraw.action') }}
+        </mt-button>
+        <mt-button
+            variant="secondary"
+            :disabled="isLoading || decisionTarget !== null || withdrawalOpen"
             @click="loadDetail"
         >
             {{ $t('sw-approval-flow.general.refresh') }}
@@ -205,6 +213,12 @@
                 {% endblock %}
             </template>
         </sw-card-view>
+        <sw-approval-flow-withdraw-modal
+            v-if="withdrawalOpen && detail?.withdrawalAction"
+            :action="detail.withdrawalAction"
+            @close="withdrawalOpen = false"
+            @refresh="reloadAfterWithdrawal"
+        />
     {% block sw_approval_flow_detail_decision %}
         <sw-approval-flow-decision-modal
             v-if="decisionTarget"

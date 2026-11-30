@@ -19,6 +19,29 @@ describe('approval detail', () => {
         expect(wrapper.find('a').attributes('data-route')).toBe('sw.approval.flow.done');
     });
 
+    it('reloads the request after withdrawal and shows the reason after earlier opinions', async () => {
+        const load = jest
+            .fn()
+            .mockResolvedValueOnce({
+                ...detail,
+                withdrawalAction: { path: 'example/withdraw', confirmationSnippet: 'example.confirm' },
+            })
+            .mockResolvedValue({
+                ...detail,
+                request: { ...detail.request, status: 'withdrawn' },
+                withdrawal: { reason: 'Wrong account', withdrawnAt: detail.request.createdAt, aggregateVersion: 4 },
+            });
+        const { wrapper } = await createWrapper(load);
+        await wrapper.get('[data-testid="withdraw-request"]').trigger('click');
+        await wrapper.get('.confirm-withdrawal').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-testid="withdraw-request"]').exists()).toBe(false);
+        const entries = wrapper.findAll('.sw-approval-flow-detail__decisions li');
+        expect(entries[0].text()).toContain('Reviewed the amount.');
+        expect(entries[1].text()).toContain('Alice');
+        expect(entries[1].text()).toContain('Wrong account');
+    });
+
     it('opens the notified task and does not substitute a different pending task for a stale link', async () => {
         const pending = { ...detail.tasks[0], status: 'pending' };
         const load = jest.fn().mockResolvedValue({

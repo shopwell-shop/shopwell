@@ -9,6 +9,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBusinessTypeRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
+use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestWithdrawalEvent;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Form\FormAnswers;
 use Shopwell\Core\Framework\Log\Package;
@@ -64,6 +65,28 @@ class ApprovalFormSubmissionService
         }
 
         return $binding;
+    }
+
+    public function collectWithdrawal(ApprovalRequestWithdrawalEvent $event): void
+    {
+        $type = $event->binding->getBusinessType();
+        $version = $event->binding->getBusinessVersion();
+        if ($event->getContext()->isAllowed('approval_flow:submit') && $this->formEntries->find($type, $version) !== null) {
+            $path = \sprintf('approval-flow/forms/%s/%s/submissions/%s/withdraw', rawurlencode($type), $version, $event->request->getBusinessId());
+            $event->allowWithdrawal($path, 'sw-approval-flow.withdraw.confirmation');
+        }
+    }
+
+    public function withdraw(string $type, string $version, string $submissionId, string $reason, Context $context): void
+    {
+        $this->formEntries->get($type, $version);
+        $request = $this->requests->find($type, $submissionId, 1, $context) ?? throw ApprovalFlowException::requestNotFound($submissionId);
+        $binding = $this->bindings->findById($request->getBindingId(), $context);
+        if ($binding?->getBusinessVersion() !== $version) {
+            throw ApprovalFlowException::formBindingChanged($type);
+        }
+
+        $this->requests->withdraw($request->getId(), $reason, $context);
     }
 
     public function submit(string $type, string $version, string $bindingId, string $submissionId, #[\SensitiveParameter] \stdClass $values, Context $context): ApprovalRequestEntity

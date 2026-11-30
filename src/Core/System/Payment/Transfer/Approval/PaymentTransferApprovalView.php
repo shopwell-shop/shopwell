@@ -13,7 +13,6 @@ use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferEntity;
-use Shopwell\Core\System\Payment\Transfer\PaymentTransferStates;
 
 /**
  * @internal
@@ -90,7 +89,6 @@ class PaymentTransferApprovalView
             && $source->getIntegrationId() === null
             && $source->getUserId() === $request->getInitiatorId()
             && $context->isAllowed('payment_transfer:create');
-        $state = $transfer->statusMachineState?->getTechnicalName();
         $form = $context->isAllowed('payment_transfer:update')
             ? json_decode($request->getFormJson(), associative: true, flags: \JSON_THROW_ON_ERROR)
             : [];
@@ -100,8 +98,7 @@ class PaymentTransferApprovalView
             'releaseId' => $release?->getId(),
             'releaseName' => $release?->getDefinition()?->getName(),
             'revision' => $release?->getDraftRevision(),
-            'canCancel' => $canAct && $transfer->submitAttempts === 0
-                && $state === PaymentTransferStates::STATE_CREATED && $instance?->getStatus() === ApprovalInstanceStatus::Running,
+            'canCancel' => $canAct && $transfer->isAwaitingSubmission() && $instance?->getStatus() === ApprovalInstanceStatus::Running,
             'canReapply' => $canAct && PaymentTransferReapplication::isAvailable($transfer, $instance?->getStatus(), $result?->outcome),
             'previousTransfer' => $this->evidence->previousTransfer($transferId, $context),
             'reapplications' => $this->reapplications($transferId, $context),

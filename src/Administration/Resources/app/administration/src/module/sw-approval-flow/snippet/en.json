@@ -89,6 +89,14 @@
             "started": "No requests submitted",
             "filtered": "No requests match these filters"
         },
+        "withdraw": {
+            "action": "Withdraw request",
+            "confirmation": "Withdrawing closes the remaining approval tasks.",
+            "reason": "Reason for withdrawal",
+            "confirm": "Confirm withdrawal",
+            "unavailable": "Withdrawal is unavailable. Refresh to see the current status.",
+            "retry": "Withdrawal could not be confirmed. Try again."
+        },
         "detail": {
             "choiceSeparator": ", ",
             "addedPostSigner": "Added {name} for a follow-up review",

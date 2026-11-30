@@ -65,6 +65,8 @@ export interface ApprovalDiagram extends ApprovalCanvasGraph {
 /** @private */
 export interface ApprovalDetail {
     request: ApprovalRequest;
+    withdrawalAction: { path: string; confirmationSnippet: string } | null;
+    withdrawal: { reason: string; withdrawnAt: string | null; aggregateVersion: number } | null;
     form: Record<string, FormValue>;
     formSections?: { id: string; title: string; fields: string[] }[];
     formLabels: Record<
@@ -299,6 +301,10 @@ export default class ApprovalFlowApiService extends ApiService {
                 { headers: this.getBasicHeaders() },
             )
             .then((response) => response.data);
+    }
+
+    async withdraw(path: string, reason: string): Promise<void> {
+        await this.httpClient.post(`/_action/${path}`, { reason }, { headers: this.getBasicHeaders() });
     }
 
     detail(id: string): Promise<ApprovalDetail> {

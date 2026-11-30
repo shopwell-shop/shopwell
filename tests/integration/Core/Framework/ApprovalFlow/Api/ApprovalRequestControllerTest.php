@@ -96,6 +96,17 @@ class ApprovalRequestControllerTest extends TestCase
         $this->assertResponseSchema('/_action/approval-flow/requests/{requestId}', $content);
     }
 
+    public function testTheFormWithdrawalRouteCannotWithdrawABusinessTransfer(): void
+    {
+        $connection = static::getContainer()->get(Connection::class);
+        $author = TestUser::createNewTestUser($connection, ['approval_flow:access', 'approval_flow:submit']);
+        $request = $this->createRequest($author->getUserId(), $author->getUserId());
+        $browser = $this->getBrowser(authorized: false);
+        $author->authorizeBrowser($browser);
+        $browser->jsonRequest('POST', '/api/_action/approval-flow/forms/payment:transfer/1.0.0/submissions/' . $request->getBusinessId() . '/withdraw', ['reason' => 'Stop payment']);
+        static::assertSame(422, $browser->getResponse()->getStatusCode());
+    }
+
     public function testReviewerReceivesSafeListsAndFieldFilteredDetailMatchingTheSchema(): void
     {
         $connection = static::getContainer()->get(Connection::class);

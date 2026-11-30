@@ -99,6 +99,13 @@ While a stored file is kept, the document also keeps its order version and confi
 The missing file is rendered from the current order.
 To get fresh files for an existing document, generate a new document instead of regenerating it.
 
+### Withdrawing an approval request
+
+The personal request detail includes a withdrawal action when the initiator can withdraw the running request.
+Business modules can listen to `ApprovalRequestWithdrawalEvent` to supply their own Admin API action path relative to `/_action/` and a confirmation snippet.
+The endpoint must authorize the caller, validate the reason and withdraw the business record and approval together.
+Participants can read the recorded reason and time in the request detail after withdrawal.
+
 ### Approval task and result notifications
 
 Approval nodes can define a time limit in minutes.

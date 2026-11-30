@@ -234,6 +234,83 @@
                     }
                 }
             }
+        },
+        "/_action/approval-flow/forms/{type}/{version}/submissions/{submissionId}/withdraw": {
+            "post": {
+                "tags": [
+                    "Approval Flow"
+                ],
+                "operationId": "withdrawApprovalForm",
+                "summary": "Withdraw a submitted approval form",
+                "description": "Requires approval_flow:submit and the original initiator. Repeating a withdrawal with the same reason is idempotent.",
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "version",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "submissionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "reason"
+                                ],
+                                "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 255
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The form was withdrawn."
+                    },
+                    "400": {
+                        "description": "Invalid reason."
+                    },
+                    "403": {
+                        "description": "Missing privileges or unauthorized actor."
+                    },
+                    "404": {
+                        "description": "Unknown request."
+                    },
+                    "409": {
+                        "description": "Withdrawal conflicts with the current state or a previous command."
+                    },
+                    "422": {
+                        "description": "The request is not a registered form."
+                    }
+                }
+            }
         }
     }
 }

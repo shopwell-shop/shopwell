@@ -6,6 +6,8 @@ import type { ApprovalDetail } from '../../../service/approval-flow.api.service'
 
 /** @private */
 export const detail: ApprovalDetail = {
+    withdrawal: null,
+    withdrawalAction: null,
     request: {
         id: 'request-one',
         title: 'Transfer approval',
@@ -124,6 +126,9 @@ export async function createWrapper(
                 'sw-loader': true,
                 'example-department': { props: ['value'], template: '<span class="department">{{ value.label }}</span>' },
                 'sw-approval-flow-status-badge': true,
+                'sw-approval-flow-withdraw-modal': {
+                    template: `<button class="confirm-withdrawal" @click="$emit('refresh')">Confirm</button>`,
+                },
                 'sw-approval-flow-decision-modal': {
                     props: ['taskId', 'action'],
                     template: `<div class="decision-dialog"><span>{{ taskId }}:{{ action }}</span><button class="commit-decision" @click="$emit('completed')">Confirm</button></div>`,

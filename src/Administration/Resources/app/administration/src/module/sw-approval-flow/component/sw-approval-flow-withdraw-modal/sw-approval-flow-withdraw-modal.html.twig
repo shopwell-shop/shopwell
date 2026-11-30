@@ -1,0 +1,57 @@
+{% block sw_approval_flow_withdraw_modal %}
+<mt-modal-root
+    :is-open="true"
+    :closable="!isSubmitting"
+    @change="!$event && !isSubmitting && $emit('close')"
+>
+    <mt-modal
+        width="s"
+        :title="$t('sw-approval-flow.withdraw.action')"
+    >
+        <div class="sw-approval-flow-withdraw-modal__body">
+            <p>{{ $t(action.confirmationSnippet) }}</p>
+            <mt-textarea
+                v-model="reason"
+                :label="$t('sw-approval-flow.withdraw.reason')"
+                :max-length="255"
+                :disabled="isSubmitting || failure === 'unavailable'"
+                required
+            />
+            <mt-banner
+                v-if="failure"
+                variant="critical"
+                role="alert"
+            >
+                {{ $t(`sw-approval-flow.withdraw.${failure}`) }}
+            </mt-banner>
+        </div>
+        <template #footer>
+            <div class="sw-approval-flow-withdraw-modal__footer">
+                <mt-button
+                    variant="secondary"
+                    :disabled="isSubmitting"
+                    @click="$emit('close')"
+                >
+                    {{ $t('global.default.cancel') }}
+                </mt-button>
+                <mt-button
+                    v-if="failure === 'unavailable'"
+                    variant="primary"
+                    @click="$emit('refresh')"
+                >
+                    {{ $t('sw-approval-flow.general.refresh') }}
+                </mt-button>
+                <mt-button
+                    v-else
+                    variant="critical"
+                    :disabled="!canSubmit"
+                    :is-loading="isSubmitting"
+                    @click="submit"
+                >
+                    {{ $t('sw-approval-flow.withdraw.confirm') }}
+                </mt-button>
+            </div>
+        </template>
+    </mt-modal>
+</mt-modal-root>
+{% endblock %}

@@ -28,6 +28,7 @@ data
   isLoading: any  [private]
   loadError: any  [private]
   loadRevision: any  [private]
+  withdrawalOpen: any  [private]
 
 computed
   actionableTasks: any  [private]
@@ -45,6 +46,7 @@ methods
   openDecision(taskId: string, action: ApprovalTaskAction, allowPostApproval?: any = false): void  [private]
   personName(id?: string): string  [private]
   refreshAfterDecision(): void  [private]
+  reloadAfterWithdrawal(): void  [private]
 
 blocks
   sw_approval_flow_detail  [private]

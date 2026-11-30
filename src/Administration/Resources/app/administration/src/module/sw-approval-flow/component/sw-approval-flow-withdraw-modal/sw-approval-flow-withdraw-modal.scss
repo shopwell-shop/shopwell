@@ -1,0 +1,16 @@
+.sw-approval-flow-withdraw-modal {
+    &__body {
+        display: grid;
+        gap: var(--scale-size-16);
+
+        p {
+            margin: 0;
+        }
+    }
+
+    &__footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--scale-size-8);
+    }
+}

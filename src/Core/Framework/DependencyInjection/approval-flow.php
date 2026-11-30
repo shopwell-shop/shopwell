@@ -133,7 +133,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(ApprovalDiagramReader::class)->args([service(NodeTypeRegistry::class)]);
     $services->set(ApprovalRequestQuery::class)->args([
         service('approval_flow_request.repository'), service('approval_flow_execution.repository'), service('approval_flow_operation.repository'), service(ApprovalFormReader::class),
-        service('user.repository'), service(Connection::class), service('approval_flow_execution_scope.repository'), service(ApprovalDiagramReader::class),
+        service('user.repository'), service(Connection::class), service('approval_flow_execution_scope.repository'), service(ApprovalDiagramReader::class), service('event_dispatcher'),
     ]);
     $services->set(ApprovalDesignController::class)->args([service(ApprovalDesignCatalog::class), service(GraphDiagnostics::class), service(ApprovalDraftService::class)])->tag('controller.service_arguments');
     $services->set(ApprovalReleaseController::class)->args([

@@ -579,7 +579,9 @@
                     "returns",
                     "transfers",
                     "addSigns",
-                    "formSections"
+                    "formSections",
+                    "withdrawalAction",
+                    "withdrawal"
                 ],
                 "properties": {
                     "request": {
@@ -716,6 +718,50 @@
                                         "type": "string"
                                     }
                                 }
+                            }
+                        }
+                    },
+                    "withdrawalAction": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "required": [
+                            "path",
+                            "confirmationSnippet"
+                        ],
+                        "properties": {
+                            "path": {
+                                "description": "Admin API POST path relative to /_action/.",
+                                "type": "string"
+                            },
+                            "confirmationSnippet": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "withdrawal": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "required": [
+                            "reason",
+                            "withdrawnAt",
+                            "aggregateVersion"
+                        ],
+                        "properties": {
+                            "reason": {
+                                "type": "string"
+                            },
+                            "withdrawnAt": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "aggregateVersion": {
+                                "type": "integer"
                             }
                         }
                     }

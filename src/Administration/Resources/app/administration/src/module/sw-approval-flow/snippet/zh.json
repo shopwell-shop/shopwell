@@ -89,6 +89,14 @@
             "started": "暂无发起的审批",
             "filtered": "没有符合筛选条件的申请"
         },
+        "withdraw": {
+            "action": "撤回申请",
+            "confirmation": "撤回后，剩余待办将关闭。",
+            "reason": "撤回原因",
+            "confirm": "确认撤回",
+            "unavailable": "当前无法撤回，请刷新查看最新状态。",
+            "retry": "撤回未确认，请重试。"
+        },
         "detail": {
             "choiceSeparator": "、",
             "addedPostSigner": "请{name}后续审批",

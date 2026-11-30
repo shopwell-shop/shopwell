@@ -272,23 +272,15 @@ class ApprovalFormControllerTest extends TestCase
         $connection = $container->get(Connection::class);
         $reviewer = TestUser::createNewTestUser($connection, [ApprovalInstanceService::DECIDE_PRIVILEGE, 'approval_flow:access']);
         $context = Context::createDefaultContext();
-        $graph = str_replace(
-            ['"formSchemaRef": "payment:transfer"', 'payment:transfer', 'finance-user'],
-            ['"formSchemaRef": "urn:shopwell:form:transfer:1.0.0"', 'approval:transfer', $reviewer->getUserId()],
-            GraphFixture::json(),
-        );
-        $draft = $container->get(ApprovalDraftService::class)->create('Transfer application', $graph, $context);
-        $releases = $container->get(ApprovalReleaseService::class);
-        $release = $releases->publish($draft->definitionId, 1, $releases->preview($draft, 1), $context);
+        $releaseId = $this->activateTransferForm($reviewer->getUserId());
         $bindings = $container->get(ApprovalBindingService::class);
-        $bindings->activateRelease('approval:transfer', '1.0.0', $release->id, 0, 0, $context);
 
         $employee = $this->getBrowser(permissions: ['approval_flow:access', 'approval_flow:submit']);
         $employee->request('GET', self::PATH);
         static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
         $active = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         static::assertSame('urn:shopwell:form:transfer:1.0.0', $active['schema']['$id']);
-        static::assertSame($release->id, $active['releaseId']);
+        static::assertSame($releaseId, $active['releaseId']);
 
         $path = self::PATH . '/submissions/' . Uuid::randomHex();
         $payload = ['bindingId' => $active['bindingId'], 'values' => ['amount' => 1250, 'recipient' => 'Lin', 'currency' => 'CNY']];
@@ -302,7 +294,7 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
         $receipt = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
 
-        $bindings->activateRelease('approval:transfer', '1.0.0', $release->id, 1, 1, $context);
+        $bindings->activateRelease('approval:transfer', '1.0.0', $releaseId, 1, 1, $context);
         $employee->jsonRequest('PUT', self::PATH . '/submissions/' . Uuid::randomHex(), $payload);
         static::assertSame(409, $employee->getResponse()->getStatusCode());
         $payload['values'] = array_reverse($payload['values'], true);
@@ -346,6 +338,69 @@ class ApprovalFormControllerTest extends TestCase
         );
         static::assertSame([[$receipt['requestId'], 'approved']], $completed);
         static::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM payment_transfer'));
+    }
+
+    public function testOnlyTheApplicantCanWithdrawAnOpenFormAndItsReasonIsVisibleToTheReviewer(): void
+    {
+        $permissions = ['approval_flow:access', 'approval_flow:submit'];
+        $reviewer = TestUser::createNewTestUser(static::getContainer()->get(Connection::class), $permissions);
+        $this->activateTransferForm($reviewer->getUserId());
+        $employee = $this->getBrowser(permissions: $permissions);
+        $employee->request('GET', self::PATH);
+        $binding = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $employee->jsonRequest('PUT', self::PATH . '/submissions/' . Uuid::randomHex(), [
+            'bindingId' => $binding['bindingId'],
+            'values' => ['amount' => 250, 'recipient' => 'Lin', 'currency' => 'CNY', 'purpose' => 'Equipment'],
+        ]);
+        $receipt = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $detailUrl = '/api/_action/approval-flow/requests/' . $receipt['requestId'];
+        $employee->request('GET', $detailUrl);
+        $detail = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $action = '/api/_action/' . $detail['withdrawalAction']['path'];
+        $employee->jsonRequest('POST', $action, ['reason' => ' ']);
+        static::assertSame(400, $employee->getResponse()->getStatusCode());
+
+        $this->resetBrowser();
+        $review = $this->getBrowser(authorized: false);
+        $reviewer->authorizeBrowser($review);
+        $review->request('GET', $detailUrl);
+        static::assertNull(json_decode((string) $review->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)['withdrawalAction']);
+        $reason = ['reason' => 'Wrong recipient'];
+        $review->jsonRequest('POST', $action, $reason);
+        static::assertSame(403, $review->getResponse()->getStatusCode());
+
+        $employee->jsonRequest('POST', $action, $reason);
+        static::assertSame(204, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
+        $employee->jsonRequest('POST', $action, $reason);
+        static::assertSame(204, $employee->getResponse()->getStatusCode());
+        $employee->jsonRequest('POST', $action, ['reason' => 'Different reason']);
+        static::assertSame(409, $employee->getResponse()->getStatusCode());
+        $review->request('GET', $detailUrl);
+        $detail = json_decode((string) $review->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame('withdrawn', $detail['request']['status']);
+        static::assertNull($detail['withdrawalAction']);
+        static::assertSame($reason['reason'], $detail['withdrawal']['reason']);
+        static::assertSame($detail['request']['aggregateVersion'], $detail['withdrawal']['aggregateVersion']);
+        static::assertNotNull($detail['withdrawal']['withdrawnAt']);
+        static::assertSame(['cancelled'], array_column($detail['tasks'], 'status'));
+    }
+
+    private function activateTransferForm(string $reviewerId): string
+    {
+        $container = static::getContainer();
+        $context = Context::createDefaultContext();
+        $graph = str_replace(
+            ['"formSchemaRef": "payment:transfer"', 'payment:transfer', 'finance-user'],
+            ['"formSchemaRef": "urn:shopwell:form:transfer:1.0.0"', 'approval:transfer', $reviewerId],
+            GraphFixture::json(),
+        );
+        $draft = $container->get(ApprovalDraftService::class)->create('Transfer application', $graph, $context);
+        $releases = $container->get(ApprovalReleaseService::class);
+        $release = $releases->publish($draft->definitionId, 1, $releases->preview($draft, 1), $context);
+        $bindings = $container->get(ApprovalBindingService::class);
+        $bindings->activateRelease('approval:transfer', '1.0.0', $release->id, 0, 0, $context);
+
+        return $release->id;
     }
 
     private function withReviewBranches(string $graphJson): string

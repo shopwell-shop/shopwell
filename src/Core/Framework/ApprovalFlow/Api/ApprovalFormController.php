@@ -11,6 +11,7 @@ use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -44,6 +45,18 @@ class ApprovalFormController
             'releaseId' => $binding->getReleaseId(),
             'schema' => json_decode($binding->getFormSchema(), flags: \JSON_THROW_ON_ERROR),
         ]);
+    }
+
+    #[Route(path: '/api/_action/approval-flow/forms/{type}/{version}/submissions/{submissionId}/withdraw', name: 'api.action.approval_flow.form.withdraw', requirements: ['submissionId' => '[0-9a-f]{32}'], methods: [Request::METHOD_POST])]
+    public function withdraw(string $type, string $version, string $submissionId, Request $request, Context $context): Response
+    {
+        $reason = $request->getPayload()->get('reason');
+        if (!\is_string($reason) || trim($reason) === '' || mb_strlen(trim($reason)) > 255) {
+            throw ApprovalFlowException::invalidInstanceCommand('A withdrawal reason of 1 to 255 characters is required.');
+        }
+        $this->forms->withdraw($type, $version, $submissionId, trim($reason), $context);
+
+        return new Response(status: Response::HTTP_NO_CONTENT);
     }
 
     #[Route(path: '/api/_action/approval-flow/forms/{type}/{version}/submissions/{submissionId}', name: 'api.action.approval_flow.form.submit', requirements: ['submissionId' => '[0-9a-f]{32}'], methods: [Request::METHOD_PUT])]

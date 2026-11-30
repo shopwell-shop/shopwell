@@ -43,6 +43,11 @@ class ApprovalBusinessTypeRegistry
 
     public function get(string $type, string $version): ApprovalBusinessTypeSpecification
     {
+        return $this->find($type, $version) ?? throw ApprovalFlowException::businessTypeNotFound($type, $version);
+    }
+
+    public function find(string $type, string $version): ?ApprovalBusinessTypeSpecification
+    {
         $types = $this->registeredTypes();
         foreach ($this->providers as $provider) {
             $specification = $provider->findType($type, $version);
@@ -51,7 +56,7 @@ class ApprovalBusinessTypeRegistry
             }
         }
 
-        return $types[$type . '@' . $version] ?? throw ApprovalFlowException::businessTypeNotFound($type, $version);
+        return $types[$type . '@' . $version] ?? null;
     }
 
     /**

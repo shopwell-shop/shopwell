@@ -206,4 +206,9 @@ class PaymentTransferEntity extends EntityStruct
      */
     #[OneToMany(entity: 'payment_notification', ref: 'payment_transfer_id', onDelete: OnDelete::CASCADE, api: ['admin-api' => true, 'store-api' => false])]
     public ?array $notifications = null;
+
+    public function isAwaitingSubmission(): bool
+    {
+        return $this->submitAttempts === 0 && $this->statusMachineState?->getTechnicalName() === PaymentTransferStates::STATE_CREATED;
+    }
 }

@@ -187,6 +187,8 @@ Shopwell.Component.register('sw-approval-flow-detail', () => import('./page/sw-a
 Shopwell.Component.register('sw-approval-flow-status-badge', () => import('./component/sw-approval-flow-status-badge'));
 
 /** @private */
+Shopwell.Component.register('sw-approval-flow-withdraw-modal', () => import('./component/sw-approval-flow-withdraw-modal'));
+/** @private */
 Shopwell.Component.register('sw-approval-flow-decision-modal', () => import('./component/sw-approval-flow-decision-modal'));
 
 /** @private */

@@ -467,7 +467,21 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         $original = $this->pendingReview();
         $instances->addSign($instanceId, $original['taskId'], Uuid::randomHex(), 2, $signer->getUserId(), 'Check the recipient.', $this->reviewerContext());
 
-        $this->runtime->get(ApprovalRequestService::class)->withdraw($this->request->getId(), 'Cancel the transfer.', $this->reviewerContext());
+        $kernel = static::getContainer();
+        $queries = $kernel->get(ApprovalRequestQuery::class);
+        static::assertNull($queries->detail($this->request->getId(), $this->reviewerContext())['withdrawalAction']);
+        $source = new AdminApiSource($this->request->getInitiatorId());
+        $source->setPermissions(['payment_transfer:create', 'approval_flow:access']);
+        $applicant = Context::createDefaultContext($source);
+        $detail = $queries->detail($this->request->getId(), $applicant);
+        static::assertSame('payment/transfers/' . $this->transfer->id . '/approval/cancel', $detail['withdrawalAction']['path'] ?? null);
+        $approvals = $kernel->get(PaymentTransferApprovalService::class);
+        $approvals->cancel($this->transfer->id, 'Cancel the transfer.', $applicant);
+        $approvals->cancel($this->transfer->id, 'Cancel the transfer.', $applicant);
+        $detail = $queries->detail($this->request->getId(), $applicant);
+        static::assertNull($detail['withdrawalAction']);
+        static::assertSame('Cancel the transfer.', $detail['withdrawal']['reason'] ?? null);
+        static::assertSame(PaymentTransferStates::STATE_CANCELED, $kernel->get(PaymentTransferService::class)->getById($this->transfer->id)->statusMachineState?->getTechnicalName());
 
         $statuses = $this->connection->fetchFirstColumn('SELECT status FROM approval_flow_task WHERE execution_id = :id', ['id' => Uuid::fromHexToBytes($original['executionId'])]);
         static::assertSame(['cancelled', 'cancelled'], $statuses);
