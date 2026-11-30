@@ -58,6 +58,7 @@
                         :views="nodeViews"
                         :can-insert="!readOnly && insertionOptions.length > 0"
                         :node-action-ids="nodeActionIds"
+                        :edge-action-ids="edgeActionIds"
                         :selected-id="selectedNodeId"
                         :selected-output="settingsFocus?.output"
                         :selected-connection="selectedConnection"
@@ -69,6 +70,7 @@
                         @connect="connect"
                         @insert-node="openNodePicker"
                         @open-node-actions="openNodeActions"
+                        @open-edge-actions="openEdgeActions"
                     />
                     {% endblock %}
                     {% block sw_approval_flow_designer_toolbar %}
@@ -182,14 +184,14 @@
                             :aria-label="$t('global.sw-data-grid.actionsMenu')"
                         >
                             <mt-button
-                                v-for="action in nodeActions"
+                                v-for="action in canvasActions"
                                 :key="action.name"
                                 class="sw-approval-flow-designer__canvas-menu-item"
                                 variant="tertiary"
                                 size="small"
                                 :disabled="action.disabled"
                                 @keydown.esc.prevent.stop="closeCanvasMenu(true)"
-                                @click="runNodeAction(action.name)"
+                                @click="runCanvasAction(action.name)"
                             >
                                 <mt-icon
                                     v-if="action.icon"
@@ -307,16 +309,6 @@
                             :context="editorSession.context"
                             :read-only="readOnly"
                         />
-                        <mt-button
-                            v-if="canEdit && selectedConnection"
-                            size="small"
-                            variant="critical"
-                            ghost
-                            :disabled="readOnly"
-                            @click="removeConnection"
-                        >
-                            {{ $t('sw-approval-flow.designer.removeConnection') }}
-                        </mt-button>
                     </div>
                 </aside>
                 {% endblock %}

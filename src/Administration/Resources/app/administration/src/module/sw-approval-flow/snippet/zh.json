@@ -360,6 +360,7 @@
             "connectionSettings": "连线设置",
             "connectionSource": "起点",
             "nextNode": "下一步",
+            "connectionActions": "连线操作",
             "removeConnection": "删除连线",
             "businessType": "发起入口与表单版本",
             "reviewerRoles": "审批角色",

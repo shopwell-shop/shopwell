@@ -360,6 +360,7 @@
             "connectionSettings": "Connection settings",
             "connectionSource": "From",
             "nextNode": "Next step",
+            "connectionActions": "Connection actions",
             "removeConnection": "Remove connection",
             "businessType": "Submission entry and form version",
             "reviewerRoles": "Approver roles",

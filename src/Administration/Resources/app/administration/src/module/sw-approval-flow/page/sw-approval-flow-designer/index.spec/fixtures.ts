@@ -150,6 +150,7 @@ export async function createWrapper(
                         'readOnly',
                         'canInsert',
                         'nodeActionIds',
+                        'edgeActionIds',
                         'selectedId',
                         'selectedConnection',
                     ],
@@ -164,6 +165,12 @@ export async function createWrapper(
                             :data-node-actions="nodeId"
                             @click="$emit('open-node-actions', nodeId, $event.currentTarget)"
                         >Actions</button>
+                        <button
+                            v-for="id in edgeActionIds"
+                            :key="id"
+                            :data-edge-actions="id"
+                            @click="$emit('open-edge-actions', id, $event.currentTarget)"
+                        >More</button>
                         <output>{{ document.nodes[0].position.x }}</output>
                         <output class="node-count">{{ document.nodes.length }}</output>
                     </section>`,

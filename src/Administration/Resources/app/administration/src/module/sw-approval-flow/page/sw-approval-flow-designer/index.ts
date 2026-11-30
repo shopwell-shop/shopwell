@@ -23,7 +23,8 @@ const TERMINAL_NODE_TYPES = ['core:start', 'core:end'];
 
 type CanvasMenu = { anchor: HTMLElement | SVGElement } & (
     | { kind: 'insert'; connectionId: string | null }
-    | { kind: 'node-actions'; nodeId: string }
+    | { kind: 'node-menu'; target: { nodeId: string } }
+    | { kind: 'edge-menu'; target: { connectionId: string } }
 );
 
 interface NodeOption extends ApprovalNodePickerOption {
@@ -191,16 +192,29 @@ export default Shopwell.Component.wrapComponentConfig({
                 .filter(({ id }) => session.actions('node-menu', { nodeId: id }).length > 0)
                 .map(({ id }) => id);
         },
-        nodeActions() {
-            if (this.canvasMenu?.kind !== 'node-actions' || !this.editorState || !this.editorSession) {
+        edgeActionIds(): string[] {
+            const session = this.editorSession;
+            if (!this.editorState || !session) {
                 return [];
             }
 
-            const target = { nodeId: this.canvasMenu.nodeId };
+            return this.editorState.document.connections
+                .filter(({ id }) => {
+                    const target = { connectionId: id };
+                    return session.actions('edge-menu', target).some((action) => session.canRunAction(action.name, target));
+                })
+                .map(({ id }) => id);
+        },
+        canvasActions() {
+            const menu = this.canvasMenu;
+            if (!menu || menu.kind === 'insert' || !this.editorState || !this.editorSession) {
+                return [];
+            }
+
             const session = this.editorSession;
-            return session.actions('node-menu', target).map((action) => ({
+            return session.actions(menu.kind, menu.target).map((action) => ({
                 ...action,
-                disabled: !session.canRunAction(action.name, target),
+                disabled: !session.canRunAction(action.name, menu.target),
             }));
         },
         showAddNodeButton(): boolean {
@@ -223,6 +237,11 @@ export default Shopwell.Component.wrapComponentConfig({
             this.savedDiagnostics = [];
             if (!this.settingsFocus?.output) {
                 this.settingsFocus = null;
+            }
+        },
+        edgeActionIds(ids: string[]) {
+            if (this.canvasMenu?.kind === 'edge-menu' && !ids.includes(this.canvasMenu.target.connectionId)) {
+                this.closeCanvasMenu();
             }
         },
         'diagnostics.length'(count: number, previous: number) {
@@ -386,7 +405,11 @@ export default Shopwell.Component.wrapComponentConfig({
         },
 
         openNodeActions(nodeId: string, anchor: SVGElement): void {
-            this.openCanvasMenu({ kind: 'node-actions', nodeId, anchor });
+            this.openCanvasMenu({ kind: 'node-menu', target: { nodeId }, anchor });
+        },
+
+        openEdgeActions(connectionId: string, anchor: SVGElement): void {
+            this.openCanvasMenu({ kind: 'edge-menu', target: { connectionId }, anchor });
         },
 
         openCanvasMenu(menu: CanvasMenu): void {
@@ -399,7 +422,7 @@ export default Shopwell.Component.wrapComponentConfig({
             this.canvasMenu = menu;
             menu.anchor.setAttribute('aria-expanded', 'true');
             menu.anchor.toggleAttribute('data-menu-open', true);
-            if (menu.kind === 'node-actions') {
+            if (menu.kind !== 'insert') {
                 void this.$nextTick(() => {
                     const content = this.$refs.canvasMenuContent as HTMLElement | undefined;
                     content?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
@@ -420,14 +443,14 @@ export default Shopwell.Component.wrapComponentConfig({
             this.canvasMenu = null;
         },
 
-        runNodeAction(name: string): void {
-            if (this.canvasMenu?.kind !== 'node-actions') {
+        runCanvasAction(name: string): void {
+            if (!this.canvasMenu || this.canvasMenu.kind === 'insert') {
                 return;
             }
 
-            const { nodeId } = this.canvasMenu;
+            const { target } = this.canvasMenu;
             this.closeCanvasMenu(true);
-            this.editorSession?.runAction(name, { nodeId });
+            this.editorSession?.runAction(name, target);
         },
 
         chooseNode(type: string): void {
@@ -471,12 +494,6 @@ export default Shopwell.Component.wrapComponentConfig({
                 condition: { kind: 'always' },
                 extensions: {},
             });
-        },
-
-        removeConnection(): void {
-            if (this.selectedConnection) {
-                this.execute('approval:remove-connection', this.selectedConnection);
-            }
         },
 
         updateConfiguration(config: Record<string, ApprovalJsonValue>): void {

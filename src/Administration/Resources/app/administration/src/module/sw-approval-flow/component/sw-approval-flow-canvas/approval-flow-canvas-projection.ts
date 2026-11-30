@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import type { EdgeMetadata, Graph, NodeMetadata, PointLike } from '@antv/x6';
+import type { EdgeMetadata, Graph, NodeMetadata, PointLike, Tools } from '@antv/x6';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import type { ApprovalCanvasGraph } from '../../approval-flow-design.types';
 
@@ -212,49 +212,6 @@ function projectNode(
     };
 }
 
-/** @private */
-export function insertionButton(
-    id: string,
-    label: string,
-    onInsert: (id: string, anchor: SVGElement) => void,
-    distance = 0.5,
-) {
-    return {
-        name: 'button',
-        args: {
-            distance,
-            markup: [
-                {
-                    tagName: 'circle',
-                    attrs: {
-                        r: 12,
-                        fill: NODE_FILL,
-                        stroke: SELECTION_STROKE,
-                        strokeWidth: 1,
-                        cursor: 'pointer',
-                        role: 'button',
-                        tabindex: 0,
-                        'aria-label': label,
-                        'data-approval-insert': id,
-                    },
-                },
-                {
-                    tagName: 'path',
-                    attrs: {
-                        d: 'M -5 0 H 5 M 0 -5 V 5',
-                        fill: 'none',
-                        stroke: SELECTION_STROKE,
-                        strokeWidth: 1.5,
-                        strokeLinecap: 'round',
-                        pointerEvents: 'none',
-                    },
-                },
-            ],
-            onClick: ({ e }: { e: { target: SVGElement } }) => onInsert(id, e.target),
-        },
-    };
-}
-
 function nodeActionAttributes(id: string, label: string, right: number): NodeMetadata['attrs'] {
     const x = right - NODE_ACTION_SIZE - 8;
     const y = (NODE_HEIGHT - NODE_ACTION_SIZE) / 2;
@@ -416,12 +373,12 @@ export function projectGraph(
     document: ApprovalCanvasGraph,
     views: Record<string, ApprovalNodeView>,
     {
-        addButton,
+        connectionTools,
         nodeActions,
         takenConnections = [],
     }: {
         takenConnections?: string[];
-        addButton?: (id: string, distance?: number) => ReturnType<typeof insertionButton>;
+        connectionTools?: (id: string, distance?: number) => Tools | undefined;
         nodeActions?: { ids: string[]; label: string };
     } = {},
 ): { nodes: NodeMetadata[]; edges: EdgeMetadata[] } {
@@ -463,9 +420,9 @@ export function projectGraph(
     if (vertical) {
         joinIncomingEdges({ nodes, edges }, document.connections, taken);
     }
-    if (addButton) {
+    if (connectionTools) {
         document.connections.forEach(({ id }, index) => {
-            edges[index].tools = [addButton(id, edges[index].router === APPROVAL_JOIN_ROUTER ? 18 : undefined)];
+            edges[index].tools = connectionTools(id, edges[index].router === APPROVAL_JOIN_ROUTER ? 18 : undefined);
         });
     }
     return { nodes, edges };
@@ -495,6 +452,7 @@ function selectConnectionEdges(canvas: Graph, connectionId: string | null): void
             continue;
         }
         const selected = edge.id === connectionCell(connectionId ?? '');
+        edge.attr('root/data-selected', selected);
         edge.attr('line/stroke', selected ? SELECTION_STROKE : CONNECTION_STROKE);
         edge.attr('line/strokeWidth', selected ? 1 : 'var(--sw-approval-flow-edge-width)');
     }

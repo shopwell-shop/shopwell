@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import type { CanvasExtension } from 'src/core/canvas-editor/canvas-extension.types';
+import type { CanvasExtension, CanvasUiAction } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
 import { configuredNodePorts } from './approval-node-ports';
 import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../approval-flow-design.types';
@@ -121,6 +121,17 @@ function removeNode(document: ApprovalDesignGraph, id: string): void {
     }
 }
 
+const removeConnectionAction: CanvasUiAction<ApprovalDesignGraph> = {
+    name: 'approval:remove-connection',
+    position: 'edge-menu',
+    labelKey: 'sw-approval-flow.designer.removeConnection',
+    icon: 'regular-trash',
+    order: 100,
+    command: 'approval:remove-connection',
+    payload: (_state, { connectionId }) => connectionId,
+    when: ({ canEdit }, { connectionId }) => canEdit && !!connectionId,
+};
+
 /** @private */
 export const APPROVAL_EDITING = 'approval:editing';
 
@@ -193,6 +204,8 @@ export function createApprovalEditing(
             register('approval:remove-connection', (document, id) => {
                 document.connections = document.connections.filter((item) => item.id !== id);
             });
+
+            ui.registerAction(removeConnectionAction);
 
             register('approval:set-configuration', (document, payload) => setConfiguration(document, payload, descriptors));
 

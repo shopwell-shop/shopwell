@@ -3,6 +3,7 @@ import { createI18n } from 'vue-i18n';
 import organizationZh from 'src/module/sw-organization/snippet/zh.json';
 import approvalZh from '../../snippet/zh.json';
 import type { ApprovalDesignGraph, ApprovalJsonValue } from '../../approval-flow-design.types';
+import { connectionTools } from './approval-connection-tools';
 import { APPROVAL_JOIN_ROUTER, branchBendPoints, projectGraph } from './approval-flow-canvas-projection';
 
 jest.mock('../../acl', () => ({}));
@@ -66,9 +67,27 @@ const graph: ApprovalDesignGraph = {
 };
 
 describe('approval canvas connections', () => {
+    it('keeps insertion independent of extension actions on the same connection', () => {
+        const insert = { label: 'Insert node', open: jest.fn() };
+        const more = { label: 'Connection actions', open: jest.fn() };
+        const control = (attribute: string, offset: number) => ({
+            args: { distance: 18, offset, markup: [{ attrs: { [attribute]: 'route', tabindex: 0 } }] },
+        });
+        const plus = control('data-approval-insert', 0);
+        expect(connectionTools('route', 18)).toBeUndefined();
+        expect(connectionTools('route', 18, insert)?.items).toMatchObject([plus]);
+        expect(connectionTools('route', 18, undefined, more)?.items).toMatchObject([
+            control('data-approval-edge-actions', 0),
+        ]);
+        expect(connectionTools('route', 18, insert, more)).toMatchObject({
+            local: true,
+            items: [plus, control('data-approval-edge-actions', -24)],
+        });
+    });
+
     it('merges branches at the same input into one arrow and keeps an insertion point on each branch', () => {
         const insert = jest.fn();
-        const { edges } = projectGraph(graph, {}, { addButton: insert });
+        const { edges } = projectGraph(graph, {}, { connectionTools: insert });
         const [right, left, trunk] = edges;
         expect(edges).toHaveLength(3);
         expect(left.router).toBe(APPROVAL_JOIN_ROUTER);

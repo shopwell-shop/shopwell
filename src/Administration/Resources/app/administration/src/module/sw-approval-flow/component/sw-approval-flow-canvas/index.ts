@@ -14,9 +14,9 @@ import {
     APPROVAL_JOIN_ROUTER,
     applySelection,
     branchBendPoints,
-    insertionButton,
     projectGraph,
 } from './approval-flow-canvas-projection';
+import { connectionTools } from './approval-connection-tools';
 import { renderCanvasIcons } from './approval-flow-canvas-icons';
 import template from './sw-approval-flow-canvas.html.twig';
 import './sw-approval-flow-canvas.scss';
@@ -110,10 +110,11 @@ function focusCanvasCell(canvas: Graph | undefined, kind: 'node' | 'connection',
 
 interface CanvasActions {
     insertNode: (id: string, anchor: SVGElement) => void;
+    openEdgeActions: (id: string, anchor: SVGElement) => void;
     openNodeActions: (id: string, anchor: SVGElement) => void;
     selectConnection(id: string): void;
     moveNode(id: string, position: ApprovalCanvasGraph['nodes'][number]['position']): void;
-    selectNode(id: string): void;
+    selectNode: (id: string) => void;
     selectOutput(owner: string, port: string): void;
 }
 
@@ -130,20 +131,19 @@ function handleCanvasKey(event: KeyboardEvent, actions: CanvasActions): void {
         );
         return;
     }
-    const insertion = event.target.getAttribute('data-approval-insert');
-    const nodeActions = event.target.getAttribute('data-approval-node-actions');
-    const selection = event.target.getAttribute('data-approval-select');
-    if (insertion === null && nodeActions === null && selection === null) {
-        return;
-    }
-
-    event.preventDefault();
-    if (insertion !== null) {
-        actions.insertNode(insertion, event.target);
-    } else if (nodeActions !== null) {
-        actions.openNodeActions(nodeActions, event.target);
-    } else if (selection !== null) {
-        actions.selectNode(selection);
+    const triggers = [
+        ['data-approval-insert', actions.insertNode],
+        ['data-approval-node-actions', actions.openNodeActions],
+        ['data-approval-edge-actions', actions.openEdgeActions],
+        ['data-approval-select', actions.selectNode],
+    ] as const;
+    for (const [attribute, open] of triggers) {
+        const id = event.target.getAttribute(attribute);
+        if (id !== null) {
+            event.preventDefault();
+            open(id, event.target);
+            return;
+        }
     }
 }
 
@@ -153,6 +153,7 @@ function useCanvasControls(
         views: Record<string, ApprovalNodeView>;
         canInsert: boolean;
         nodeActionIds: string[];
+        edgeActionIds: string[];
         takenConnections?: string[];
     },
     actions: CanvasActions,
@@ -160,10 +161,13 @@ function useCanvasControls(
     const { t } = useI18n();
 
     const cells = computed<ReturnType<typeof projectGraph>>((previous) => {
+        const edgeActions = new Set(props.edgeActionIds);
+        const insert = props.canInsert
+            ? { label: t('sw-approval-flow.designer.addNode'), open: actions.insertNode }
+            : undefined;
+        const more = { label: t('sw-approval-flow.designer.connectionActions'), open: actions.openEdgeActions };
         const projection = projectGraph(props.document, props.views, {
-            addButton: props.canInsert
-                ? (id, distance) => insertionButton(id, t('sw-approval-flow.designer.addNode'), actions.insertNode, distance)
-                : undefined,
+            connectionTools: (id, distance) => connectionTools(id, distance, insert, edgeActions.has(id) ? more : undefined),
             takenConnections: props.takenConnections,
             nodeActions: { ids: props.nodeActionIds, label: t('global.sw-data-grid.actionsMenu') },
         });
@@ -276,6 +280,7 @@ export default Shopwell.Component.wrapComponentConfig({
         document: { type: Object as PropType<ApprovalCanvasGraph>, required: true },
         views: { type: Object as PropType<Record<string, ApprovalNodeView>>, required: true },
         canInsert: { type: Boolean, default: false },
+        edgeActionIds: { type: Array as PropType<string[]>, default: () => [] },
         nodeActionIds: { type: Array as PropType<string[]>, default: () => [] },
         selectedId: { type: String, default: null },
         selectedOutput: { type: String, default: undefined },
@@ -294,6 +299,7 @@ export default Shopwell.Component.wrapComponentConfig({
         'connect',
         'insert-node',
         'open-node-actions',
+        'open-edge-actions',
     ],
 
     setup(props, { emit, expose }) {
@@ -304,6 +310,7 @@ export default Shopwell.Component.wrapComponentConfig({
 
         const { cells, onKeydown, onNodeClick, onConnectionClick, onNodeMoved } = useCanvasControls(props, {
             insertNode: (id, anchor) => emit('insert-node', id, anchor),
+            openEdgeActions: (id, anchor) => emit('open-edge-actions', id, anchor),
             openNodeActions: (id, anchor) => emit('open-node-actions', id, anchor),
             selectNode: (id) => emit('select-node', id),
             selectConnection: (id) => emit('select-connection', id),
