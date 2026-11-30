@@ -192,6 +192,7 @@
                 "validationReasonTooLong": "驳回原因最多 255 个字符。"
             },
             "stateLabel": {
+                "awaitingResult": "付款结果待核实",
                 "awaiting_user_confirm": "待用户确认",
                 "canceled": "已取消",
                 "created": "待提交",
@@ -207,6 +208,7 @@
                 "paymentStatus": "付款状态",
                 "release": "已发布流程",
                 "revision": "版本 {revision}",
+                "awaitingResultHint": "付款请求已发出，请按业务单号核对渠道记录。",
                 "executionHint": "审批通过不会自动付款，需由财务确认后执行转账。",
                 "openApproval": "查看审批",
                 "openTransfer": "查看审批与转账",

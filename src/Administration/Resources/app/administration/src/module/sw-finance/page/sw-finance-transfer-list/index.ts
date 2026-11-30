@@ -9,6 +9,7 @@ import './sw-finance-transfer-list.scss';
 import {
     type TransferApprovalSummary,
     DECIDABLE_STATE,
+    isTransferAwaitingResult,
     providerLabelKey,
     transferStateLabelKey,
 } from '../../service/payment-transfer.api.service';
@@ -401,13 +402,23 @@ export default defineComponent({
             return this.$te(key) ? this.$t(key) : fallback;
         },
 
-        transferStateLabel(stateId: string): string {
+        transferStateLabel(transfer: PaymentTransfer): string {
+            if (isTransferAwaitingResult(transfer)) {
+                return this.$t('sw-finance.transfer.stateLabel.awaitingResult');
+            }
+
+            const stateId = transfer.statusId;
             const state = [...(this.states ?? [])].find((entry) => entry.id === stateId) as StateMachineState | undefined;
 
             return this.stateLabelOf(state?.technicalName, findPaymentStateLabel(this.states ?? [], stateId));
         },
 
-        transferStateVariant(stateId: string): string {
+        transferStateVariant(transfer: PaymentTransfer): string {
+            if (isTransferAwaitingResult(transfer)) {
+                return 'attention';
+            }
+
+            const stateId = transfer.statusId;
             return findPaymentStateVariant(this.states ?? [], stateId);
         },
 
@@ -465,7 +476,7 @@ export default defineComponent({
          * already on its way or finished, and the server refuses it with a 409 anyway.
          */
         isDecidable(item: PaymentTransfer): boolean {
-            return item.statusMachineState?.technicalName === DECIDABLE_STATE;
+            return item.statusMachineState?.technicalName === DECIDABLE_STATE && item.submitAttempts === 0;
         },
 
         /**

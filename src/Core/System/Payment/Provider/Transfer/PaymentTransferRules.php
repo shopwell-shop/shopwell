@@ -66,6 +66,7 @@ final readonly class PaymentTransferRules
         public ?int $holderNameThreshold = null,
         public ?string $confirmWindow = null,
         public bool $requiresOnboarding = false,
+        public bool $supportsQueryByOutNo = false,
     ) {
     }
 

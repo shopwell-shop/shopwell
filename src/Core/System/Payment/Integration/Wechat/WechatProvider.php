@@ -213,6 +213,7 @@ final class WechatProvider extends AbstractPaymentProvider
             // the recipient, not of the call
             holderNameThreshold: self::HOLDER_NAME_THRESHOLD,
             confirmWindow: self::CONFIRM_WINDOW,
+            supportsQueryByOutNo: true,
         );
     }
 

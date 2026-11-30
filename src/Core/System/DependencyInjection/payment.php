@@ -759,7 +759,6 @@ return static function (ContainerConfigurator $container): void {
     $services->set(PaymentTransferSubmitter::class)
         ->args([
             service(PaymentConfigResolver::class),
-            service(PaymentTransferService::class),
             service(PaymentTransferResultBooker::class),
             service(PaymentTransferApprovalService::class),
         ]);
@@ -772,6 +771,7 @@ return static function (ContainerConfigurator $container): void {
             service('state_machine_state.repository'),
             service(ClockInterface::class),
             service('logger'),
+            service(PaymentTransferResultBooker::class),
         ]);
 
     // the administration side of a payout: booking the intent (no channel involved), submitting it

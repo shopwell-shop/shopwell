@@ -123,13 +123,46 @@ final class PaymentTransferResultBooker
             return;
         }
 
-        $apply = function () use ($model, $transfer, $result, $steps): void {
+        $this->withLockedState($transfer, function (string $state) use ($model, $transfer, $result, $steps): void {
+            if ($state !== PaymentTransferStates::STATE_CREATED) {
+                return;
+            }
+
             foreach ($steps as $step) {
                 $this->applyStep($model, $transfer, $result, $step);
             }
-        };
+        });
+    }
 
-        RetryableWriteTransaction::retryable($this->connection, $apply);
+    public function recordUnconfirmed(PaymentTransferEntity $transfer, string $reason): void
+    {
+        $this->withLockedState($transfer, function (string $state) use ($transfer, $reason): void {
+            if ($state === PaymentTransferStates::STATE_CREATED) {
+                $this->transferService->recordUnconfirmed($transfer, $reason);
+            }
+        });
+    }
+
+    /**
+     * Submit responses and notifications can arrive in either order.
+     *
+     * @param \Closure(string): void $book
+     */
+    public function withLockedState(PaymentTransferEntity $transfer, \Closure $book): void
+    {
+        RetryableWriteTransaction::retryable($this->connection, function () use ($transfer, $book): void {
+            $state = $this->connection->fetchOne(
+                'SELECT (SELECT technical_name FROM state_machine_state WHERE id = t.status_id)
+                 FROM payment_transfer t WHERE t.id = :id FOR UPDATE',
+                ['id' => Uuid::fromHexToBytes($transfer->id)],
+                ['id' => ParameterType::BINARY],
+            );
+            if ($state === false) {
+                throw PaymentTransferException::transferNotFound($transfer->id);
+            }
+
+            $book((string) $state);
+        });
     }
 
     /**

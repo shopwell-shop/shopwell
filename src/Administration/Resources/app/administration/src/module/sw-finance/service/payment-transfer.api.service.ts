@@ -39,6 +39,11 @@ export type TransferOutcome = (typeof OUTCOME)[keyof typeof OUTCOME];
  */
 export const DECIDABLE_STATE = 'created';
 
+/** @private */
+export function isTransferAwaitingResult(transfer: EntitySchema.Entity<'payment_transfer'>): boolean {
+    return transfer.statusMachineState?.technicalName === DECIDABLE_STATE && transfer.submitAttempts > 0;
+}
+
 /**
  * A way of paying a single interface offers, e.g. `alipay_transfer`.
  *

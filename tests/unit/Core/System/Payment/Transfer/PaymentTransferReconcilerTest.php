@@ -32,6 +32,7 @@ use Shopwell\Core\System\Payment\Provider\Capability\PaymentCapability;
 use Shopwell\Core\System\Payment\Provider\Config\PaymentConfigResolver;
 use Shopwell\Core\System\Payment\Provider\PaymentProvider;
 use Shopwell\Core\System\Payment\Provider\PaymentProviderRegistry;
+use Shopwell\Core\System\Payment\Provider\Transfer\PaymentTransferRules;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferCollection;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferEntity;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferRecipientCollection;
@@ -50,6 +51,7 @@ use Shopwell\Core\System\StateMachine\Transition;
 use Shopwell\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopwell\Tests\Unit\Core\System\Payment\Account\_fixtures\PaymentAccountLockStub;
 use Shopwell\Tests\Unit\Core\System\Payment\NumberRangeFixture;
+use Shopwell\Tests\Unit\Core\System\Payment\Transfer\_fixtures\PaymentTransferReconcilerFixture;
 use Symfony\Component\Clock\MockClock;
 
 /**
@@ -337,6 +339,44 @@ class PaymentTransferReconcilerTest extends TestCase
         yield 'returned' => [PaymentTransferStates::STATE_RETURNED];
     }
 
+    public function testAnUnansweredAttemptWaitsWhenTheProviderNeedsItsOwnReference(): void
+    {
+        $gateway = static::createMock(GatewayInterface::class);
+        $gateway->expects($this->never())->method('execute');
+        $transfer = $this->transfer(['statusMachineState' => $this->stateOf(PaymentTransferStates::STATE_CREATED), 'submitAttempts' => 1]);
+
+        $result = $this->reconciler(configResolver: $this->resolverFor($gateway))->reconcile($this->app('app-id'), $transfer);
+
+        static::assertSame(TransferResult::STATE_UNKNOWN, $result->state);
+    }
+
+    public function testAQueryByMerchantNumberRecoversTheLostReferenceAndSettlesTheAttempt(): void
+    {
+        $gateway = static::createMock(GatewayInterface::class);
+        $gateway->expects($this->once())->method('execute')->willReturnCallback(static function (PaymentTransferQuery $query): void {
+            static::assertSame('commission0001', $query->transfer->outNo);
+            $model = $query->getModel();
+            static::assertInstanceOf(PaymentGatewayModel::class, $model);
+            $model->offsetSet(PaymentGatewayModel::RESULT, new TransferQueryResult(TransferResult::STATE_SUCCEEDED, 'SUCCESS', 'order-1'));
+        });
+        $actions = [];
+        $registry = static::createStub(StateMachineRegistry::class);
+        $registry->method('transition')->willReturnCallback(static function (Transition $transition) use (&$actions): StateMachineStateCollection {
+            $actions[] = $transition->getTransitionName();
+
+            return new StateMachineStateCollection();
+        });
+        $transfer = $this->transfer(['statusMachineState' => $this->stateOf(PaymentTransferStates::STATE_CREATED), 'submitAttempts' => 1]);
+        $reconciler = $this->reconciler(
+            configResolver: $this->resolverFor($gateway, supportsQueryByOutNo: true),
+            transferService: $this->transferService($this->recipientRepository(), $registry),
+            lockedState: PaymentTransferStates::STATE_CREATED,
+        );
+        $reconciler->reconcile($this->app('app-id'), $transfer);
+
+        static::assertSame([PaymentTransferStates::ACTION_SUBMIT, PaymentTransferStates::ACTION_PROCESS, PaymentTransferStates::ACTION_SUCCEED], $actions);
+    }
+
     /**
      * An open transfer always names the object the submission created. A row without one is a defect
      * of the submission and is reported as such - not as a missing field of the recipient, which would
@@ -598,14 +638,18 @@ class PaymentTransferReconcilerTest extends TestCase
         ?PaymentConfigResolver $configResolver = null,
         ?PaymentTransferService $transferService = null,
         ?LoggerInterface $logger = null,
+        string $lockedState = PaymentTransferStates::STATE_SUBMITTED,
     ): PaymentTransferReconciler {
+        $transferService ??= $this->transferService();
+
         return new PaymentTransferReconciler(
             $configResolver ?? $this->configResolver(),
-            $transferService ?? $this->transferService(),
+            $transferService,
             $transferRepository ?? static::createStub(EntityRepository::class),
             $stateRepository ?? $this->stateRepository(),
             new MockClock(self::NOW),
             $logger ?? static::createStub(LoggerInterface::class),
+            PaymentTransferReconcilerFixture::resultBooker($transferService, $lockedState),
         );
     }
 
@@ -666,7 +710,7 @@ class PaymentTransferReconcilerTest extends TestCase
      *
      * @param list<PaymentCapability> $capabilities
      */
-    private function resolverFor(GatewayInterface $gateway, array $capabilities = self::TRANSFER_CAPABILITIES): PaymentConfigResolver
+    private function resolverFor(GatewayInterface $gateway, array $capabilities = self::TRANSFER_CAPABILITIES, bool $supportsQueryByOutNo = false): PaymentConfigResolver
     {
         $cipher = new PaymentCredentialCipher(self::SECRET);
 
@@ -689,6 +733,7 @@ class PaymentTransferReconcilerTest extends TestCase
             gatewayFactory: $gatewayFactory,
             notificationExtractor: static::createStub(PaymentNotificationExtractorInterface::class),
             capabilities: $capabilities,
+            transferRules: new PaymentTransferRules([], supportsQueryByOutNo: $supportsQueryByOutNo),
         );
 
         return PaymentTransferRulesFixture::boundResolver($provider, $cipher);
@@ -793,7 +838,7 @@ class PaymentTransferReconcilerTest extends TestCase
     private function transfer(array $overrides = []): PaymentTransferEntity
     {
         $transfer = new PaymentTransferEntity();
-        $transfer->id = 'transfer-id';
+        $transfer->id = str_repeat('a', 32);
         $transfer->paymentAppId = 'app-id';
         $transfer->accountId = 'account-id';
         $transfer->transferNo = 'PT261018090000ABCDEF0123';

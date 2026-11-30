@@ -594,7 +594,7 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         $resolver = static::createStub(PaymentConfigResolver::class);
         $resolver->method('resolveForTransfer')->willReturn(new ResolvedPaymentConfig($provider, $product, [], [], [], [], $this->transfer->accountId));
 
-        return new PaymentTransferSubmitter($resolver, static::getContainer()->get(PaymentTransferService::class), static::getContainer()->get(PaymentTransferResultBooker::class), static::getContainer()->get(PaymentTransferApprovalService::class));
+        return new PaymentTransferSubmitter($resolver, static::getContainer()->get(PaymentTransferResultBooker::class), static::getContainer()->get(PaymentTransferApprovalService::class));
     }
 
     private function submitTransfer(string $graph, int $bindingVersion = 0): void

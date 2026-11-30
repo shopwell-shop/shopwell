@@ -29,7 +29,6 @@ final class PaymentTransferSubmitter
 {
     public function __construct(
         private readonly PaymentConfigResolver $configResolver,
-        private readonly PaymentTransferService $transferService,
         private readonly PaymentTransferResultBooker $resultBooker,
         private readonly PaymentTransferApprovalService $approvals,
     ) {
@@ -60,23 +59,10 @@ final class PaymentTransferSubmitter
 
         try {
             $result = $this->callChannel($gateway, $model, $request, $transfer->channel);
-        } catch (\Throwable $exception) {
-            // The money may have moved - never book a terminal state from a call that did not answer.
-            $this->transferService->recordSubmitAttempt($transfer, $exception->getMessage());
-
-            if ($exception instanceof PaymentException) {
-                throw $exception;
-            }
-
-            throw PaymentGatewayException::gatewayError($transfer->channel, $exception->getMessage(), $exception);
-        }
-
-        try {
             $this->resultBooker->apply($model, $transfer, $result);
         } catch (\Throwable $exception) {
-            // The channel answered, so the request demonstrably reached it. An answer that cannot be
-            // booked is "the platform does not know", never "provably nothing happened".
-            $this->recordUnbookedAnswer($transfer, $exception);
+            // A lost response or local booking failure leaves the claimed payout unresolved.
+            $this->resultBooker->recordUnconfirmed($transfer, $exception->getMessage());
 
             if ($exception instanceof PaymentException) {
                 throw $exception;
@@ -86,7 +72,7 @@ final class PaymentTransferSubmitter
         }
 
         if ($result->state === TransferResult::STATE_UNKNOWN && ($result->providerRef === null || $result->providerRef === '')) {
-            $this->transferService->recordSubmitAttempt($transfer, 'The channel did not confirm whether the payout was accepted.');
+            $this->resultBooker->recordUnconfirmed($transfer, 'The channel did not confirm whether the payout was accepted.');
         }
 
         return $result;
@@ -156,34 +142,5 @@ final class PaymentTransferSubmitter
         $gateway->execute($request);
 
         return $model->result(TransferResult::class, $channel);
-    }
-
-    /**
-     * Records the attempt of an answer that arrived but could not be booked.
-     *
-     * The row is read again before it is written, and the write happens only while it is still
-     * `created`. A row that already moved has its attempt evidence from `markSubmitted()` and must not
-     * be counted a second time from the stale object of the caller.
-     *
-     * If the row cannot be read back, the in-memory value is the safer fallback: over-counting can only
-     * turn a rejection into an unknown, never the other way round.
-     */
-    private function recordUnbookedAnswer(PaymentTransferEntity $transfer, \Throwable $exception): void
-    {
-        $reason = $exception->getMessage();
-
-        try {
-            $fresh = $this->transferService->getById($transfer->id);
-        } catch (\Throwable) {
-            $this->transferService->recordSubmitAttempt($transfer, $reason);
-
-            return;
-        }
-
-        if ($fresh->statusMachineState?->getTechnicalName() !== PaymentTransferStates::STATE_CREATED) {
-            return;
-        }
-
-        $this->transferService->recordSubmitAttempt($fresh, $reason);
     }
 }

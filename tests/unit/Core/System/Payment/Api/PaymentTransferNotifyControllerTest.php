@@ -33,6 +33,7 @@ use Shopwell\Core\System\StateMachine\Loader\InitialStateIdLoader;
 use Shopwell\Core\System\StateMachine\StateMachineRegistry;
 use Shopwell\Tests\Unit\Core\System\Payment\Account\_fixtures\PaymentAccountLockStub;
 use Shopwell\Tests\Unit\Core\System\Payment\NumberRangeFixture;
+use Shopwell\Tests\Unit\Core\System\Payment\Transfer\_fixtures\PaymentTransferReconcilerFixture;
 use Shopwell\Tests\Unit\Core\System\Payment\Transfer\PaymentTransferRulesFixture;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
@@ -187,7 +188,8 @@ class PaymentTransferNotifyControllerTest extends TestCase
                 $transferRepository,
                 static::createStub(EntityRepository::class),
                 new MockClock(self::NOW),
-                static::createStub(LoggerInterface::class)
+                static::createStub(LoggerInterface::class),
+                PaymentTransferReconcilerFixture::resultBooker($transferService),
             )
         );
 

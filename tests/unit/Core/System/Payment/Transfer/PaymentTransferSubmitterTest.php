@@ -181,7 +181,7 @@ class PaymentTransferSubmitterTest extends TestCase
         // the attempt is still recorded: "someone tried and this is why it failed" is true even when
         // nothing was sent, and the counter carries no behaviour
         static::assertCount(1, $attempts);
-        static::assertSame(1, $attempts[0]['submitAttempts']);
+        static::assertArrayNotHasKey('submitAttempts', $attempts[0]);
         static::assertStringContainsString('channel_params.transfer_scene_name', (string) $attempts[0]['failureReason']);
     }
 
@@ -201,7 +201,6 @@ class PaymentTransferSubmitterTest extends TestCase
         $transferService = $this->transferService($transfers);
         $submitter = new PaymentTransferSubmitter(
             $this->resolverFor($gateway, [PaymentCapability::CAPTURE, PaymentCapability::REFUND]),
-            $transferService,
             new PaymentTransferResultBooker($transferService, $this->connection(), $this->approval()),
             $this->approval(),
         );
@@ -279,6 +278,7 @@ class PaymentTransferSubmitterTest extends TestCase
 
         $connection = static::createStub(Connection::class);
         $connection->method('executeStatement')->willReturn(1);
+        $connection->method('fetchOne')->willReturn(PaymentTransferStates::STATE_CREATED);
         $connection->method('transactional')->willReturnCallback(static fn (\Closure $operation): mixed => $operation());
 
         $result = $this->submitter(
@@ -288,7 +288,7 @@ class PaymentTransferSubmitterTest extends TestCase
         )->submit($this->app('app-id'), $this->createdTransfer());
 
         static::assertSame(TransferResult::STATE_UNKNOWN, $result->state);
-        static::assertSame(1, $transfers->updates[0][0]['submitAttempts']);
+        static::assertArrayNotHasKey('submitAttempts', $transfers->updates[0][0]);
     }
 
     /**
@@ -308,7 +308,7 @@ class PaymentTransferSubmitterTest extends TestCase
             // `processing` carries an object reference at every interface - this one names none
             $this->submitter(
                 $this->answeringGateway([], new TransferResult(TransferResult::STATE_PROCESSING)),
-                $this->repositoryReading($written, [$this->createdTransfer()])
+                $this->writingRepository($written)
             )->submit($this->app('app-id'), $this->createdTransfer());
 
             static::fail('an answer without an object reference must not be booked');
@@ -316,48 +316,10 @@ class PaymentTransferSubmitterTest extends TestCase
             static::assertSame(PaymentException::GATEWAY_ERROR, $exception->getErrorCode());
         }
 
-        // nothing was booked, so the attempt is the only write - and the row it is counted on is the
-        // one that was read back, not the stale object of the caller
         static::assertCount(1, $written);
         static::assertSame(str_repeat('a', 32), $written[0]['id']);
-        static::assertSame(1, $written[0]['submitAttempts']);
+        static::assertArrayNotHasKey('submitAttempts', $written[0]);
         static::assertStringContainsString('without an object reference', (string) $written[0]['failureReason']);
-    }
-
-    /**
-     * A multi step answer can break after a step already reached the row: `markSubmitted()` counted the
-     * attempt and moved the state before `markSucceeded()` failed. The attempt must not be counted a
-     * second time - the counter is an audit trail and is compared by the endpoint, and the stale value
-     * of the in memory row would overwrite the one the service just wrote.
-     */
-    public function testAnAnswerThatWasHalfwayBookedIsNotCountedTwice(): void
-    {
-        $written = [];
-
-        try {
-            $this->submitter(
-                $this->answeringGateway([], new TransferResult(TransferResult::STATE_SUCCEEDED, 'order-1')),
-                $this->repositoryReading(
-                    $written,
-                    // the row as `apply()` left it: submitted, and the attempt already counted
-                    [$this->transfer([
-                        'statusMachineState' => $this->stateOf(PaymentTransferStates::STATE_SUBMITTED),
-                        'submitAttempts' => 1,
-                    ])],
-                    // the write of `markSucceeded()` is the one that breaks
-                    2
-                )
-            )->submit($this->app('app-id'), $this->createdTransfer());
-
-            static::fail('a booking that breaks halfway has to surface');
-        } catch (PaymentException $exception) {
-            static::assertSame(PaymentException::GATEWAY_ERROR, $exception->getErrorCode());
-        }
-
-        // the submission was written, the failed step was not - and no second attempt was recorded
-        static::assertCount(1, $written);
-        static::assertSame(1, $written[0]['submitAttempts']);
-        static::assertSame('order-1', $written[0]['providerRef']);
     }
 
     public function testTheChannelCallIsOutsideTheSingleResultBookingTransaction(): void
@@ -368,6 +330,7 @@ class PaymentTransferSubmitterTest extends TestCase
 
         $connection = static::createStub(Connection::class);
         $connection->method('executeStatement')->willReturn(1);
+        $connection->method('fetchOne')->willReturn(PaymentTransferStates::STATE_CREATED);
         $connection->method('getTransactionNestingLevel')->willReturnCallback(
             static function () use (&$transactionNestingLevel): int {
                 return $transactionNestingLevel;
@@ -426,7 +389,7 @@ class PaymentTransferSubmitterTest extends TestCase
         $resolver = static::createMock(PaymentConfigResolver::class);
         $resolver->expects($this->never())->method('resolveForTransfer');
         $service = $this->transferService();
-        $submitter = new PaymentTransferSubmitter($resolver, $service, new PaymentTransferResultBooker($service, $this->connection(), $approval), $approval);
+        $submitter = new PaymentTransferSubmitter($resolver, new PaymentTransferResultBooker($service, $this->connection(), $approval), $approval);
         $this->expectExceptionObject(PaymentTransferApprovalException::blocked('pending'));
         $submitter->submit($this->app('app-id'), $this->createdTransfer());
     }
@@ -446,7 +409,6 @@ class PaymentTransferSubmitterTest extends TestCase
 
         return new PaymentTransferSubmitter(
             $resolver,
-            $transferService,
             new PaymentTransferResultBooker($transferService, $connection ?? $this->connection(), $this->approval()),
             $this->approval(),
         );
@@ -464,6 +426,7 @@ class PaymentTransferSubmitterTest extends TestCase
     {
         $connection = static::createStub(Connection::class);
         $connection->method('executeStatement')->willReturn(1);
+        $connection->method('fetchOne')->willReturn(PaymentTransferStates::STATE_CREATED);
         $connection->method('transactional')->willReturnCallback(
             static fn (\Closure $closure): mixed => $closure($connection)
         );
@@ -513,50 +476,6 @@ class PaymentTransferSubmitterTest extends TestCase
             $written[] = $data[0];
 
             return $this->written();
-        });
-
-        return $transfers;
-    }
-
-    /**
-     * A repository that answers the re-read of the row and records every write.
-     *
-     * `$fresh` is what `getById()` has to answer, one row per read, which is how the state of the row
-     * after the answer of the channel is reproduced. `$failAtWrite` makes one write break before it
-     * reaches the store - the way a booking that fails halfway is modelled.
-     *
-     * @param list<array<string, mixed>> $written
-     * @param list<PaymentTransferEntity> $fresh
-     *
-     * @return EntityRepository<PaymentTransferCollection>
-     */
-    private function repositoryReading(array &$written, array $fresh = [], ?int $failAtWrite = null): EntityRepository
-    {
-        $transfers = static::createStub(EntityRepository::class);
-
-        $transfers->method('update')->willReturnCallback(function (array $data) use (&$written, $failAtWrite): EntityWrittenContainerEvent {
-            if ($failAtWrite !== null && \count($written) + 1 === $failAtWrite) {
-                throw new \RuntimeException('the row could not be written');
-            }
-
-            $written[] = $data[0];
-
-            return $this->written();
-        });
-
-        $transfers->method('search')->willReturnCallback(function () use (&$fresh): EntitySearchResult {
-            $entity = array_shift($fresh);
-
-            $collection = new PaymentTransferCollection($entity instanceof PaymentTransferEntity ? [$entity] : []);
-
-            return new EntitySearchResult(
-                PaymentTransferEntity::ENTITY_NAME,
-                $collection->count(),
-                $collection,
-                null,
-                new Criteria(),
-                Context::createDefaultContext()
-            );
         });
 
         return $transfers;

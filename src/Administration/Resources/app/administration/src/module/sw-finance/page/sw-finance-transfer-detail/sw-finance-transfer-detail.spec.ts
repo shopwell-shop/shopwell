@@ -121,6 +121,18 @@ describe('module/sw-finance/page/sw-finance-transfer-detail', () => {
         expect(wrapper.find('.sw-finance-transfer-detail__button-reject').exists()).toBe(true);
     });
 
+    it('should show an unanswered payout without offering another payment', async () => {
+        const { wrapper } = await createWrapper(
+            { ...transfer, statusId: 'state-created', statusMachineState: { technicalName: 'created' }, submitAttempts: 1 },
+            undefined,
+            { 'sw-finance.transfer.stateLabel.awaitingResult': '付款结果待核实' },
+            { status: 'approved', canCancel: false },
+        );
+        expect(wrapper.get('.transfer-state').text()).toBe('付款结果待核实');
+        expect(wrapper.get('.transfer-state').attributes('data-variant')).toBe('attention');
+        expect(wrapper.find('.sw-finance-transfer-detail__button-submit').exists()).toBe(false);
+    });
+
     it('should mount both decision modals and reload the transfer after a decision', async () => {
         const { wrapper, get } = await createWrapper({
             ...transfer,

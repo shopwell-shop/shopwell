@@ -335,6 +335,18 @@ describe('module/sw-finance/page/sw-finance-transfer-list', () => {
         expect(cell(wrapper, 'statusId').get('.state').attributes('data-variant')).toBe(variant);
     });
 
+    it('should distinguish an unanswered payout from one still awaiting submission', async () => {
+        const { wrapper } = await createWrapper(
+            undefined,
+            { 'sw-finance.transfer.stateLabel.awaitingResult': '付款结果待核实' },
+            [
+                { ...createdTransfer, submitAttempts: 1 },
+            ],
+        );
+        expect(cell(wrapper, 'statusId').text()).toBe('付款结果待核实');
+        expect(cell(wrapper, 'statusId').get('.state').attributes('data-variant')).toBe('attention');
+    });
+
     it('should use the machine translation when a finance snippet is absent', async () => {
         const { wrapper } = await createWrapper(undefined, { 'sw-finance.transfer.stateLabel.created': '待提交' });
         expect(cell(wrapper, 'statusId').text()).toBe('打款成功');

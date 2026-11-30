@@ -2,6 +2,7 @@
 
 namespace Shopwell\Tests\Unit\Core\System\Payment\Transfer\_fixtures;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -11,11 +12,14 @@ use Shopwell\Core\System\Payment\App\PaymentCredentialCipher;
 use Shopwell\Core\System\Payment\Product\PaymentProductRegistry;
 use Shopwell\Core\System\Payment\Provider\Config\PaymentConfigResolver;
 use Shopwell\Core\System\Payment\Provider\PaymentProviderRegistry;
+use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalService;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferCollection;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferRecipientService;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferReconciler;
+use Shopwell\Core\System\Payment\Transfer\PaymentTransferResultBooker;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferService;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferStateHandler;
+use Shopwell\Core\System\Payment\Transfer\PaymentTransferStates;
 use Shopwell\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateCollection;
 use Shopwell\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 use Shopwell\Core\System\StateMachine\Loader\InitialStateIdLoader;
@@ -76,7 +80,17 @@ class PaymentTransferReconcilerFixture extends TestCase
             $stateRepository,
             new MockClock('2026-10-18T09:00:00+00:00'),
             static::createStub(LoggerInterface::class),
+            self::resultBooker($transferService),
         );
+    }
+
+    public static function resultBooker(PaymentTransferService $service, string $state = PaymentTransferStates::STATE_SUBMITTED): PaymentTransferResultBooker
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('transactional')->willReturnCallback(static fn (\Closure $book): mixed => $book());
+        $connection->method('fetchOne')->willReturn($state);
+
+        return new PaymentTransferResultBooker($service, $connection, static::createStub(PaymentTransferApprovalService::class));
     }
 
     public static function state(string $technicalName): StateMachineStateEntity

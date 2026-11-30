@@ -11,7 +11,12 @@ import type {
     TransferReapplicationDraft,
     TransferApproval,
 } from '../../service/payment-transfer.api.service';
-import { DECIDABLE_STATE, providerLabelKey, transferStateLabelKey } from '../../service/payment-transfer.api.service';
+import {
+    DECIDABLE_STATE,
+    isTransferAwaitingResult,
+    providerLabelKey,
+    transferStateLabelKey,
+} from '../../service/payment-transfer.api.service';
 import {
     PAYMENT_TRANSFER_STATE_MACHINE,
     createPaymentStateCriteria,
@@ -153,7 +158,9 @@ export default defineComponent({
          * Only a `created` transfer may be released or rejected - everything else is on its way or done.
          */
         isDecidable(): boolean {
-            return this.transfer?.statusMachineState?.technicalName === DECIDABLE_STATE;
+            return (
+                this.transfer?.statusMachineState?.technicalName === DECIDABLE_STATE && this.transfer.submitAttempts === 0
+            );
         },
 
         /**
@@ -186,6 +193,10 @@ export default defineComponent({
 
         canCancelApproval(): boolean {
             return !this.isLoadingApproval && this.approval?.canCancel === true;
+        },
+
+        awaitingResult(): boolean {
+            return this.transfer !== null && isTransferAwaitingResult(this.transfer);
         },
 
         canDecide(): boolean {
@@ -298,7 +309,12 @@ export default defineComponent({
             return this.$te(key) ? this.$t(key) : fallback;
         },
 
-        transferStateLabel(stateId: string): string {
+        transferStateLabel(transfer: PaymentTransfer): string {
+            if (isTransferAwaitingResult(transfer)) {
+                return this.$t('sw-finance.transfer.stateLabel.awaitingResult');
+            }
+
+            const stateId = transfer.statusId;
             const state = [...(this.transferStates ?? [])].find((entry) => entry.id === stateId) as
                 | EntitySchema.Entity<'state_machine_state'>
                 | undefined;
@@ -306,7 +322,12 @@ export default defineComponent({
             return this.stateLabelOf(state?.technicalName, findPaymentStateLabel(this.transferStates ?? [], stateId));
         },
 
-        transferStateVariant(stateId: string): string {
+        transferStateVariant(transfer: PaymentTransfer): string {
+            if (isTransferAwaitingResult(transfer)) {
+                return 'attention';
+            }
+
+            const stateId = transfer.statusId;
             return findPaymentStateVariant(this.transferStates ?? [], stateId);
         },
 

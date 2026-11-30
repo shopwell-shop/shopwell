@@ -41,7 +41,7 @@ export const transfer = {
     amount: 1250,
     currency: 'CNY',
     statusId: 'state-awaiting',
-    submitAttempts: 2,
+    submitAttempts: 0,
     providerRef: 'transfer_bill_no-1',
     providerStageRef: null,
     confirmPayload: { package_info: 'SECRET-PACKAGE-INFO' },

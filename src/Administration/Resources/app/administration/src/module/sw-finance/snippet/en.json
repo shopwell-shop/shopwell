@@ -192,6 +192,7 @@
                 "validationReasonTooLong": "The reason is longer than 255 characters."
             },
             "stateLabel": {
+                "awaitingResult": "Awaiting payment result",
                 "awaiting_user_confirm": "Awaiting recipient",
                 "canceled": "Canceled",
                 "created": "To be submitted",
@@ -207,6 +208,7 @@
                 "paymentStatus": "Payment status",
                 "release": "Published workflow",
                 "revision": "Revision {revision}",
+                "awaitingResultHint": "The payment request was sent. Use the merchant transfer number to check its status with the provider.",
                 "executionHint": "Approval does not move money. After final approval, Finance must explicitly execute the transfer.",
                 "openApproval": "View approval",
                 "openTransfer": "View approval and transfer",

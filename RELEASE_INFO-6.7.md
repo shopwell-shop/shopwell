@@ -2,6 +2,12 @@
 
 ## Core
 
+### Payout reconciliation after a lost submission response
+
+Providers that can query payouts by merchant transfer number can declare `supportsQueryByOutNo: true` in their `PaymentTransferRules`.
+A verified payout notification can then reconcile an attempted transfer even when the original response supplied no provider reference.
+Alipay and WeChat Pay enable this lookup.
+
 ### CSV exports escape values that start a formula
 
 Values in CSV exports that start with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed, or with the full-width `＝`, `＋`, `－` or `＠`, now get a single quote (`'`) in front.

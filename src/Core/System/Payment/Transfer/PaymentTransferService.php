@@ -177,8 +177,7 @@ final class PaymentTransferService
     }
 
     /**
-     * Moves the transfer to `submitted` right before the request leaves the platform and remembers
-     * what the interface handed out.
+     * Records the provider reference for a claimed payout once the channel confirms it.
      *
      * `$confirmPayload` is wechat's one time `package_info`: the shopper accepts the transfer with it
      * in their app, and it can not be recovered - losing it means canceling the transfer and sending
@@ -209,7 +208,7 @@ final class PaymentTransferService
             'providerStageRef' => $providerStageRef,
             'confirmPayload' => $this->confirmPayloadRow($confirmPayload),
             'submittedAt' => $this->clock->now(),
-            'submitAttempts' => $transfer->submitAttempts + 1,
+            'failureReason' => null,
         ]], Context::createDefaultContext());
     }
 
@@ -418,11 +417,10 @@ final class PaymentTransferService
      * received and executed the request. Booking a terminal state from it would invite a second
      * payout, so only the audit trail of the attempt is kept and the state stays where it was.
      */
-    public function recordSubmitAttempt(PaymentTransferEntity $transfer, string $reason): void
+    public function recordUnconfirmed(PaymentTransferEntity $transfer, string $reason): void
     {
         $this->transferRepository->update([[
             'id' => $transfer->id,
-            'submitAttempts' => $transfer->submitAttempts + 1,
             'failureReason' => $this->boundedReason($reason),
         ]], Context::createDefaultContext());
     }

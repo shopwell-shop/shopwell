@@ -31,17 +31,8 @@ use Shopwell\Core\System\StateMachine\Aggregation\StateMachineState\StateMachine
  * submission, the counterpart of the reconciliation of a payment order.
  *
  * A submission may answer nothing at all (alipay's `SYSTEM_ERROR`), a notification can be lost, and
- * some interfaces only report the outcome of a payout hours later. The question is always addressed to
- * the object the submission recorded: the out number is the idempotency key, but only the reference of
- * the channel names the payout the answer belongs to.
- *
- * Querying is idempotent - it moves nothing - which is why it is the first thing a retry does
- * ("query before sending"): a second submission is only justified when the query says the first one
- * did not happen.
- *
- * Only a transfer that is on its way is asked about. A `created` transfer was never handed over and a
- * terminal one has nothing left to resolve; asking anyway would only produce answers the machine can
- * not book.
+ * some interfaces only report the outcome of a payout hours later. When no acknowledgement arrived,
+ * a provider that supports lookup by the original merchant transfer number can still find the payout.
  *
  * The batch entry {@see reconcileDue()} lives here and not in the scheduled task on purpose: finding
  * the payouts that are due is domain knowledge, and a task that owned it could only be exercised
@@ -89,6 +80,7 @@ final class PaymentTransferReconciler
         private readonly EntityRepository $stateRepository,
         private readonly ClockInterface $clock,
         private readonly LoggerInterface $logger,
+        private readonly PaymentTransferResultBooker $resultBooker,
     ) {
     }
 
@@ -205,23 +197,21 @@ final class PaymentTransferReconciler
 
         $state = $transfer->statusMachineState?->getTechnicalName();
 
-        if ($state === null || !\in_array($state, self::OPEN_STATES, true)) {
+        $unconfirmed = $state === PaymentTransferStates::STATE_CREATED && $transfer->submitAttempts > 0;
+        if (!$unconfirmed && !\in_array($state, self::OPEN_STATES, true)) {
             return new TransferQueryResult(TransferResult::STATE_UNKNOWN, '');
         }
 
-        // every answer is matched to the transfer by the reference of the channel; a transfer in an
-        // open state without one is a defect of the submission, and asking by the out number alone
-        // would be a different question than the one the channel answered
-        if ($transfer->providerRef === null || $transfer->providerRef === '') {
+        if (!$unconfirmed && ($transfer->providerRef === null || $transfer->providerRef === '')) {
             throw PaymentTransferException::transferProviderRefMissing($transfer->outNo);
         }
 
-        $recipient = $this->transferService->recipientOf($app, $transfer);
-
-        // a payout has no device - null is the "no restriction" of the channel lookup, exactly like
-        // the submission resolves it
         $resolved = $this->configResolver->resolveForTransfer($app, $transfer);
+        if ($unconfirmed && !$resolved->provider->transferRules?->supportsQueryByOutNo) {
+            return new TransferQueryResult(TransferResult::STATE_UNKNOWN, '');
+        }
 
+        $recipient = $this->transferService->recipientOf($app, $transfer);
         $model = PaymentGatewayModel::forTransfer($transfer);
 
         // An interface that never declared a payout query cannot be asked what became of a payout.
@@ -240,7 +230,11 @@ final class PaymentTransferReconciler
         $gateway->execute(new PaymentTransferQuery($model, $transfer, $recipient));
         $result = $model->result(TransferQueryResult::class, $transfer->channel);
 
-        $this->apply($transfer, $result, $state);
+        if ($result->state !== TransferResult::STATE_UNKNOWN) {
+            $this->resultBooker->withLockedState($transfer, function (string $state) use ($transfer, $result): void {
+                $this->bookQueryResult($transfer, $result, $state);
+            });
+        }
 
         return $result;
     }
@@ -337,6 +331,22 @@ final class PaymentTransferReconciler
             PaymentTransferStates::STATE_SUBMITTED, PaymentTransferStates::STATE_AWAITING_USER_CONFIRM => [PaymentTransferResultBooker::STEP_PROCESS],
             default => [],
         };
+    }
+
+    private function bookQueryResult(PaymentTransferEntity $transfer, TransferQueryResult $result, string $state): void
+    {
+        if ($state === PaymentTransferStates::STATE_CREATED) {
+            if ($result->providerRef === null || $result->providerRef === '') {
+                throw PaymentTransferException::transferProviderRefMissing($transfer->outNo);
+            }
+
+            $this->transferService->markSubmitted($transfer, $result->providerRef, $result->providerStageRef, $result->confirmPayload);
+            $state = PaymentTransferStates::STATE_SUBMITTED;
+        }
+
+        if (\in_array($state, self::OPEN_STATES, true)) {
+            $this->apply($transfer, $result, $state);
+        }
     }
 
     /**

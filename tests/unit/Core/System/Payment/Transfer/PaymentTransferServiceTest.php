@@ -395,7 +395,7 @@ class PaymentTransferServiceTest extends TestCase
         }
     }
 
-    public function testMarkSubmittedStoresTheReferencesAndCountsTheAttempt(): void
+    public function testMarkSubmittedStoresTheReferencesOfTheClaimedAttempt(): void
     {
         $transfer = $this->transfer(['status' => PaymentTransferStates::STATE_CREATED, 'submitAttempts' => 2]);
 
@@ -408,8 +408,7 @@ class PaymentTransferServiceTest extends TestCase
         static::assertSame('alipay-order-1', $written['providerRef']);
         static::assertSame('tr_1A2B3C', $written['providerStageRef']);
         static::assertNull($written['confirmPayload']);
-        // the attempt that is about to be sent counts with it
-        static::assertSame(3, $written['submitAttempts']);
+        static::assertArrayNotHasKey('submitAttempts', $written);
         $submittedAt = $written['submittedAt'];
         static::assertInstanceOf(\DateTimeImmutable::class, $submittedAt);
         static::assertSame(self::NOW, $submittedAt->format(\DATE_ATOM));
@@ -636,15 +635,15 @@ class PaymentTransferServiceTest extends TestCase
      * An attempt the platform could not observe is bookkeeping only: the state is left alone, because a
      * thrown exception says nothing about the money - the channel may have executed the request.
      */
-    public function testRecordSubmitAttemptKeepsTheState(): void
+    public function testRecordUnconfirmedKeepsTheState(): void
     {
         $transfer = $this->transfer(['status' => PaymentTransferStates::STATE_CREATED, 'submitAttempts' => 2]);
 
         $written = [];
         $this->service($this->updateCapturingRepository($written))
-            ->recordSubmitAttempt($transfer, 'timeout while waiting for the channel');
+            ->recordUnconfirmed($transfer, 'timeout while waiting for the channel');
 
-        static::assertSame(3, $written['submitAttempts']);
+        static::assertArrayNotHasKey('submitAttempts', $written);
         static::assertSame('timeout while waiting for the channel', $written['failureReason']);
         // only the attempt is written - no state, no timestamp, no transition
         static::assertArrayNotHasKey('stateId', $written);
@@ -655,13 +654,13 @@ class PaymentTransferServiceTest extends TestCase
     /**
      * The reason column is 255 characters wide and the message comes from the channel.
      */
-    public function testRecordSubmitAttemptBoundsTheReason(): void
+    public function testRecordUnconfirmedBoundsTheReason(): void
     {
         $transfer = $this->transfer(['status' => PaymentTransferStates::STATE_CREATED]);
 
         $written = [];
         $this->service($this->updateCapturingRepository($written))
-            ->recordSubmitAttempt($transfer, str_repeat('x', 400));
+            ->recordUnconfirmed($transfer, str_repeat('x', 400));
 
         static::assertSame(str_repeat('x', 255), $written['failureReason']);
     }

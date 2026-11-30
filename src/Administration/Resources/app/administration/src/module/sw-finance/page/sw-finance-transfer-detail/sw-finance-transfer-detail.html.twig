@@ -24,9 +24,9 @@
             {% block sw_finance_transfer_detail_smart_bar_header_state %}
             <mt-badge
                 v-if="transfer && transfer.statusId"
-                :variant="transferStateVariant(transfer.statusId)"
+                :variant="transferStateVariant(transfer)"
             >
-                {{ transferStateLabel(transfer.statusId) }}
+                {{ transferStateLabel(transfer) }}
             </mt-badge>
             {% endblock %}
         </h2>
@@ -135,21 +135,24 @@
                                 {{ approval.previousTransfer.transferNo }}
                             </mt-link></dd>
                         </template>
-                        <template v-if="approval?.reapplications?.length">
-                            <dt>{{ $t('sw-finance.transfer.reapply.reapplications') }}</dt>
-                            <dd>
-                                <ul class="sw-finance-transfer-detail__reapplications">
-                                    <li v-for="application in approval.reapplications" :key="application.id">
-                                        <mt-link :to="{ name: 'sw.finance.transferDetail', params: { id: application.id } }">
-                                            {{ application.transferNo }}
-                                        </mt-link>
-                                        <span>{{ $t(`sw-finance.transfer.approval.status.${application.status}`) }}</span>
-                                    </li>
-                                </ul>
-                            </dd>
-                        </template>
+                        <dt v-if="approval?.reapplications?.length">
+                            {{ $t('sw-finance.transfer.reapply.reapplications') }}
+                        </dt>
+                        <dd v-if="approval?.reapplications?.length">
+                            <ul class="sw-finance-transfer-detail__reapplications">
+                                <li
+                                    v-for="application in approval.reapplications"
+                                    :key="application.id"
+                                >
+                                    <mt-link :to="{ name: 'sw.finance.transferDetail', params: { id: application.id } }">
+                                        {{ application.transferNo }}
+                                    </mt-link>
+                                    <span>{{ $t(`sw-finance.transfer.approval.status.${application.status}`) }}</span>
+                                </li>
+                            </ul>
+                        </dd>
                         <dt>{{ $t('sw-finance.transfer.approval.paymentStatus') }}</dt>
-                        <dd>{{ transferStateLabel(transfer.statusId) }}</dd>
+                        <dd>{{ transferStateLabel(transfer) }}</dd>
                         <template v-if="hasApprovalBinding">
                             <dt>{{ $t('sw-finance.transfer.approval.reviewedRecipient') }}</dt>
                             <dd class="sw-finance-transfer-detail__reviewed-recipient">
@@ -165,7 +168,16 @@
                             <dd>{{ approval.releaseName }} · {{ $t('sw-finance.transfer.approval.revision', { revision: approval.revision }) }}</dd>
                         </template>
                     </sw-description-list>
-                    <mt-banner variant="info">
+                    <mt-banner
+                        v-if="awaitingResult"
+                        variant="attention"
+                    >
+                        {{ $t('sw-finance.transfer.approval.awaitingResultHint') }}
+                    </mt-banner>
+                    <mt-banner
+                        v-else-if="isDecidable"
+                        variant="info"
+                    >
                         {{ $t('sw-finance.transfer.approval.executionHint') }}
                     </mt-banner>
                     <mt-link

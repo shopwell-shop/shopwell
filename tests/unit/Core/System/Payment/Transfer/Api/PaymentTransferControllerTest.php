@@ -391,7 +391,6 @@ class PaymentTransferControllerTest extends TestCase
             ),
             new PaymentTransferSubmitter(
                 $configResolver,
-                $transferService,
                 $this->resultBooker($transferService),
                 $this->approval(),
             ),
@@ -525,6 +524,12 @@ class PaymentTransferControllerTest extends TestCase
 
         $configResolver = PaymentTransferRulesFixture::boundResolver($provider, $cipher);
 
+        $claim = static function () use (&$booked): int {
+            ++$booked['submitAttempts'];
+
+            return 1;
+        };
+
         return new PaymentTransferController(
             $appRepository,
             $recipientRepository,
@@ -537,8 +542,7 @@ class PaymentTransferControllerTest extends TestCase
             ),
             new PaymentTransferSubmitter(
                 $configResolver,
-                $transferService,
-                $this->resultBooker($transferService),
+                $this->resultBooker($transferService, $claim),
                 $this->approval(),
             ),
             $transferService,
@@ -558,10 +562,11 @@ class PaymentTransferControllerTest extends TestCase
         return $approval;
     }
 
-    private function resultBooker(PaymentTransferService $transferService): PaymentTransferResultBooker
+    private function resultBooker(PaymentTransferService $transferService, ?\Closure $claim = null): PaymentTransferResultBooker
     {
         $connection = static::createStub(Connection::class);
-        $connection->method('executeStatement')->willReturn(1);
+        $connection->method('executeStatement')->willReturnCallback($claim ?? static fn (): int => 1);
+        $connection->method('fetchOne')->willReturn(PaymentTransferStates::STATE_CREATED);
         $connection->method('transactional')->willReturnCallback(
             static fn (\Closure $closure): mixed => $closure($connection)
         );

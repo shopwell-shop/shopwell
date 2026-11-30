@@ -157,13 +157,13 @@
                 <template #column-statusId="{ item }">
                     <mt-badge
                         v-if="item.statusId"
-                        :variant="transferStateVariant(item.statusId)"
+                        :variant="transferStateVariant(item)"
                     >
                         {#
                         The name of the state: the snippet of this module first, the translation of the
                         state machine only for a state the administration does not know.
                         #}
-                        {{ transferStateLabel(item.statusId) }}
+                        {{ transferStateLabel(item) }}
                     </mt-badge>
                 </template>
                 {% endblock %}

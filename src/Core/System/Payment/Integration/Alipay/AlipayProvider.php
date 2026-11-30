@@ -203,6 +203,7 @@ final class AlipayProvider extends AbstractPaymentProvider
             ],
             // 1 is a company account, 2 a private one; alipay refuses everything else
             bankAccountTypes: ['1', '2'],
+            supportsQueryByOutNo: true,
         );
     }
 

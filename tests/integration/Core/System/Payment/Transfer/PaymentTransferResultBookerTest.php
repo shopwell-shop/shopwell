@@ -8,6 +8,8 @@ use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopwell\Core\System\Payment\Exception\PaymentTransferException;
+use Shopwell\Core\System\Payment\Gateway\PaymentGatewayModel;
+use Shopwell\Core\System\Payment\Gateway\Request\TransferResult;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalService;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferEntity;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferRecipientEntity;
@@ -69,6 +71,25 @@ class PaymentTransferResultBookerTest extends TestCase
         $this->expectExceptionObject(PaymentTransferException::transferAlreadyFinalized($transfer->outNo, 'unknown'));
 
         $booker->claim($transfer);
+    }
+
+    public function testALateSubmitTimeoutCannotOverwriteAnAlreadyConfirmedPayout(): void
+    {
+        $transfer = $this->createTransfer();
+        $booker = $this->booker();
+        $booker->claim($transfer);
+        $booker->recordUnconfirmed($transfer, 'timeout');
+
+        $service = static::getContainer()->get(PaymentTransferService::class);
+        $claimed = $service->getById($transfer->id);
+        $booker->apply(PaymentGatewayModel::forTransfer($claimed), $claimed, new TransferResult(TransferResult::STATE_SUCCEEDED, 'order-1'));
+        $booker->recordUnconfirmed($transfer, 'late timeout');
+
+        $settled = $service->getById($transfer->id);
+        static::assertSame(PaymentTransferStates::STATE_SUCCEEDED, $settled->statusMachineState?->getTechnicalName());
+        static::assertSame(1, $settled->submitAttempts);
+        static::assertSame('order-1', $settled->providerRef);
+        static::assertNull($settled->failureReason);
     }
 
     private function createTransfer(): PaymentTransferEntity
