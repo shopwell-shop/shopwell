@@ -61,6 +61,8 @@ export interface ApprovalNodePresentation {
     };
     /** Register this command with the session to insert the node on a connection. */
     insertCommand?: string;
+    /** Allow a serial copy of this single-input, single-output step with its existing configuration. */
+    duplicable?: boolean;
     /** Set to false when the node provides its own removal action. */
     removable?: boolean;
     portCardinality?: Record<string, 'one' | 'many'>;

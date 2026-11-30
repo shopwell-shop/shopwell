@@ -175,6 +175,7 @@ Register `outputLabelSnippets` on a versioned Administration node presentation t
 Approval designer extensions can register an `edge-menu` action to act on the connection under the pointer or keyboard focus.
 The action receives its `connectionId` through the canvas session.
 Editors can choose a permitted next step from the connection menu and undo the change.
+Set `duplicable: true` on a versioned node presentation to allow editors to copy a configured single-input, single-output step onto its outgoing connection.
 Node presentations can return `outputOrder` to display ordered branches with their `outputLabels` and `outputDescriptions`.
 Selecting a branch passes its port ID as `settingsFocus.output` to the settings component.
 Approval designer extensions receive the session's node type catalog as the second argument to `setup`.
