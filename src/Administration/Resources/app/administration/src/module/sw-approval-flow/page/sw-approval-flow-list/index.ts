@@ -31,6 +31,7 @@ export default Shopwell.Component.wrapComponentConfig({
     },
     data() {
         return {
+            submissionOpen: false,
             requests: [] as ApprovalRequest[],
             total: 0,
             isLoading: false,
@@ -94,6 +95,15 @@ export default Shopwell.Component.wrapComponentConfig({
         },
     },
     watch: {
+        '$route.query.create': {
+            immediate: true,
+            handler(create: unknown) {
+                if (create === 'true') {
+                    this.submissionOpen = this.acl.can('approval_flow.creator');
+                    void this.$router.replace({ query: { ...this.$route.query, create: undefined } });
+                }
+            },
+        },
         requestParameters: {
             immediate: true,
             handler() {

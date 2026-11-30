@@ -311,6 +311,90 @@
                     }
                 }
             }
+        },
+        "/_action/approval-flow/requests/{requestId}/resubmission-form": {
+            "get": {
+                "operationId": "prepareApprovalFormResubmission",
+                "tags": [
+                    "Approval Flow"
+                ],
+                "summary": "Open a new form from a withdrawn employee request",
+                "description": "Requires approval_flow:access and approval_flow:submit. Only the original initiator can prepare the form. Submit it with a new submission ID using the returned entry and binding.",
+                "parameters": [
+                    {
+                        "name": "requestId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Current form and editable initial values.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "entry",
+                                        "bindingId",
+                                        "schema",
+                                        "values"
+                                    ],
+                                    "properties": {
+                                        "entry": {
+                                            "type": "object",
+                                            "required": [
+                                                "type",
+                                                "version",
+                                                "label",
+                                                "labelSnippet"
+                                            ],
+                                            "properties": {
+                                                "type": {
+                                                    "type": "string"
+                                                },
+                                                "version": {
+                                                    "type": "string"
+                                                },
+                                                "label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "labelSnippet": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        "bindingId": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$"
+                                        },
+                                        "schema": {
+                                            "type": "object"
+                                        },
+                                        "values": {
+                                            "type": "object",
+                                            "additionalProperties": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing privilege."
+                    },
+                    "404": {
+                        "description": "No available form for this request and user."
+                    }
+                }
+            }
         }
     }
 }

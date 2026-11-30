@@ -29,6 +29,8 @@
             "notAvailable": "暂无"
         },
         "submit": {
+            "resubmit": "修改后重新提交",
+            "resubmitUnavailable": "当前申请无法重新提交，请返回审批详情。",
             "title": "发起审批",
             "type": "申请类型",
             "choose": "选择申请类型",

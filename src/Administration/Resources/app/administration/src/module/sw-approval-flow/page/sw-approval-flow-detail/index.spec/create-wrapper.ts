@@ -7,6 +7,7 @@ import type { ApprovalDetail } from '../../../service/approval-flow.api.service'
 /** @private */
 export const detail: ApprovalDetail = {
     withdrawal: null,
+    canResubmitForm: false,
     withdrawalAction: null,
     request: {
         id: 'request-one',

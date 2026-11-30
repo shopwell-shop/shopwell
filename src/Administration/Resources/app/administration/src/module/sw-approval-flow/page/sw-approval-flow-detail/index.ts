@@ -53,6 +53,7 @@ export default Shopwell.Component.wrapComponentConfig({
         loadRevision: number;
         decisionTarget: TaskActionTarget | null;
         decisionSaved: boolean;
+        submissionOpen: boolean;
         withdrawalOpen: boolean;
     } {
         return {
@@ -62,6 +63,7 @@ export default Shopwell.Component.wrapComponentConfig({
             loadRevision: 0,
             decisionTarget: null,
             decisionSaved: false,
+            submissionOpen: false,
             withdrawalOpen: false,
         };
     },
@@ -263,6 +265,7 @@ export default Shopwell.Component.wrapComponentConfig({
             () => {
                 this.decisionTarget = null;
                 this.decisionSaved = false;
+                this.submissionOpen = false;
                 this.withdrawalOpen = false;
                 void this.loadDetail();
             },

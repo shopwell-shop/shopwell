@@ -24,10 +24,9 @@
     </template>
     <template #smart-bar-actions>
         <mt-button
-            is="router-link"
             v-if="acl.can('approval_flow.creator')"
             variant="primary"
-            :to="{ name: 'sw.approval.flow.submit' }"
+            @click="submissionOpen = true"
         >
             {{ $t('sw-approval-flow.submit.title') }}
         </mt-button>
@@ -149,6 +148,10 @@
             </mt-data-table>
         </div>
         {% endblock %}
+        <sw-approval-flow-submit-modal
+            v-if="submissionOpen && acl.can('approval_flow.creator')"
+            @close="submissionOpen = false"
+        />
     </template>
 </sw-page>
 {% endblock %}

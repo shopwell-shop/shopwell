@@ -458,8 +458,8 @@
                 "sw_approval_flow_subflow_settings"
             ]
         },
-        "sw-approval-flow-submit": {
-            "file": "module/sw-approval-flow/page/sw-approval-flow-submit",
+        "sw-approval-flow-submit-modal": {
+            "file": "module/sw-approval-flow/component/sw-approval-flow-submit-modal",
             "visibility": "private",
             "extends": null,
             "blocks": [

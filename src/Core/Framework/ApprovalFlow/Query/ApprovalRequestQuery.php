@@ -14,6 +14,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeC
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCompletionReason;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormResubmission;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
@@ -71,6 +72,7 @@ class ApprovalRequestQuery
         private readonly EntityRepository $scopes,
         private readonly ApprovalDiagramReader $diagrams,
         private readonly EventDispatcherInterface $events,
+        private readonly ApprovalFormResubmission $resubmission,
     ) {
     }
 
@@ -121,7 +123,7 @@ class ApprovalRequestQuery
     }
 
     /**
-     * @return array{request: RequestSummary, withdrawalAction: array{path: string, confirmationSnippet: string}|null, withdrawal: WithdrawalSummary|null, form: \stdClass, formLabels: \stdClass, formSections: list<array{id: string, title: string, fields: list<string>}>, participantNames: \stdClass, diagrams: list<InstanceDiagram>, executions: list<ExecutionSummary>, tasks: list<TaskSummary>, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
+     * @return array{request: RequestSummary, canResubmitForm: bool, withdrawalAction: array{path: string, confirmationSnippet: string}|null, withdrawal: WithdrawalSummary|null, form: \stdClass, formLabels: \stdClass, formSections: list<array{id: string, title: string, fields: list<string>}>, participantNames: \stdClass, diagrams: list<InstanceDiagram>, executions: list<ExecutionSummary>, tasks: list<TaskSummary>, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
      */
     public function detail(string $requestId, Context $context): array
     {
@@ -209,6 +211,7 @@ class ApprovalRequestQuery
 
         return [
             'request' => $this->summary($request, $names[$request->getInitiatorId()] ?? null),
+            'canResubmitForm' => $this->resubmission->isAvailable($request, $context),
             'withdrawalAction' => $withdrawalAction,
             'withdrawal' => $history['withdrawal'],
             'form' => $form,

@@ -28,6 +28,7 @@ data
   isLoading: any  [private]
   loadError: any  [private]
   loadRevision: any  [private]
+  submissionOpen: any  [private]
   withdrawalOpen: any  [private]
 
 computed

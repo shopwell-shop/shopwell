@@ -20,6 +20,11 @@ export interface ActiveApprovalForm {
     schema: PublishedSchema;
 }
 
+type ResubmissionForm = ActiveApprovalForm & {
+    entry: ApprovalFormEntry;
+    values: Record<string, FormValue>;
+};
+
 function formPath(entry: ApprovalFormEntry): string {
     return `/_action/approval-flow/forms/${encodeURIComponent(entry.type)}/${encodeURIComponent(entry.version)}`;
 }
@@ -65,6 +70,7 @@ export interface ApprovalDiagram extends ApprovalCanvasGraph {
 /** @private */
 export interface ApprovalDetail {
     request: ApprovalRequest;
+    canResubmitForm: boolean;
     withdrawalAction: { path: string; confirmationSnippet: string } | null;
     withdrawal: { reason: string; withdrawnAt: string | null; aggregateVersion: number } | null;
     form: Record<string, FormValue>;
@@ -201,6 +207,14 @@ export default class ApprovalFlowApiService extends ApiService {
         return this.httpClient
             .get<{ data: ApprovalFormEntry[] }>('/_action/approval-flow/forms', { headers: this.getBasicHeaders() })
             .then((response) => response.data.data);
+    }
+
+    resubmissionForm(requestId: string): Promise<ResubmissionForm> {
+        return this.httpClient
+            .get<ResubmissionForm>(`/_action/approval-flow/requests/${requestId}/resubmission-form`, {
+                headers: this.getBasicHeaders(),
+            })
+            .then((response) => response.data);
     }
 
     activeForm(entry: ApprovalFormEntry): Promise<ActiveApprovalForm> {

@@ -580,6 +580,7 @@
                     "transfers",
                     "addSigns",
                     "formSections",
+                    "canResubmitForm",
                     "withdrawalAction",
                     "withdrawal"
                 ],
@@ -720,6 +721,10 @@
                                 }
                             }
                         }
+                    },
+                    "canResubmitForm": {
+                        "type": "boolean",
+                        "description": "The current user can open a new employee form from this withdrawn request."
                     },
                     "withdrawalAction": {
                         "type": [

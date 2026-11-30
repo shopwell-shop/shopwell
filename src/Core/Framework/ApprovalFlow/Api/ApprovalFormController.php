@@ -3,6 +3,7 @@
 namespace Shopwell\Core\Framework\ApprovalFlow\Api;
 
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
+use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormResubmission;
 use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormSubmissionService;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
@@ -25,14 +26,22 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [ApiRouteScope::ID], PlatformRequest::ATTRIBUTE_ACL => ['approval_flow:submit']])]
 class ApprovalFormController
 {
-    public function __construct(private readonly ApprovalFormSubmissionService $forms)
-    {
+    public function __construct(
+        private readonly ApprovalFormSubmissionService $forms,
+        private readonly ApprovalFormResubmission $resubmission,
+    ) {
     }
 
     #[Route(path: '/api/_action/approval-flow/forms', name: 'api.action.approval_flow.form.list', methods: [Request::METHOD_GET])]
     public function list(): JsonResponse
     {
         return new JsonResponse(['data' => $this->forms->available()]);
+    }
+
+    #[Route(path: '/api/_action/approval-flow/requests/{requestId}/resubmission-form', name: 'api.action.approval_flow.form.resubmission', requirements: ['requestId' => '[0-9a-f]{32}'], defaults: [PlatformRequest::ATTRIBUTE_ACL => ['approval_flow:access', 'approval_flow:submit']], methods: [Request::METHOD_GET])]
+    public function resubmission(string $requestId, Context $context): JsonResponse
+    {
+        return new JsonResponse($this->resubmission->prepare($requestId, $context));
     }
 
     #[Route(path: '/api/_action/approval-flow/forms/{type}/{version}', name: 'api.action.approval_flow.form.active', methods: [Request::METHOD_GET])]

@@ -99,6 +99,13 @@ While a stored file is kept, the document also keeps its order version and confi
 The missing file is rendered from the current order.
 To get fresh files for an existing document, generate a new document instead of regenerating it.
 
+### Resubmitting a withdrawn employee form
+
+Applicants can start a form in a dialog within their approval list.
+From a withdrawn form's detail, the original applicant can open the same dialog under the current active binding, edit the copied answers and submit a new request.
+The personal detail exposes `canResubmitForm` and `GET /api/_action/approval-flow/requests/{requestId}/resubmission-form` prepares the editable form.
+Removed, changed or hidden fields are omitted from the initial answers.
+
 ### Withdrawing an approval request
 
 The personal request detail includes a withdrawal action when the initiator can withdraw the running request.

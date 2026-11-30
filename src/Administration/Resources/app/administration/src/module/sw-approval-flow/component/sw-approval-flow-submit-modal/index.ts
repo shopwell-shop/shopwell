@@ -9,16 +9,21 @@ import {
 } from 'src/app/service/form-control-registry';
 import { sectionRows } from 'src/app/service/form-sections';
 import type { ActiveApprovalForm, ApprovalFormEntry } from '../../service/approval-flow.api.service';
-import template from './sw-approval-flow-submit.html.twig';
-import './sw-approval-flow-submit.scss';
+import template from './sw-approval-flow-submit-modal.html.twig';
+import './sw-approval-flow-submit-modal.scss';
 
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
-    name: 'sw-approval-flow-submit',
+    name: 'sw-approval-flow-submit-modal',
+    emits: ['close'],
     template,
     inject: ['approvalFlowApiService', 'formControlRegistry'],
+    props: {
+        sourceId: { type: String, default: null },
+    },
     data() {
         return {
+            loadRevision: 0,
             entries: [] as ApprovalFormEntry[],
             entry: null as ApprovalFormEntry | null,
             form: null as ActiveApprovalForm | null,
@@ -78,12 +83,26 @@ export default Shopwell.Component.wrapComponentConfig({
         visibleFields() {
             return this.sections.flatMap((section) => section.rows.flatMap((row) => row.flatMap((column) => column.fields)));
         },
+        modalWidth(): 'm' | 'l' {
+            const properties = this.form?.schema.properties;
+            const hasDetailRows = this.visibleFields.some(({ key }) => properties?.[key].items?.properties);
+            const hasColumns = this.sections.some(({ rows }) => rows.some((columns) => columns.length > 1));
+            return hasDetailRows || hasColumns ? 'l' : 'm';
+        },
         unsupported(): string | undefined {
             return this.visibleFields.find((field) => !field.input)?.label;
         },
     },
-    created() {
-        void this.loadEntries();
+    watch: {
+        sourceId: {
+            immediate: true,
+            handler() {
+                void this.loadEntries();
+            },
+        },
+    },
+    beforeUnmount() {
+        this.loadRevision += 1;
     },
     methods: {
         fieldLabel(key: string, field: PublishedField): string {
@@ -91,24 +110,52 @@ export default Shopwell.Component.wrapComponentConfig({
             return snippet ? this.$t(snippet) : (field.title ?? key);
         },
         async loadEntries() {
+            const revision = ++this.loadRevision;
             this.loading = true;
             this.error = '';
             this.detail = '';
             this.form = null;
             this.entry = null;
             this.entries = [];
+            this.saving = false;
+            this.values = {};
+            this.uncertain = false;
             try {
-                this.entries = await this.approvalFlowApiService.availableForms();
+                if (this.sourceId) {
+                    const form = await this.approvalFlowApiService.resubmissionForm(this.sourceId);
+                    if (revision === this.loadRevision) {
+                        this.entries = [form.entry];
+                        this.entry = form.entry;
+                        this.form = form;
+                        this.values = form.values;
+                        this.submissionId = Shopwell.Utils.createId();
+                    }
+                    return;
+                }
+
+                const entries = await this.approvalFlowApiService.availableForms();
+                if (revision !== this.loadRevision) {
+                    return;
+                }
+                this.entries = entries;
                 if (this.entries.length === 1) {
                     await this.selectForm(this.entries[0].type);
                 }
-            } catch {
-                this.error = 'loadError';
+            } catch (error) {
+                if (revision === this.loadRevision) {
+                    this.error =
+                        this.sourceId && isAxiosError(error) && error.response?.status === 404
+                            ? 'resubmitUnavailable'
+                            : 'loadError';
+                }
             } finally {
-                this.loading = false;
+                if (revision === this.loadRevision) {
+                    this.loading = false;
+                }
             }
         },
         async selectForm(type: string) {
+            const revision = ++this.loadRevision;
             const entry = this.entries.find((item) => item.type === type);
             this.entry = entry ?? null;
             this.form = null;
@@ -122,13 +169,22 @@ export default Shopwell.Component.wrapComponentConfig({
 
             this.loading = true;
             try {
-                this.form = await this.approvalFlowApiService.activeForm(entry);
+                const form = await this.approvalFlowApiService.activeForm(entry);
+                if (revision !== this.loadRevision) {
+                    return;
+                }
+                this.form = form;
                 this.submissionId = Shopwell.Utils.createId();
             } catch (error) {
+                if (revision !== this.loadRevision) {
+                    return;
+                }
                 this.error =
                     isAxiosError(error) && [404, 409].includes(error.response?.status ?? 0) ? 'changed' : 'loadError';
             } finally {
-                this.loading = false;
+                if (revision === this.loadRevision) {
+                    this.loading = false;
+                }
             }
         },
         updateValue(key: string, value: unknown) {
@@ -175,6 +231,7 @@ export default Shopwell.Component.wrapComponentConfig({
                     return;
                 }
             }
+            const revision = this.loadRevision;
             this.saving = true;
             this.error = '';
             this.detail = '';
@@ -185,11 +242,22 @@ export default Shopwell.Component.wrapComponentConfig({
                     this.form.bindingId,
                     this.values,
                 );
-                await this.$router.replace({ name: 'sw.approval.flow.detail', params: { id: receipt.requestId } });
+                if (revision === this.loadRevision) {
+                    this.$emit('close');
+                    await this.$router.push({
+                        name: 'sw.approval.flow.detail',
+                        params: { id: receipt.requestId },
+                        query: { view: 'started' },
+                    });
+                }
             } catch (error) {
-                this.showSubmissionError(error);
+                if (revision === this.loadRevision) {
+                    this.showSubmissionError(error);
+                }
             } finally {
-                this.saving = false;
+                if (revision === this.loadRevision) {
+                    this.saving = false;
+                }
             }
         },
     },

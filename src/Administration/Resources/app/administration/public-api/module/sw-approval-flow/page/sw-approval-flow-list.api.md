@@ -23,6 +23,7 @@ data
   isLoading: any  [private]
   loadRevision: any  [private]
   requests: any  [private]
+  submissionOpen: any  [private]
   total: any  [private]
 
 computed

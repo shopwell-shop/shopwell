@@ -1,6 +1,16 @@
 @use "../../../../app/assets/scss/form-row";
 
 .sw-approval-flow-submit {
+    &__body {
+        min-width: 0;
+    }
+
+    &__footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--scale-size-8);
+    }
+
     &__fields {
         display: grid;
         gap: var(--scale-size-24);

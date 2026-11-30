@@ -29,6 +29,8 @@
             "notAvailable": "Not available"
         },
         "submit": {
+            "resubmit": "Edit and resubmit",
+            "resubmitUnavailable": "This request is no longer available for resubmission.",
             "title": "Start approval",
             "type": "Request type",
             "choose": "Select a request type",

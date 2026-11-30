@@ -16,6 +16,13 @@
     </template>
     <template #smart-bar-actions>
         <mt-button
+            v-if="detail?.canResubmitForm && !taskId"
+            variant="primary"
+            @click="submissionOpen = true"
+        >
+            {{ $t('sw-approval-flow.submit.resubmit') }}
+        </mt-button>
+        <mt-button
             v-if="detail?.withdrawalAction && !taskId"
             variant="secondary"
             data-testid="withdraw-request"
@@ -213,6 +220,11 @@
                 {% endblock %}
             </template>
         </sw-card-view>
+        <sw-approval-flow-submit-modal
+            v-if="submissionOpen && detail?.canResubmitForm"
+            :source-id="requestId"
+            @close="submissionOpen = false"
+        />
         <sw-approval-flow-withdraw-modal
             v-if="withdrawalOpen && detail?.withdrawalAction"
             :action="detail.withdrawalAction"

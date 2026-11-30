@@ -385,7 +385,62 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame(['cancelled'], array_column($detail['tasks'], 'status'));
     }
 
-    private function activateTransferForm(string $reviewerId): string
+    public function testResubmissionUsesTheCurrentBindingAndPreservesTheWithdrawnRequest(): void
+    {
+        $permissions = ['approval_flow:access', 'approval_flow:submit'];
+        $reviewer = TestUser::createNewTestUser(static::getContainer()->get(Connection::class), $permissions);
+        $this->activateTransferForm($reviewer->getUserId());
+        $employee = $this->getBrowser(permissions: $permissions);
+        $employee->request('GET', self::PATH);
+        $binding = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $path = self::PATH . '/submissions/' . Uuid::randomHex();
+        $values = ['amount' => 250, 'recipient' => 'Lin', 'currency' => 'CNY', 'purpose' => 'Equipment'];
+        $employee->jsonRequest('PUT', $path, ['bindingId' => $binding['bindingId'], 'values' => $values]);
+        $receipt = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $detailUrl = '/api/_action/approval-flow/requests/' . $receipt['requestId'];
+        $prepareUrl = $detailUrl . '/resubmission-form';
+        $employee->request('GET', $prepareUrl);
+        static::assertSame(404, $employee->getResponse()->getStatusCode());
+        $employee->jsonRequest('POST', $path . '/withdraw', ['reason' => 'Correct amount']);
+        static::assertSame(204, $employee->getResponse()->getStatusCode());
+
+        $this->resetBrowser();
+        $review = $this->getBrowser(authorized: false);
+        $reviewer->authorizeBrowser($review);
+        $review->request('GET', $detailUrl);
+        $detail = json_decode((string) $review->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertFalse($detail['canResubmitForm']);
+        $review->request('GET', $prepareUrl);
+        static::assertSame(404, $review->getResponse()->getStatusCode());
+
+        $newReviewer = TestUser::createNewTestUser(static::getContainer()->get(Connection::class), $permissions);
+        $this->activateTransferForm($newReviewer->getUserId(), bindingRevision: 1);
+        $employee->request('GET', $detailUrl);
+        $detail = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertTrue($detail['canResubmitForm']);
+        $employee->request('GET', $prepareUrl);
+        static::assertSame(200, $employee->getResponse()->getStatusCode());
+        $form = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertNotSame($binding['bindingId'], $form['bindingId']);
+        static::assertEquals($values, $form['values']);
+        $form['values']['amount'] = 300;
+        $newPath = self::PATH . '/submissions/' . Uuid::randomHex();
+        $employee->jsonRequest('PUT', $newPath, ['bindingId' => $form['bindingId'], 'values' => $form['values']]);
+        static::assertSame(200, $employee->getResponse()->getStatusCode());
+        $new = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertNotSame($receipt['requestId'], $new['requestId']);
+        static::assertNotSame($receipt['instanceId'], $new['instanceId']);
+        $employee->request('GET', '/api/_action/approval-flow/requests/' . $new['requestId']);
+        $submitted = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame([$newReviewer->getUserId()], array_column($submitted['tasks'], 'assigneeId'));
+        $employee->request('GET', $detailUrl);
+        $original = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame('withdrawn', $original['request']['status']);
+        static::assertSame(250, $original['form']['amount']);
+        static::assertSame('Correct amount', $original['withdrawal']['reason']);
+    }
+
+    private function activateTransferForm(string $reviewerId, int $bindingRevision = 0): string
     {
         $container = static::getContainer();
         $context = Context::createDefaultContext();
@@ -398,7 +453,7 @@ class ApprovalFormControllerTest extends TestCase
         $releases = $container->get(ApprovalReleaseService::class);
         $release = $releases->publish($draft->definitionId, 1, $releases->preview($draft, 1), $context);
         $bindings = $container->get(ApprovalBindingService::class);
-        $bindings->activateRelease('approval:transfer', '1.0.0', $release->id, 0, 0, $context);
+        $bindings->activateRelease('approval:transfer', '1.0.0', $release->id, $bindingRevision, $bindingRevision, $context);
 
         return $release->id;
     }

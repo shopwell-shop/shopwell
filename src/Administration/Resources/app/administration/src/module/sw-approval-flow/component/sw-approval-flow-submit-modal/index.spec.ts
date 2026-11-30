@@ -12,8 +12,14 @@ const schema: PublishedSchema = {
     required: ['reason', 'paid'],
 };
 
-async function openForm(publishedSchema = schema, entries = [entry]) {
+async function openForm(publishedSchema = schema, entries = [entry], sourceId?: string) {
     const service = {
+        resubmissionForm: jest.fn().mockResolvedValue({
+            bindingId: 'current-binding',
+            entry,
+            schema: publishedSchema,
+            values: { reason: 'Original', paid: false },
+        }),
         availableForms: jest.fn().mockResolvedValue(entries),
         activeForm: jest.fn().mockResolvedValue({ bindingId: 'binding', schema: publishedSchema }),
         submitForm: jest.fn().mockResolvedValue({ requestId: 'request' }),
@@ -21,14 +27,16 @@ async function openForm(publishedSchema = schema, entries = [entry]) {
     const controls = new FormControlRegistry();
     registerChoiceInputs(controls);
     registerLineItems(controls);
-    const replace = jest.fn();
-    const wrapper = mount(await wrapTestComponent('sw-approval-flow-submit', { sync: true }), {
+    const push = jest.fn();
+    const wrapper = mount(await wrapTestComponent('sw-approval-flow-submit-modal', { sync: true }), {
+        props: { sourceId },
         global: {
             provide: { approvalFlowApiService: service, formControlRegistry: controls },
-            mocks: { $router: { replace } },
+            mocks: { $router: { push } },
             stubs: {
                 'sw-boolean-select': await wrapTestComponent('sw-boolean-select', { sync: true }),
-                'sw-page': { template: '<main><slot name="smart-bar-actions"/><slot name="content"/></main>' },
+                'mt-modal-root': { template: '<div><slot/></div>' },
+                'mt-modal': { template: '<div role="dialog"><slot/><footer><slot name="footer"/></footer></div>' },
                 'mt-select': {
                     props: ['options', 'modelValue', 'label'],
                     template: `<select :aria-label="label" :value="modelValue ?? ''" @change="$emit('update:modelValue', options.find(option => String(option.value) === $event.target.value)?.value ?? null)">
@@ -36,8 +44,6 @@ async function openForm(publishedSchema = schema, entries = [entry]) {
                         <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
                     </select>`,
                 },
-                'sw-card-view': { template: '<section><slot/></section>' },
-                'mt-card': { template: '<article><slot/></article>' },
                 'mt-button': { template: '<button><slot/></button>' },
                 'mt-banner': { template: '<aside><slot/></aside>' },
                 'mt-loader': true,
@@ -56,13 +62,36 @@ async function openForm(publishedSchema = schema, entries = [entry]) {
         },
     });
     await flushPromises();
-    return { wrapper, service, replace };
+    return { wrapper, service, push };
 }
 
 describe('employee form submission', () => {
+    it('closes without submitting when the applicant cancels', async () => {
+        const { wrapper, service } = await openForm();
+        await wrapper.get('footer button:first-child').trigger('click');
+        expect(wrapper.emitted('close')).toHaveLength(1);
+        expect(service.submitForm).not.toHaveBeenCalled();
+    });
+
+    it('opens a withdrawn form for editing and submits fresh answers under the current binding', async () => {
+        const { wrapper, service } = await openForm(schema, [entry], 'withdrawn');
+        expect(wrapper.get('[role="dialog"]').attributes('width')).toBe('m');
+        expect(service.resubmissionForm).toHaveBeenCalledWith('withdrawn');
+        expect(service.availableForms).not.toHaveBeenCalled();
+        expect(wrapper.get('input').element.value).toBe('Original');
+        expect(wrapper.get('select').element.value).toBe('false');
+        await wrapper.get('input').setValue('Updated');
+        await wrapper.get('[data-testid="submit-application"]').trigger('click');
+        expect(service.submitForm).toHaveBeenCalledWith(entry, expect.any(String), 'current-binding', {
+            reason: 'Updated',
+            paid: false,
+        });
+        expect(service.submitForm.mock.calls[0]).not.toContain('withdrawn');
+    });
+
     it('requires published fields and retries an unconfirmed submission with its original id and values', async () => {
-        const { wrapper, service, replace } = await openForm();
-        const submit = wrapper.get('button');
+        const { wrapper, service, push } = await openForm();
+        const submit = wrapper.get('[data-testid="submit-application"]');
         await submit.trigger('click');
         expect(service.submitForm).not.toHaveBeenCalled();
         expect(wrapper.get('[role="alert"]').text()).toContain('Reason');
@@ -87,7 +116,11 @@ describe('employee form submission', () => {
             { reason: 'Annual leave', paid: false },
         ]);
         expect(service.submitForm.mock.calls[1]).toEqual(first);
-        expect(replace).toHaveBeenCalledWith({ name: 'sw.approval.flow.detail', params: { id: 'request' } });
+        expect(push).toHaveBeenCalledWith({
+            name: 'sw.approval.flow.detail',
+            params: { id: 'request' },
+            query: { view: 'started' },
+        });
     });
 
     it('checks each required cell, removes rows and sends the remaining expense lines in order', async () => {
@@ -105,8 +138,9 @@ describe('employee form submission', () => {
                 },
             },
         });
+        expect(wrapper.get('[role="dialog"]').attributes('width')).toBe('l');
         const add = wrapper.get('.sw-form-design-line-items-input > button');
-        const submit = wrapper.get('main > button');
+        const submit = wrapper.get('[data-testid="submit-application"]');
         await add.trigger('click');
         await wrapper.get('fieldset input').setValue('Train');
         await add.trigger('click');
@@ -126,7 +160,7 @@ describe('employee form submission', () => {
         const answer = wrapper.get('select[aria-label="Seal"]');
         await answer.setValue('false');
         await answer.setValue('');
-        await wrapper.get('button').trigger('click');
+        await wrapper.get('[data-testid="submit-application"]').trigger('click');
         expect(service.submitForm).toHaveBeenCalledWith(entry, expect.any(String), 'binding', {});
     });
 
@@ -146,7 +180,7 @@ describe('employee form submission', () => {
         expect(wrapper.find('input').exists()).toBe(false);
         await seal.setValue('true');
         await wrapper.get('select[aria-label="Original"]').setValue('false');
-        await wrapper.get('button').trigger('click');
+        await wrapper.get('[data-testid="submit-application"]').trigger('click');
         expect(wrapper.get('[role="alert"]').text()).toContain('Seal notes');
         expect(service.submitForm).not.toHaveBeenCalled();
         await wrapper.get('input').setValue('Internal copy');
@@ -157,7 +191,7 @@ describe('employee form submission', () => {
         await wrapper.get('select[aria-label="Original"]').setValue('false');
         expect(wrapper.get('input').element.value).toBe('');
         await seal.setValue('false');
-        await wrapper.get('button').trigger('click');
+        await wrapper.get('[data-testid="submit-application"]').trigger('click');
         expect(service.submitForm).toHaveBeenCalledWith(entry, expect.any(String), 'binding', { seal: false });
     });
 
@@ -182,7 +216,7 @@ describe('employee form submission', () => {
         const purpose = wrapper.get('select[aria-label="Purpose"]');
         expect(wrapper.find('input').exists()).toBe(false);
         await purpose.setValue('other');
-        await wrapper.get('button').trigger('click');
+        await wrapper.get('[data-testid="submit-application"]').trigger('click');
         expect(wrapper.get('[role="alert"]').text()).toContain('Explanation');
         expect(service.submitForm).not.toHaveBeenCalled();
         await wrapper.get('input').setValue('Travel');
@@ -191,7 +225,7 @@ describe('employee form submission', () => {
         await purpose.setValue('other');
         expect(wrapper.get('input').element.value).toBe('');
         await purpose.setValue('purchase');
-        await wrapper.get('button').trigger('click');
+        await wrapper.get('[data-testid="submit-application"]').trigger('click');
         expect(service.submitForm).toHaveBeenCalledWith(entry, expect.any(String), 'binding', { purpose: 'purchase' });
     });
 
@@ -238,9 +272,9 @@ describe('employee form submission', () => {
         service.submitForm.mockRejectedValueOnce({ isAxiosError: true, response: { status: 409 } });
         await wrapper.get('input').setValue('Leave');
         await wrapper.get('select[aria-label="Paid"]').setValue('true');
-        await wrapper.get('button').trigger('click');
+        await wrapper.get('[data-testid="submit-application"]').trigger('click');
         await flushPromises();
-        expect(wrapper.get('button').attributes('disabled')).toBeDefined();
+        expect(wrapper.get('[data-testid="submit-application"]').attributes('disabled')).toBeDefined();
         expect(service.activeForm).toHaveBeenCalledTimes(1);
         await wrapper.get('[role="alert"] button').trigger('click');
         await flushPromises();
@@ -251,7 +285,7 @@ describe('employee form submission', () => {
     it('blocks submission if a published field needs an unavailable plugin input', async () => {
         const { wrapper } = await openForm({ properties: { team: { type: 'object', 'x-shopwell-control': 'org:team' } } });
         expect(wrapper.find('aside').exists()).toBe(true);
-        expect(wrapper.get('button').attributes('disabled')).toBeDefined();
+        expect(wrapper.get('[data-testid="submit-application"]').attributes('disabled')).toBeDefined();
     });
 
     it('waits for a selection when several request types are available', async () => {

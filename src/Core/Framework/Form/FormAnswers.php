@@ -3,6 +3,7 @@
 namespace Shopwell\Core\Framework\Form;
 
 use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Util\CanonicalJson;
 
 /**
  * @internal
@@ -10,6 +11,23 @@ use Shopwell\Core\Framework\Log\Package;
 #[Package('framework')]
 final class FormAnswers
 {
+    public static function copy(string $answers, string $originalSchema, string $currentSchema): \stdClass
+    {
+        $original = self::properties(json_decode($originalSchema, flags: \JSON_THROW_ON_ERROR));
+        $current = self::properties(json_decode($currentSchema, flags: \JSON_THROW_ON_ERROR));
+        $values = new \stdClass();
+        foreach (get_object_vars(json_decode($answers, flags: \JSON_THROW_ON_ERROR)) as $key => $value) {
+            $previous = $original[$key] ?? null;
+            $field = $current[$key] ?? null;
+            // Field keys survive publication. A changed control or value contract needs a fresh answer.
+            if ($field !== null && self::fieldContract($field) === self::fieldContract($previous)) {
+                $values->$key = $value;
+            }
+        }
+
+        return self::prepare($values, $currentSchema);
+    }
+
     public static function prepare(\stdClass $answers, string $schema): \stdClass
     {
         $values = clone $answers;
@@ -35,6 +53,24 @@ final class FormAnswers
         }
 
         return $values;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function properties(\stdClass $schema): array
+    {
+        return get_object_vars($schema->properties ?? new \stdClass());
+    }
+
+    private static function fieldContract(mixed $field): string
+    {
+        if ($field instanceof \stdClass) {
+            $field = clone $field;
+            unset($field->title, $field->description, $field->{'x-shopwell-placeholder'}, $field->{'x-shopwell-label-snippet'});
+        }
+
+        return CanonicalJson::encode($field);
     }
 
     /**
