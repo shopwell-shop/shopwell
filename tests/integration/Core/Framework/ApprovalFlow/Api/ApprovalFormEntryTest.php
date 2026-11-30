@@ -13,6 +13,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormSubmissionService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
 use Shopwell\Core\Framework\Context;
+use Shopwell\Core\Framework\Form\FormSubmissionDraftStore;
 use Shopwell\Core\Framework\Form\PublishedFormRegistry;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -56,6 +57,7 @@ class ApprovalFormEntryTest extends TestCase
                 $runtime->get(ApprovalRequestService::class),
                 $kernel->get(ApprovalRequestStore::class),
                 new LockFactory(new FlockStore($directory)),
+                new FormSubmissionDraftStore($connection),
             );
             $employee = Context::createDefaultContext(new AdminApiSource(TestUser::createNewTestUser($connection)->getUserId()));
             $releases = [];

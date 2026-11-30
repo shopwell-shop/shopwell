@@ -1288,6 +1288,9 @@ Theme overrides of the notice templates should keep the link's `aria-label` and 
 Use `GET /api/_action/approval-flow/forms/{type}/{version}` to load the frozen schema and binding ID.
 Submit `bindingId` and `values` using `PUT /api/_action/approval-flow/forms/{type}/{version}/submissions/{submissionId}` with the `approval_flow:submit` privilege.
 Retries with the same values and binding return the original request and instance IDs.
+Employees can save incomplete answers using `PUT /api/_action/approval-flow/forms/{type}/{version}/drafts/{submissionId}` and resume them from My approvals → Drafts.
+Send the last saved `draftRevision` when editing or submitting a draft.
+Successful submission consumes the matching draft in the same transaction that starts approval.
 
 ### Transfer approval uses the active Approval Flow release
 

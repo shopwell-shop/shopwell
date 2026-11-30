@@ -16,27 +16,35 @@ inject
   formControlRegistry  [private]
 
 props
+  draftId?: string  default=null  [private]
   sourceId?: string  default=null  [private]
 
 emits
   close(...args: any[])  [private]
+  saved(...args: any[])  [private]
 
 data
   detail: any  [private]
+  draftRevision: any  [private]
   entries: any  [private]
   entry: any  [private]
   error: any  [private]
   form: any  [private]
   loadRevision: any  [private]
   loading: any  [private]
-  saving: any  [private]
+  retryDraft: any  [private]
+  savingAction: any  [private]
   submissionId: any  [private]
   uncertain: any  [private]
   values: any  [private]
 
 computed
   modalWidth: 'm' | 'l'  [private]
+  needsReload: boolean  [private]
   options: any  [private]
+  payload: any  [private]
+  reloadLabel: string  [private]
+  saving: boolean  [private]
   sections: any  [private]
   unsupported: string | undefined  [private]
   visibleFields: any  [private]
@@ -44,10 +52,13 @@ computed
 methods
   fieldLabel(key: string, field: PublishedField): string  [private]
   loadEntries(): Promise<any>  [private]
+  loadExistingForm(revision: number): Promise<any>  [private]
+  saveDraft(): Promise<any>  [private]
   selectForm(type: string): Promise<any>  [private]
   showSubmissionError(error: unknown): any  [private]
   submit(): Promise<any>  [private]
   updateValue(key: string, value: unknown): any  [private]
+  validateAnswers(): boolean  [private]
 
 blocks
   sw_approval_flow_submit  [private]

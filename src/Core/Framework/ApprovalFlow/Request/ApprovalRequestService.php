@@ -93,18 +93,18 @@ class ApprovalRequestService
         });
     }
 
-    private function actorJson(string $initiatorId): string
-    {
-        return json_encode(['source' => 'admin-api', 'userId' => $initiatorId, 'integrationId' => null], \JSON_THROW_ON_ERROR);
-    }
-
-    private function initiatorId(Context $context): string
+    public function initiatorId(Context $context): string
     {
         $source = $context->getSource();
-        if (!$source instanceof AdminApiSource || $source->getUserId() === null || $source->getIntegrationId() !== null) {
+        if (!$source instanceof AdminApiSource || !$source->isDirectUser()) {
             throw ApprovalFlowException::requestActorRequired();
         }
 
         return $source->getUserId();
+    }
+
+    private function actorJson(string $initiatorId): string
+    {
+        return json_encode(['source' => 'admin-api', 'userId' => $initiatorId, 'integrationId' => null], \JSON_THROW_ON_ERROR);
     }
 }

@@ -16,7 +16,7 @@ inject
   approvalFlowApiService  [private]
 
 props
-  view: ApprovalView  [private]
+  view: ListView  [private]
 
 data
   hasError: any  [private]
@@ -28,22 +28,24 @@ data
 
 computed
   columns: any  [private]
+  draftId: string | null  [private]
   limit: number  [private]
   page: number  [private]
-  requestParameters: ApprovalSearch  [private]
+  requestParameters: any  [private]
   status: ApprovalStatus | ''  [private]
   statusOptions: any  [private]
   tabs: any  [private]
   term: string  [private]
 
 methods
+  closeSubmission(): any  [private]
   date(value: string | null): string  [private]
   detailRoute(id: string): any  [private]
   loadRequests(): Promise<void>  [private]
   onPageChange(arg0: { page: number; limit: number }): void  [private]
   onSearch(value: string): void  [private]
   onStatusChange(status: ApprovalStatus | '', close: () => void): void  [private]
-  onViewChange(view: ApprovalView): void  [private]
+  onViewChange(view: ListView): void  [private]
 
 blocks
   sw_approval_flow_list  [private]

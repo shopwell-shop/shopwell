@@ -14,6 +14,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestWithdrawalEvent;
 use Shopwell\Core\Framework\Form\FormReleaseStore;
+use Shopwell\Core\Framework\Form\FormSubmissionDraftStore;
 use Shopwell\Core\Framework\Form\PublishedForm;
 use Shopwell\Core\Framework\Form\PublishedFormRegistry;
 use Symfony\Component\Config\Resource\FileResource;
@@ -39,7 +40,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $services->set('approval_flow.form_entries', ApprovalBusinessTypeRegistry::class)->args([tagged_iterator('approval_flow.form_loader'), tagged_iterator('approval_flow.form_entry_provider')]);
     $services->set(ApprovalFormSubmissionService::class)->args([
         service('approval_flow.form_entries'), service(ApprovalBindingStore::class), service(ApprovalRequestService::class),
-        service(ApprovalRequestStore::class), service('lock.factory'),
+        service(ApprovalRequestStore::class), service('lock.factory'), service(FormSubmissionDraftStore::class),
     ])->tag('kernel.event_listener', ['event' => ApprovalRequestWithdrawalEvent::class, 'method' => 'collectWithdrawal']);
     $services->set(ApprovalFormResubmission::class)->args([service('approval_flow_request.repository'), service('approval_flow.form_entries'), service(ApprovalBindingStore::class)]);
     $services->set(ApprovalFormController::class)->args([service(ApprovalFormSubmissionService::class), service(ApprovalFormResubmission::class)])->tag('controller.service_arguments');

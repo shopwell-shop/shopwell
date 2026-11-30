@@ -20,11 +20,15 @@ const request = {
 
 async function createWrapper(search = jest.fn().mockResolvedValue({ data: [request], meta: { total: 26 } })) {
     const route = reactive({ name: 'sw.approval.flow.todo', query: {} as Record<string, string> });
+    const searchDrafts = jest.fn().mockResolvedValue({
+        data: [{ id: 'draft', title: 'Purchase', updatedAt: '2026-11-24T08:00:00Z' }],
+        meta: { total: 1 },
+    });
     const push = jest.fn();
     const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-list', { sync: true }), {
         props: { view: 'todo' },
         global: {
-            provide: { approvalFlowApiService: { search }, acl: { can: () => true } },
+            provide: { approvalFlowApiService: { search, searchDrafts }, acl: { can: () => true } },
             mocks: { $route: route, $router: { push } },
             stubs: {
                 'sw-page': {
@@ -98,14 +102,26 @@ async function createWrapper(search = jest.fn().mockResolvedValue({ data: [reque
     });
     await flushPromises();
     return {
-        wrapper: wrapper as unknown as VueWrapper<ComponentPublicInstance<{ view: ApprovalView }>>,
+        wrapper: wrapper as unknown as VueWrapper<ComponentPublicInstance<{ view: ApprovalView | 'drafts' }>>,
         search,
+        searchDrafts,
         route,
         push,
     };
 }
 
 describe('personal approval list', () => {
+    it('lists private drafts separately and opens their editor from the row menu', async () => {
+        const { wrapper, search, searchDrafts, push } = await createWrapper();
+        await wrapper.setProps({ view: 'drafts' });
+        await flushPromises();
+        expect(search).toHaveBeenCalledTimes(1);
+        expect(searchDrafts).toHaveBeenCalledWith({ limit: 25, offset: 0 });
+        expect(wrapper.text()).toContain('Purchase');
+        await wrapper.get('[data-action="view"]').trigger('click');
+        expect(push).toHaveBeenCalledWith({ name: 'sw.approval.flow.drafts', query: { draft: 'draft' } });
+    });
+
     it('loads the selected inbox and links readable summaries to their details', async () => {
         const { wrapper, search } = await createWrapper();
 

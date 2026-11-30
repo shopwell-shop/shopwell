@@ -42,5 +42,21 @@ class Migration1795752000CreateFormDesignTables extends MigrationStep
                 CONSTRAINT `fk.form_release.draft` FOREIGN KEY (`draft_id`) REFERENCES `form_draft` (`id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         SQL);
+
+        $connection->executeStatement(<<<'SQL'
+            CREATE TABLE IF NOT EXISTS `form_submission_draft` (
+                `id` BINARY(16) NOT NULL,
+                `owner_id` BINARY(16) NOT NULL,
+                `form_key` VARCHAR(255) NOT NULL,
+                `version_id` BINARY(16) NOT NULL,
+                `title` VARCHAR(255) NOT NULL,
+                `answers` LONGTEXT NOT NULL,
+                `revision` INT UNSIGNED NOT NULL,
+                `updated_at` DATETIME(3) NOT NULL,
+                PRIMARY KEY (`id`),
+                KEY `idx.form_submission_draft.owner_updated` (`owner_id`, `updated_at`),
+                CONSTRAINT `fk.form_submission_draft.owner` FOREIGN KEY (`owner_id`) REFERENCES `user` (`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        SQL);
     }
 }

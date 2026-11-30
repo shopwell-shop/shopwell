@@ -50,7 +50,9 @@ describe('approval flow queries', () => {
 
         expect(await service.availableForms()).toEqual([entry]);
         expect(await service.activeForm(entry)).toEqual(active);
-        expect(await service.submitForm(entry, 'submission', active.bindingId, { amount: 1250 })).toEqual(receipt);
+        expect(
+            await service.submitForm(entry, 'submission', { bindingId: active.bindingId, values: { amount: 1250 } }),
+        ).toEqual(receipt);
         const path = '/_action/approval-flow/forms/approval%3Atransfer/1.0.0';
         const config = { headers: service.getBasicHeaders() };
         expect(get).toHaveBeenLastCalledWith(path, config);

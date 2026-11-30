@@ -20,6 +20,19 @@ export interface ActiveApprovalForm {
     schema: PublishedSchema;
 }
 
+/** @private */
+export interface SubmissionDraft {
+    id: string;
+    title: string;
+    updatedAt: string;
+}
+
+type SubmissionPayload = {
+    bindingId: string;
+    values: Record<string, unknown>;
+    draftRevision?: number;
+};
+
 type ResubmissionForm = ActiveApprovalForm & {
     entry: ApprovalFormEntry;
     values: Record<string, FormValue>;
@@ -217,22 +230,42 @@ export default class ApprovalFlowApiService extends ApiService {
             .then((response) => response.data);
     }
 
+    searchDrafts(params: Pick<ApprovalSearch, 'limit' | 'offset' | 'term'>) {
+        return this.httpClient
+            .get<{ data: SubmissionDraft[]; meta: { total: number } }>('/_action/approval-flow/form-drafts', {
+                params,
+                headers: this.getBasicHeaders(),
+            })
+            .then((response) => response.data);
+    }
+
+    resumeDraft(id: string) {
+        return this.httpClient
+            .get<
+                ResubmissionForm & { revision: number }
+            >(`/_action/approval-flow/form-drafts/${id}`, { headers: this.getBasicHeaders() })
+            .then((response) => response.data);
+    }
+
+    saveDraft(entry: ApprovalFormEntry, id: string, payload: SubmissionPayload) {
+        return this.httpClient
+            .put<{
+                revision: number;
+            }>(`${formPath(entry)}/drafts/${id}`, payload, { headers: this.getBasicHeaders() })
+            .then((response) => response.data);
+    }
+
     activeForm(entry: ApprovalFormEntry): Promise<ActiveApprovalForm> {
         return this.httpClient
             .get<ActiveApprovalForm>(formPath(entry), { headers: this.getBasicHeaders() })
             .then((response) => response.data);
     }
 
-    submitForm(
-        entry: ApprovalFormEntry,
-        submissionId: string,
-        bindingId: string,
-        values: Record<string, unknown>,
-    ): Promise<{ requestId: string }> {
+    submitForm(entry: ApprovalFormEntry, submissionId: string, payload: SubmissionPayload): Promise<{ requestId: string }> {
         return this.httpClient
             .put<{
                 requestId: string;
-            }>(`${formPath(entry)}/submissions/${submissionId}`, { bindingId, values }, { headers: this.getBasicHeaders() })
+            }>(`${formPath(entry)}/submissions/${submissionId}`, payload, { headers: this.getBasicHeaders() })
             .then((response) => response.data);
     }
 

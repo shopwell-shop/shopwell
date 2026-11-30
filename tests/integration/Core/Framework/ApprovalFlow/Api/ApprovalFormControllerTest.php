@@ -266,6 +266,70 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame([['id' => 'reason', 'title' => 'Leave reason', 'fields' => ['category']]], $assigned['formSections']);
     }
 
+    public function testPersonalDraftIsPrivateAndConsumedOnlyBySuccessfulSubmission(): void
+    {
+        $connection = static::getContainer()->get(Connection::class);
+        $otherUser = TestUser::createNewTestUser($connection, ['approval_flow:submit']);
+        $this->activateTransferForm($otherUser->getUserId());
+        $employee = $this->getBrowser(permissions: ['approval_flow:submit']);
+        $employee->request('GET', self::PATH);
+        $binding = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $id = Uuid::randomHex();
+        $list = '/api/_action/approval-flow/form-drafts';
+        $save = self::PATH . '/drafts/' . $id;
+        $submit = self::PATH . '/submissions/' . $id;
+        $partial = ['bindingId' => $binding['bindingId'], 'values' => ['recipient' => 'Lin']];
+        $employee->jsonRequest('PUT', $save, $partial);
+        static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
+        $employee->jsonRequest('PUT', $save, $partial);
+        static::assertJsonStringEqualsJsonString('{"revision":1}', (string) $employee->getResponse()->getContent());
+        $employee->request('GET', $list . '?term=Transfer');
+        $page = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame([$id], array_column($page['data'], 'id'));
+        static::assertSame(1, $page['meta']['total']);
+        static::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM approval_flow_instance'));
+        $employee->jsonRequest('PUT', $submit, $partial + ['draftRevision' => 1]);
+        static::assertSame(422, $employee->getResponse()->getStatusCode());
+
+        $this->resetBrowser();
+        $other = $this->getBrowser(authorized: false);
+        $otherUser->authorizeBrowser($other);
+        $other->request('GET', $list);
+        static::assertJsonStringEqualsJsonString('{"data":[],"meta":{"total":0}}', (string) $other->getResponse()->getContent());
+        $other->request('GET', $list . '/' . $id);
+        static::assertSame(404, $other->getResponse()->getStatusCode());
+        $other->jsonRequest('PUT', $save, $partial + ['draftRevision' => 1]);
+        static::assertSame(409, $other->getResponse()->getStatusCode());
+
+        $full = $partial;
+        $full['values'] += ['amount' => 1250, 'currency' => 'CNY', 'purpose' => 'Equipment'];
+        $other->jsonRequest('PUT', $submit, $full);
+        static::assertSame(409, $other->getResponse()->getStatusCode());
+        $employee->jsonRequest('PUT', $save, $full + ['draftRevision' => 1]);
+        static::assertJsonStringEqualsJsonString('{"revision":2}', (string) $employee->getResponse()->getContent());
+        $employee->jsonRequest('PUT', $save, $partial + ['draftRevision' => 1]);
+        static::assertSame(409, $employee->getResponse()->getStatusCode());
+        $employee->jsonRequest('PUT', $submit, $full + ['draftRevision' => 1]);
+        static::assertSame(409, $employee->getResponse()->getStatusCode());
+
+        $this->activateTransferForm($otherUser->getUserId(), bindingRevision: 1);
+        $employee->request('GET', $list . '/' . $id);
+        $draft = json_decode((string) $employee->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertNotSame($full['bindingId'], $draft['bindingId']);
+        static::assertEquals($full['values'], $draft['values']);
+        $complete = ['bindingId' => $draft['bindingId'], 'values' => $draft['values'], 'draftRevision' => $draft['revision']];
+        $employee->jsonRequest('PUT', $submit, $complete);
+        static::assertSame(200, $employee->getResponse()->getStatusCode(), (string) $employee->getResponse()->getContent());
+        $receipt = (string) $employee->getResponse()->getContent();
+        $employee->jsonRequest('PUT', $submit, $complete);
+        static::assertJsonStringEqualsJsonString($receipt, (string) $employee->getResponse()->getContent());
+        $employee->jsonRequest('PUT', $save, $partial);
+        static::assertSame(409, $employee->getResponse()->getStatusCode());
+        $employee->request('GET', $list . '/' . $id);
+        static::assertSame(404, $employee->getResponse()->getStatusCode());
+        static::assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM approval_flow_task'));
+    }
+
     public function testEmployeeSubmitsOnceAndTheAssignedReviewerCompletesTheForm(): void
     {
         $container = static::getContainer();

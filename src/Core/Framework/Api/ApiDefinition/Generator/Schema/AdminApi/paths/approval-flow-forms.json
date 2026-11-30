@@ -189,6 +189,12 @@
                                         "description": "Submit the source cells of a calculated column. The server derives its value from the bound form version.",
                                         "type": "object",
                                         "additionalProperties": true
+                                    },
+                                    "draftRevision": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "default": 0,
+                                        "description": "Revision read from the personal draft. Omit for a new application."
                                     }
                                 }
                             }
@@ -381,6 +387,285 @@
                                         "values": {
                                             "type": "object",
                                             "additionalProperties": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing privilege."
+                    },
+                    "404": {
+                        "description": "No available form for this request and user."
+                    }
+                }
+            }
+        },
+        "/_action/approval-flow/forms/{type}/{version}/drafts/{submissionId}": {
+            "put": {
+                "operationId": "saveApprovalFormDraft",
+                "tags": [
+                    "Approval Flow"
+                ],
+                "summary": "Save unfinished answers in a private draft",
+                "description": "Requires approval_flow:submit and a signed-in employee.",
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "version",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "submissionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "bindingId",
+                                    "values"
+                                ],
+                                "properties": {
+                                    "bindingId": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{32}$"
+                                    },
+                                    "values": {
+                                        "description": "Submit the source cells of a calculated column. The server derives its value from the bound form version.",
+                                        "type": "object",
+                                        "additionalProperties": true
+                                    },
+                                    "draftRevision": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "default": 0,
+                                        "description": "Revision read from the personal draft. Omit for a new application."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Saved revision.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "revision"
+                                    ],
+                                    "properties": {
+                                        "revision": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing privilege or employee identity."
+                    },
+                    "409": {
+                        "description": "Stale draft revision or submission already completed."
+                    },
+                    "422": {
+                        "description": "Invalid form entry or payload."
+                    }
+                }
+            }
+        },
+        "/_action/approval-flow/form-drafts": {
+            "get": {
+                "operationId": "listApprovalFormDrafts",
+                "tags": [
+                    "Approval Flow"
+                ],
+                "summary": "List the current employee’s drafts",
+                "description": "Requires approval_flow:submit and a signed-in employee.",
+                "parameters": [
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "name": "offset",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "term",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Drafts ordered by most recent edit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": [
+                                                    "id",
+                                                    "title",
+                                                    "updatedAt"
+                                                ],
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string"
+                                                    },
+                                                    "title": {
+                                                        "type": "string"
+                                                    },
+                                                    "updatedAt": {
+                                                        "type": "string",
+                                                        "format": "date-time"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "required": [
+                                                "total"
+                                            ],
+                                            "properties": {
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing privilege or employee identity."
+                    }
+                }
+            }
+        },
+        "/_action/approval-flow/form-drafts/{id}": {
+            "get": {
+                "operationId": "resumeApprovalFormDraft",
+                "tags": [
+                    "Approval Flow"
+                ],
+                "summary": "Resume a private draft against the currently active form",
+                "description": "Requires approval_flow:submit and a signed-in employee.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Current form and editable initial values.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "entry",
+                                        "bindingId",
+                                        "schema",
+                                        "values",
+                                        "revision"
+                                    ],
+                                    "properties": {
+                                        "entry": {
+                                            "type": "object",
+                                            "required": [
+                                                "type",
+                                                "version",
+                                                "label",
+                                                "labelSnippet"
+                                            ],
+                                            "properties": {
+                                                "type": {
+                                                    "type": "string"
+                                                },
+                                                "version": {
+                                                    "type": "string"
+                                                },
+                                                "label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "labelSnippet": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        "bindingId": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{32}$"
+                                        },
+                                        "schema": {
+                                            "type": "object"
+                                        },
+                                        "values": {
+                                            "type": "object",
+                                            "additionalProperties": true
+                                        },
+                                        "revision": {
+                                            "type": "integer",
+                                            "minimum": 1
                                         }
                                     }
                                 }

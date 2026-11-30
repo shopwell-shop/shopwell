@@ -15,10 +15,11 @@ import './sw-approval-flow-submit-modal.scss';
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
     name: 'sw-approval-flow-submit-modal',
-    emits: ['close'],
+    emits: ['close', 'saved'],
     template,
     inject: ['approvalFlowApiService', 'formControlRegistry'],
     props: {
+        draftId: { type: String, default: null },
         sourceId: { type: String, default: null },
     },
     data() {
@@ -30,7 +31,9 @@ export default Shopwell.Component.wrapComponentConfig({
             values: {} as Record<string, unknown>,
             submissionId: '',
             loading: true,
-            saving: false,
+            savingAction: null as 'draft' | 'submit' | null,
+            draftRevision: 0,
+            retryDraft: false,
             uncertain: false,
             error: '',
             detail: '',
@@ -83,6 +86,24 @@ export default Shopwell.Component.wrapComponentConfig({
         visibleFields() {
             return this.sections.flatMap((section) => section.rows.flatMap((row) => row.flatMap((column) => column.fields)));
         },
+        saving(): boolean {
+            return this.savingAction !== null;
+        },
+        reloadLabel(): string {
+            if (this.error === 'loadError') {
+                return 'sw-approval-flow.general.retry';
+            }
+            return this.draftId ? 'sw-approval-flow.submit.reopen' : 'sw-approval-flow.submit.reload';
+        },
+        needsReload(): boolean {
+            return this.error === 'draftConflict' || this.error === 'changed';
+        },
+        payload() {
+            if (!this.form) {
+                return null;
+            }
+            return { bindingId: this.form.bindingId, values: this.values, draftRevision: this.draftRevision };
+        },
         modalWidth(): 'm' | 'l' {
             const properties = this.form?.schema.properties;
             const hasDetailRows = this.visibleFields.some(({ key }) => properties?.[key].items?.properties);
@@ -94,6 +115,9 @@ export default Shopwell.Component.wrapComponentConfig({
         },
     },
     watch: {
+        draftId() {
+            void this.loadEntries();
+        },
         sourceId: {
             immediate: true,
             handler() {
@@ -117,19 +141,14 @@ export default Shopwell.Component.wrapComponentConfig({
             this.form = null;
             this.entry = null;
             this.entries = [];
-            this.saving = false;
+            this.savingAction = null;
+            this.draftRevision = 0;
+            this.retryDraft = false;
             this.values = {};
             this.uncertain = false;
             try {
-                if (this.sourceId) {
-                    const form = await this.approvalFlowApiService.resubmissionForm(this.sourceId);
-                    if (revision === this.loadRevision) {
-                        this.entries = [form.entry];
-                        this.entry = form.entry;
-                        this.form = form;
-                        this.values = form.values;
-                        this.submissionId = Shopwell.Utils.createId();
-                    }
+                if (this.draftId || this.sourceId) {
+                    await this.loadExistingForm(revision);
                     return;
                 }
 
@@ -152,6 +171,19 @@ export default Shopwell.Component.wrapComponentConfig({
                 if (revision === this.loadRevision) {
                     this.loading = false;
                 }
+            }
+        },
+        async loadExistingForm(revision: number) {
+            const form = this.draftId
+                ? await this.approvalFlowApiService.resumeDraft(this.draftId)
+                : await this.approvalFlowApiService.resubmissionForm(this.sourceId);
+            if (revision === this.loadRevision) {
+                this.entries = [form.entry];
+                this.entry = form.entry;
+                this.form = form;
+                this.values = form.values;
+                this.draftRevision = 'revision' in form ? Number(form.revision) : 0;
+                this.submissionId = this.draftId ?? Shopwell.Utils.createId();
             }
         },
         async selectForm(type: string) {
@@ -202,46 +234,83 @@ export default Shopwell.Component.wrapComponentConfig({
             this.detail = '';
         },
         showSubmissionError(error: unknown) {
-            const response = isAxiosError<{ errors?: { detail?: string }[] }>(error) ? error.response : undefined;
+            const response = isAxiosError<{ errors?: { detail?: string; code?: string }[] }>(error)
+                ? error.response
+                : undefined;
+            const issue = response?.data?.errors?.[0];
             this.uncertain = !response || response.status >= 500;
             if (this.uncertain) {
                 this.error = 'retrySubmission';
+            } else if (issue?.code === 'FORM__REVISION_CONFLICT') {
+                this.error = 'draftConflict';
             } else if (response?.status === 409 || response?.status === 404) {
                 this.error = 'changed';
             } else {
                 this.error = 'invalid';
-                this.detail = response?.data?.errors?.[0]?.detail ?? '';
+                this.detail = issue?.detail ?? '';
             }
         },
-        async submit() {
-            if (!this.form || !this.entry || this.saving || this.unsupported || this.error === 'changed') {
+        async saveDraft() {
+            if (!this.payload || !this.entry || this.saving || this.uncertain || this.error === 'draftConflict') {
                 return;
             }
+            const revision = this.loadRevision;
+            this.savingAction = 'draft';
+            this.error = '';
+            this.detail = '';
+            try {
+                await this.approvalFlowApiService.saveDraft(this.entry, this.submissionId, this.payload);
+                if (revision !== this.loadRevision) {
+                    return;
+                }
+                this.$emit('saved');
+                this.$emit('close');
+                if (this.$route.name !== 'sw.approval.flow.drafts') {
+                    await this.$router.push({ name: 'sw.approval.flow.drafts' });
+                }
+            } catch (error) {
+                if (revision !== this.loadRevision) {
+                    return;
+                }
+                const status = isAxiosError(error) ? error.response?.status : undefined;
+                this.retryDraft = !status || status >= 500;
+                this.error = status === 409 ? 'draftConflict' : 'draftSaveError';
+            } finally {
+                if (revision === this.loadRevision) {
+                    this.savingAction = null;
+                }
+            }
+        },
+        validateAnswers(): boolean {
             const missing = this.visibleFields.filter((field) => field.required && !Object.hasOwn(this.values, field.key));
             if (missing.length) {
                 this.error = 'required';
                 this.detail = missing.map((field) => field.label).join(', ');
-                return;
+                return false;
             }
             for (const field of this.visibleFields) {
                 const issue = field.input?.getError?.(this.values[field.key]);
                 if (issue) {
                     this.error = 'invalid';
                     this.detail = this.$t(issue.snippet, issue.params);
-                    return;
+                    return false;
                 }
             }
+            return true;
+        },
+        async submit() {
+            if (!this.payload || !this.entry || this.saving || this.unsupported || this.retryDraft || this.needsReload) {
+                return;
+            }
+            if (!this.validateAnswers()) {
+                return;
+            }
             const revision = this.loadRevision;
-            this.saving = true;
+            this.savingAction = 'submit';
             this.error = '';
             this.detail = '';
             try {
-                const receipt = await this.approvalFlowApiService.submitForm(
-                    this.entry,
-                    this.submissionId,
-                    this.form.bindingId,
-                    this.values,
-                );
+                const receipt = await this.approvalFlowApiService.submitForm(this.entry, this.submissionId, this.payload);
                 if (revision === this.loadRevision) {
                     this.$emit('close');
                     await this.$router.push({
@@ -256,7 +325,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 }
             } finally {
                 if (revision === this.loadRevision) {
-                    this.saving = false;
+                    this.savingAction = null;
                 }
             }
         },

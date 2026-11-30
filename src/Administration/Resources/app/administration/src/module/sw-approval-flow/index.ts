@@ -239,6 +239,12 @@ Shopwell.Module.register('sw-approval-flow', {
             redirect: { name: 'sw.approval.flow.started', query: { create: 'true' } },
             meta: { privilege: 'approval_flow.creator', parentPath: 'sw.approval.flow.todo' },
         },
+        drafts: {
+            component: 'sw-approval-flow-list',
+            path: 'drafts',
+            props: { default: { view: 'drafts' } },
+            meta: { privilege: 'approval_flow.creator', parentPath: 'sw.approval.flow.todo' },
+        },
         started: {
             component: 'sw-approval-flow-list',
             path: 'started',

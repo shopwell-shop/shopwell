@@ -1,8 +1,15 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
-import type { ApprovalRequest, ApprovalSearch, ApprovalStatus, ApprovalView } from '../../service/approval-flow.api.service';
+import type {
+    ApprovalRequest,
+    ApprovalStatus,
+    ApprovalView,
+    SubmissionDraft,
+} from '../../service/approval-flow.api.service';
 import template from './sw-approval-flow-list.html.twig';
 import './sw-approval-flow-list.scss';
+
+type ListView = ApprovalView | 'drafts';
 
 const statuses: ApprovalStatus[] = [
     'draft',
@@ -27,12 +34,12 @@ export default Shopwell.Component.wrapComponentConfig({
     template,
     inject: ['approvalFlowApiService', 'acl'],
     props: {
-        view: { type: String as PropType<ApprovalView>, required: true },
+        view: { type: String as PropType<ListView>, required: true },
     },
     data() {
         return {
             submissionOpen: false,
-            requests: [] as ApprovalRequest[],
+            requests: [] as (ApprovalRequest | SubmissionDraft)[],
             total: 0,
             isLoading: false,
             hasError: false,
@@ -55,7 +62,11 @@ export default Shopwell.Component.wrapComponentConfig({
         term(): string {
             return typeof this.$route.query.term === 'string' ? this.$route.query.term.trim() : '';
         },
-        requestParameters(): ApprovalSearch {
+        draftId(): string | null {
+            const id = this.$route.query.draft;
+            return this.view === 'drafts' && typeof id === 'string' ? id : null;
+        },
+        requestParameters() {
             return {
                 view: this.view,
                 limit: this.limit,
@@ -65,7 +76,11 @@ export default Shopwell.Component.wrapComponentConfig({
             };
         },
         tabs() {
-            return (['todo', 'done', 'started'] as const).map((view) => ({
+            const views: ListView[] = ['todo', 'done', 'started'];
+            if (this.acl.can('approval_flow.creator')) {
+                views.push('drafts');
+            }
+            return views.map((view) => ({
                 name: view,
                 label: this.$t(`sw-approval-flow.views.${view}`),
             }));
@@ -77,12 +92,18 @@ export default Shopwell.Component.wrapComponentConfig({
             ];
         },
         columns() {
-            const labels = {
-                title: this.$t('sw-approval-flow.list.request'),
-                initiatorName: this.$t('sw-approval-flow.list.initiator'),
-                status: this.$t('sw-approval-flow.list.status'),
-                createdAt: this.$t('sw-approval-flow.list.createdAt'),
-            };
+            const labels: Record<string, string> =
+                this.view === 'drafts'
+                    ? {
+                          title: this.$t('sw-approval-flow.list.request'),
+                          updatedAt: this.$t('sw-approval-flow.list.updatedAt'),
+                      }
+                    : {
+                          title: this.$t('sw-approval-flow.list.request'),
+                          initiatorName: this.$t('sw-approval-flow.list.initiator'),
+                          status: this.$t('sw-approval-flow.list.status'),
+                          createdAt: this.$t('sw-approval-flow.list.createdAt'),
+                      };
 
             return Object.entries(labels).map(([property, label], position) => ({
                 property,
@@ -121,7 +142,11 @@ export default Shopwell.Component.wrapComponentConfig({
             this.hasError = false;
             this.requests = [];
             try {
-                const result = await this.approvalFlowApiService.search(this.requestParameters);
+                const { view, limit, offset, term, status } = this.requestParameters;
+                const result =
+                    view === 'drafts'
+                        ? await this.approvalFlowApiService.searchDrafts({ limit, offset, term })
+                        : await this.approvalFlowApiService.search({ view, limit, offset, term, status });
                 if (revision !== this.loadRevision) {
                     return;
                 }
@@ -138,7 +163,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 }
             }
         },
-        onViewChange(view: ApprovalView): void {
+        onViewChange(view: ListView): void {
             void this.$router.push({
                 name: `sw.approval.flow.${view}`,
                 query: { limit: String(this.limit), ...(this.term ? { term: this.term } : {}) },
@@ -172,7 +197,16 @@ export default Shopwell.Component.wrapComponentConfig({
                 query: { ...this.$route.query, page: String(page), limit: String(limit) },
             });
         },
+        closeSubmission() {
+            this.submissionOpen = false;
+            if (this.draftId) {
+                void this.$router.replace({ query: { ...this.$route.query, draft: undefined } });
+            }
+        },
         detailRoute(id: string) {
+            if (this.view === 'drafts') {
+                return { name: 'sw.approval.flow.drafts', query: { ...this.$route.query, draft: id } };
+            }
             return { name: 'sw.approval.flow.detail', params: { id }, query: { ...this.$route.query, view: this.view } };
         },
         date(value: string | null): string {

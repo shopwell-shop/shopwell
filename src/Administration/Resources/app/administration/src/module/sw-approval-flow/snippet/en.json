@@ -42,12 +42,18 @@
             "retrySubmission": "The submission could not be confirmed. Retry to check its result.",
             "required": "Complete the required fields.",
             "unsupported": "The input for “{field}” is unavailable. Contact your administrator.",
-            "invalid": "Could not submit the request. Review the form and try again."
+            "invalid": "Could not submit the request. Review the form and try again.",
+            "saveDraft": "Save draft",
+            "retryDraft": "Retry save",
+            "draftConflict": "This draft has changed. Open the latest draft to continue.",
+            "draftSaveError": "Could not confirm the save. Try saving again.",
+            "reopen": "Reopen draft"
         },
         "views": {
             "todo": "Pending",
             "done": "Reviewed",
-            "started": "My requests"
+            "started": "My requests",
+            "drafts": "Drafts"
         },
         "list": {
             "title": "My approvals",
@@ -59,7 +65,9 @@
             "filters": "Filters",
             "actions": "Actions",
             "allStatuses": "All statuses",
-            "loadError": "Approvals could not be loaded. Please try again."
+            "loadError": "Approvals could not be loaded. Please try again.",
+            "updatedAt": "Last edited",
+            "resume": "Continue editing"
         },
         "status": {
             "draft": "Draft",
@@ -89,7 +97,8 @@
             "todo": "No pending approvals",
             "done": "No completed reviews",
             "started": "No requests submitted",
-            "filtered": "No requests match these filters"
+            "filtered": "No requests match these filters",
+            "drafts": "No saved drafts"
         },
         "withdraw": {
             "action": "Withdraw request",

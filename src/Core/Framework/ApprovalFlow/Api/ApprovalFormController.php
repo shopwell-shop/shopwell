@@ -38,6 +38,33 @@ class ApprovalFormController
         return new JsonResponse(['data' => $this->forms->available()]);
     }
 
+    #[Route(path: '/api/_action/approval-flow/form-drafts', name: 'api.action.approval_flow.form_draft.list', methods: [Request::METHOD_GET])]
+    public function drafts(Request $request, Context $context): JsonResponse
+    {
+        $limit = $request->query->getInt('limit', 25);
+        $offset = $request->query->getInt('offset', 0);
+        if ($limit < 1 || $limit > 100 || $offset < 0) {
+            throw ApprovalFlowException::invalidRequestQuery('Limit must be between 1 and 100 and offset must be nonnegative.');
+        }
+
+        return new JsonResponse($this->forms->drafts($context, trim($request->query->getString('term')), $limit, $offset));
+    }
+
+    #[Route(path: '/api/_action/approval-flow/form-drafts/{id}', name: 'api.action.approval_flow.form_draft.resume', requirements: ['id' => '[0-9a-f]{32}'], methods: [Request::METHOD_GET])]
+    public function resumeDraft(string $id, Context $context): JsonResponse
+    {
+        return new JsonResponse($this->forms->resumeDraft($id, $context));
+    }
+
+    #[Route(path: '/api/_action/approval-flow/forms/{type}/{version}/drafts/{submissionId}', name: 'api.action.approval_flow.form_draft.save', requirements: ['submissionId' => '[0-9a-f]{32}'], methods: [Request::METHOD_PUT])]
+    public function saveDraft(string $type, string $version, string $submissionId, Request $request, Context $context): JsonResponse
+    {
+        $payload = $this->formPayload($request);
+        $revision = $this->forms->saveDraft($type, $version, $payload['bindingId'], $submissionId, $payload['values'], $payload['draftRevision'], $context);
+
+        return new JsonResponse(['revision' => $revision]);
+    }
+
     #[Route(path: '/api/_action/approval-flow/requests/{requestId}/resubmission-form', name: 'api.action.approval_flow.form.resubmission', requirements: ['requestId' => '[0-9a-f]{32}'], defaults: [PlatformRequest::ATTRIBUTE_ACL => ['approval_flow:access', 'approval_flow:submit']], methods: [Request::METHOD_GET])]
     public function resubmission(string $requestId, Context $context): JsonResponse
     {
@@ -71,6 +98,17 @@ class ApprovalFormController
     #[Route(path: '/api/_action/approval-flow/forms/{type}/{version}/submissions/{submissionId}', name: 'api.action.approval_flow.form.submit', requirements: ['submissionId' => '[0-9a-f]{32}'], methods: [Request::METHOD_PUT])]
     public function submit(string $type, string $version, string $submissionId, Request $request, Context $context): JsonResponse
     {
+        $payload = $this->formPayload($request);
+        $submission = $this->forms->submit($type, $version, $payload['bindingId'], $submissionId, $payload['values'], $context, $payload['draftRevision']);
+
+        return new JsonResponse(['requestId' => $submission->getId(), 'instanceId' => $submission->getInstanceId()]);
+    }
+
+    /**
+     * @return array{bindingId: string, values: \stdClass, draftRevision: int}
+     */
+    private function formPayload(Request $request): array
+    {
         // Preserve nested JSON objects and lists, including empty ones.
         $payload = json_decode($request->getContent());
         if (!$payload instanceof \stdClass || !\is_string($payload->bindingId ?? null) || !Uuid::isValid($payload->bindingId)) {
@@ -79,8 +117,11 @@ class ApprovalFormController
         if (!($payload->values ?? null) instanceof \stdClass) {
             throw ApprovalFlowException::invalidRequestForm('/values', 'An object of form values is required.');
         }
-        $submission = $this->forms->submit($type, $version, $payload->bindingId, $submissionId, $payload->values, $context);
+        $payload->draftRevision ??= 0;
+        if (!\is_int($payload->draftRevision) || $payload->draftRevision < 0) {
+            throw ApprovalFlowException::invalidRequestForm('/draftRevision', 'A nonnegative draft revision is required.');
+        }
 
-        return new JsonResponse(['requestId' => $submission->getId(), 'instanceId' => $submission->getInstanceId()]);
+        return ['bindingId' => $payload->bindingId, 'values' => $payload->values, 'draftRevision' => $payload->draftRevision];
     }
 }

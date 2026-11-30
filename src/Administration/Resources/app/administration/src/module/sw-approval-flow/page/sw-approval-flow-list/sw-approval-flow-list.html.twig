@@ -40,6 +40,7 @@
             <div class="sw-approval-flow-list__toolbar">
                 <div class="sw-approval-flow-list__tabs">
                     <mt-tabs
+                        position-identifier="sw-approval-flow-list-tabs"
                         :items="tabs"
                         :aria-label="$t('sw-approval-flow.list.title')"
                         :default-item="view"
@@ -47,7 +48,7 @@
                     />
                 </div>
                 <mt-popover
-                    v-if="view !== 'todo' || status"
+                    v-if="view !== 'drafts' && (view !== 'todo' || status)"
                     :title="$t('sw-approval-flow.list.status')"
                     width="small"
                 >
@@ -89,7 +90,7 @@
                 :disable-edit="true"
                 :disable-delete="true"
                 :disable-settings-table="true"
-                :additional-context-buttons="[{ key: 'view', label: $t('global.default.view') }]"
+                :additional-context-buttons="[{ key: 'view', label: $t(view === 'drafts' ? 'sw-approval-flow.list.resume' : 'global.default.view') }]"
                 :show-outlines="false"
                 :enable-outline-framing="false"
                 :current-page="page"
@@ -118,6 +119,9 @@
                         :status="data.status"
                         :outcome="data.outcome"
                     />
+                </template>
+                <template #column-updatedAt="{ data }">
+                    {{ date(data.updatedAt) }}
                 </template>
                 <template #column-createdAt="{ data }">
                     {{ date(data.createdAt) }}
@@ -149,8 +153,10 @@
         </div>
         {% endblock %}
         <sw-approval-flow-submit-modal
-            v-if="submissionOpen && acl.can('approval_flow.creator')"
-            @close="submissionOpen = false"
+            v-if="(submissionOpen || draftId) && acl.can('approval_flow.creator')"
+            :draft-id="draftId"
+            @saved="view === 'drafts' && loadRequests()"
+            @close="closeSubmission"
         />
     </template>
 </sw-page>

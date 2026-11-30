@@ -12,6 +12,7 @@ use Shopwell\Core\Framework\Form\Design\FormDesignStore;
 use Shopwell\Core\Framework\Form\Design\FormDraftDefinition;
 use Shopwell\Core\Framework\Form\Design\LineItemsFormControl;
 use Shopwell\Core\Framework\Form\FormReleaseStore;
+use Shopwell\Core\Framework\Form\FormSubmissionDraftStore;
 use Shopwell\Core\Framework\Form\PublishedFormRegistry;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
@@ -49,6 +50,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(FormDesignCatalog::class)->args([tagged_iterator('shopwell.form.template', 'label'), tagged_iterator('shopwell.form.control')]);
     $services->set(FormDesignCompiler::class)->args([service(FormDesignCatalog::class)]);
     $services->set(FormReleaseStore::class)->args([service(Connection::class)]);
+    $services->set(FormSubmissionDraftStore::class)->args([service(Connection::class)]);
     $services->set(FormDesignStore::class)->args([service(Connection::class), service(FormDesignCompiler::class), service(FormReleaseStore::class)]);
     $services->set(FormDesignController::class)->args([service(FormDesignCatalog::class), service(FormDesignStore::class)])->tag('controller.service_arguments');
     $services->set(PublishedFormRegistry::class)->args([tagged_iterator('shopwell.form.release'), service(FormReleaseStore::class)]);

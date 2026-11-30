@@ -13,6 +13,11 @@ final class FormAnswers
 {
     public static function copy(string $answers, string $originalSchema, string $currentSchema): \stdClass
     {
+        return self::prepare(self::compatibleValues($answers, $originalSchema, $currentSchema), $currentSchema);
+    }
+
+    public static function compatibleValues(string $answers, string $originalSchema, string $currentSchema): \stdClass
+    {
         $original = self::properties(json_decode($originalSchema, flags: \JSON_THROW_ON_ERROR));
         $current = self::properties(json_decode($currentSchema, flags: \JSON_THROW_ON_ERROR));
         $values = new \stdClass();
@@ -25,7 +30,7 @@ final class FormAnswers
             }
         }
 
-        return self::prepare($values, $currentSchema);
+        return $values;
     }
 
     public static function prepare(\stdClass $answers, string $schema): \stdClass

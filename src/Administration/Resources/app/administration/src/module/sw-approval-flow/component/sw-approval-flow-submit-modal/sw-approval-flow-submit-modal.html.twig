@@ -5,7 +5,6 @@
     @change="!$event && !saving && $emit('close')"
 >
     <mt-modal
-        class="sw-approval-flow-submit"
         :width="modalWidth"
         :title="entry ? (entry.label ?? $t(entry.labelSnippet)) : $t('sw-approval-flow.submit.title')"
     >
@@ -17,12 +16,12 @@
             >
                 {{ $t('sw-approval-flow.submit.' + error) }} {{ detail }}
                 <mt-button
-                    v-if="error === 'changed' || error === 'loadError'"
+                    v-if="error === 'changed' || error === 'loadError' || (error === 'draftConflict' && draftId)"
                     size="small"
                     variant="secondary"
                     @click="loadEntries"
                 >
-                    {{ $t(error === 'changed' ? 'sw-approval-flow.submit.reload' : 'sw-approval-flow.general.retry') }}
+                    {{ $t(reloadLabel) }}
                 </mt-button>
             </mt-banner>
             <mt-loader v-if="loading" />
@@ -33,7 +32,7 @@
                     :options="options"
                     :label="$t('sw-approval-flow.submit.type')"
                     :placeholder="$t('sw-approval-flow.submit.choose')"
-                    :disabled="saving || uncertain"
+                    :disabled="saving || uncertain || retryDraft"
                     @update:model-value="selectForm"
                 />
                 <div
@@ -73,7 +72,7 @@
                                         :required="field.required"
                                         :placeholder="field.placeholder"
                                         :model-value="values[field.key]"
-                                        :disabled="saving || uncertain || error === 'changed'"
+                                        :disabled="saving || uncertain || retryDraft || needsReload"
                                         @update:model-value="updateValue(field.key, field.input.normalize ? field.input.normalize($event) : $event)"
                                     />
                                     <mt-banner
@@ -106,10 +105,20 @@
                     {{ $t('global.default.cancel') }}
                 </mt-button>
                 <mt-button
+                    v-if="form"
+                    data-testid="save-draft"
+                    variant="secondary"
+                    :is-loading="savingAction === 'draft'"
+                    :disabled="saving || uncertain || error === 'draftConflict'"
+                    @click="saveDraft"
+                >
+                    {{ $t(retryDraft ? 'sw-approval-flow.submit.retryDraft' : 'sw-approval-flow.submit.saveDraft') }}
+                </mt-button>
+                <mt-button
                     data-testid="submit-application"
                     variant="primary"
-                    :is-loading="saving"
-                    :disabled="!form || saving || !!unsupported || error === 'changed'"
+                    :is-loading="savingAction === 'submit'"
+                    :disabled="!form || saving || retryDraft || !!unsupported || needsReload"
                     @click="submit"
                 >
                     {{ $t(uncertain ? 'sw-approval-flow.general.retry' : 'sw-approval-flow.submit.send') }}

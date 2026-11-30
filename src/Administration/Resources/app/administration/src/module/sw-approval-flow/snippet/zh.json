@@ -42,12 +42,18 @@
             "retrySubmission": "暂未收到提交结果，请重试以确认。",
             "required": "请检查必填字段。",
             "unsupported": "当前无法填写「{field}」，请联系管理员。",
-            "invalid": "提交失败，请检查表单后重试。"
+            "invalid": "提交失败，请检查表单后重试。",
+            "saveDraft": "保存草稿",
+            "retryDraft": "重试保存",
+            "draftConflict": "草稿已变更，请打开最新草稿继续填写。",
+            "draftSaveError": "未能确认草稿已保存，请重试。",
+            "reopen": "重新打开"
         },
         "views": {
             "todo": "待我审批",
             "done": "我已审批",
-            "started": "我发起的"
+            "started": "我发起的",
+            "drafts": "草稿"
         },
         "list": {
             "title": "我的审批",
@@ -59,7 +65,9 @@
             "filters": "筛选",
             "actions": "操作",
             "allStatuses": "全部状态",
-            "loadError": "审批列表加载失败，请重试。"
+            "loadError": "审批列表加载失败，请重试。",
+            "updatedAt": "上次编辑",
+            "resume": "继续填写"
         },
         "status": {
             "draft": "草稿",
@@ -89,7 +97,8 @@
             "todo": "暂无待办审批",
             "done": "暂无已办审批",
             "started": "暂无发起的审批",
-            "filtered": "没有符合筛选条件的申请"
+            "filtered": "没有符合筛选条件的申请",
+            "drafts": "暂无申请草稿"
         },
         "withdraw": {
             "action": "撤回申请",
