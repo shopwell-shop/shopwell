@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import type Repository from 'src/core/data/repository.data';
 import type { PropType } from 'vue';
-import type { ApprovalBusinessDescriptor, ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
+import type { ApprovalBusinessDescriptor, ApprovalDesignGraph } from '../../approval-flow-design.types';
 import template from './sw-approval-flow-release-list.html.twig';
 
 /** @private */

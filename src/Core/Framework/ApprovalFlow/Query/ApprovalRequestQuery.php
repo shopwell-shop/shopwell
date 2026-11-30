@@ -2,6 +2,7 @@
 
 namespace Shopwell\Core\Framework\ApprovalFlow\Query;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
@@ -9,6 +10,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Diagnostics\GraphDiagnostics;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionCollection;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Operation\ApprovalOperationCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeEntity;
@@ -45,8 +47,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * @phpstan-import-type InstanceDiagram from ApprovalDiagramReader
  *
  * @phpstan-type ExecutionSummary array{id: string, diagramId: string, nodeId: string, sequence: int, status: string, outcome: string|null}
- * @phpstan-type RequestSummary array{id: string, title: string, businessType: string, businessId: string, submissionRound: int, instanceId: string, initiatorId: string, initiatorName: string|null, createdAt: string|null, status: string, outcome: string|null, aggregateVersion: int}
- * @phpstan-type TaskSummary array{id: string, executionId: string, assigneeId: string, status: string, blockedTaskId: ?string, afterTaskId: ?string}
+ * @phpstan-type RequestSummary array{id: string, title: string, businessType: string, businessId: string, submissionRound: int, instanceId: string, initiatorId: string, initiatorName: string|null, dueAt?: string|null, createdAt: string|null, status: string, outcome: string|null, aggregateVersion: int}
+ * @phpstan-type TaskSummary array{id: string, executionId: string, assigneeId: string, status: string, dueAt: ?string, blockedTaskId: ?string, afterTaskId: ?string}
  * @phpstan-type AddSignSummary array{taskId: string, addedTaskId: string, position: 'before'|'after', reason: string, addedAt: string|null, aggregateVersion: int}
  * @phpstan-type TransferSummary array{taskId: string, replacementTaskId: string, reason: string, transferredAt: string|null, aggregateVersion: int}
  * @phpstan-type ReturnSummary array{taskId: string, targetExecutionId: string, reason: string, returnedAt: string|null, aggregateVersion: int}
@@ -115,10 +117,20 @@ class ApprovalRequestQuery
             $criteria->addFilter(new EqualsAnyFilter('instance.releaseId', $releaseIds));
         }
         $result = $this->requests->search($criteria, $context);
-        $names = $this->userNames(array_values($result->getEntities()->map(static fn (ApprovalRequestEntity $request): string => $request->getInitiatorId())), $context);
+        $requests = $result->getEntities();
+        $names = $this->userNames(array_values($requests->map(static fn (ApprovalRequestEntity $request): string => $request->getInitiatorId())), $context);
+        $deadlines = $view === ApprovalRequestView::Todo ? $this->pendingTaskDeadlines($requests, $userId) : [];
+        $data = [];
+        foreach ($requests as $request) {
+            $summary = $this->summary($request, $names[$request->getInitiatorId()] ?? null);
+            if ($view === ApprovalRequestView::Todo) {
+                $summary['dueAt'] = $deadlines[$request->getInstanceId()] ?? null;
+            }
+            $data[] = $summary;
+        }
 
         return [
-            'data' => array_values($result->getEntities()->map(fn (ApprovalRequestEntity $request): array => $this->summary($request, $names[$request->getInitiatorId()] ?? null))),
+            'data' => $data,
             'meta' => ['total' => $result->getTotal()],
         ];
     }
@@ -184,6 +196,7 @@ class ApprovalRequestQuery
                     'executionId' => $execution->getId(),
                     'assigneeId' => $task->getAssigneeId(),
                     'status' => $task->getStatus()->value,
+                    'dueAt' => $task->getDueAt()?->format(\DateTimeInterface::RFC3339_EXTENDED),
                     'blockedTaskId' => $task->getBlockedTaskId(),
                     'afterTaskId' => $task->getAfterTaskId(),
                 ];
@@ -408,6 +421,42 @@ class ApprovalRequestQuery
             'outcome' => $instance->getOutcome()?->value,
             'aggregateVersion' => $instance->getAggregateVersion(),
         ];
+    }
+
+    /**
+     * @return array<string, string> Earliest actionable deadline by instance ID.
+     */
+    private function pendingTaskDeadlines(ApprovalRequestCollection $requests, string $userId): array
+    {
+        if ($requests->count() === 0) {
+            return [];
+        }
+
+        $instanceIds = $requests->map(static fn (ApprovalRequestEntity $request): string => $request->getInstanceId());
+        $rows = $this->connection->fetchAllKeyValue(
+            <<<'SQL'
+                SELECT execution.instance_id, MIN(task.due_at)
+                FROM approval_flow_execution execution
+                INNER JOIN approval_flow_task task ON task.execution_id = execution.id
+                WHERE execution.instance_id IN (:ids) AND execution.status = :awaiting
+                  AND task.assignee_id = :user AND task.status = :pending AND task.due_at IS NOT NULL
+                GROUP BY execution.instance_id
+                SQL,
+            [
+                'ids' => Uuid::fromHexToBytesList(array_values($instanceIds)),
+                'awaiting' => ApprovalNodeExecutionStatus::AwaitingApproval->value,
+                'user' => Uuid::fromHexToBytes($userId),
+                'pending' => ApprovalTaskStatus::Pending->value,
+            ],
+            ['ids' => ArrayParameterType::BINARY],
+        );
+
+        $deadlines = [];
+        foreach ($rows as $instanceId => $date) {
+            $deadlines[Uuid::fromBytesToHex($instanceId)] = (new \DateTimeImmutable($date, new \DateTimeZone('UTC')))->format(\DateTimeInterface::RFC3339_EXTENDED);
+        }
+
+        return $deadlines;
     }
 
     /**

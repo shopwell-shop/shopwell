@@ -6,7 +6,7 @@ import type {
     ApprovalReturn,
     ApprovalTaskAction,
     ApprovalTaskAssignment,
-} from '../../service/approval-flow.api.service';
+} from '../../approval-flow.types';
 import template from './sw-approval-flow-decision-modal.html.twig';
 
 type TaskCommand = ApprovalDecision | ApprovalReturn | ApprovalTaskAssignment;

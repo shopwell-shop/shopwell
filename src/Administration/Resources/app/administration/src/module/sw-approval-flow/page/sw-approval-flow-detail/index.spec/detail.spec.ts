@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import { flushPromises } from '@vue/test-utils';
 import FormControlRegistry from 'src/app/service/form-control-registry';
-import type { ApprovalDetail } from '../../../service/approval-flow.api.service';
+import type { ApprovalDetail } from '../../../approval-flow.types';
 import { createWrapper, detail } from './create-wrapper';
 
 describe('approval detail', () => {
@@ -17,6 +17,22 @@ describe('approval detail', () => {
         expect(wrapper.find('img').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('payment:transfer');
         expect(wrapper.find('a').attributes('data-route')).toBe('sw.approval.flow.done');
+    });
+
+    it('shows my task deadline beside its actions and each reviewer’s own deadline on the node', async () => {
+        const myDeadline = '2026-12-01T08:00:00Z';
+        const previousDeadline = '2026-11-30T08:00:00Z';
+        const tasks = [
+            { ...detail.tasks[0], status: 'pending', dueAt: myDeadline },
+            { ...detail.tasks[0], id: 'previous', assigneeId: 'author', dueAt: previousDeadline },
+        ];
+        const { wrapper } = await createWrapper(jest.fn().mockResolvedValue({ ...detail, tasks }));
+        expect(wrapper.get('.sw-approval-flow-detail__task-actions time').attributes('datetime')).toBe(myDeadline);
+        await wrapper.get('.canvas').trigger('click');
+        expect(wrapper.findAll('.sw-approval-flow-progress__visits time').map((time) => time.attributes())).toEqual([
+            { datetime: myDeadline, 'data-active': 'true' },
+            { datetime: previousDeadline, 'data-active': 'false' },
+        ]);
     });
 
     it('lets only the initiator remind approvers while a task is pending', async () => {
@@ -84,6 +100,16 @@ describe('approval detail', () => {
         expect(entries[0].text()).toContain('Reviewed the amount.');
         expect(entries[1].text()).toContain('Alice');
         expect(entries[1].text()).toContain('Wrong account');
+    });
+
+    it('opens the transfer dialog for the selected parallel task', async () => {
+        const pending = { ...detail.tasks[0], status: 'pending' };
+        const { wrapper } = await createWrapper(
+            jest.fn().mockResolvedValue({ ...detail, tasks: [pending, { ...pending, id: 'parallel-task' }] }),
+        );
+        const rows = wrapper.findAll('.sw-approval-flow-detail__task-actions');
+        await rows[1].get('[data-testid="decision-transfer"]').trigger('click');
+        expect(wrapper.get('.decision-dialog').text()).toContain('parallel-task:transfer');
     });
 
     it('opens the notified task and does not substitute a different pending task for a stale link', async () => {
@@ -213,12 +239,9 @@ describe('approval detail', () => {
             tasks: [
                 ...detail.tasks,
                 {
-                    id: 'later',
-                    executionId: 'execution',
-                    assigneeId: 'reviewer',
+                    ...detail.tasks[0],
+                    id: 'later' as EntityKey<'approval_flow_task'>,
                     status: 'pending',
-                    blockedTaskId: null,
-                    afterTaskId: null,
                 },
             ],
         };
@@ -227,8 +250,8 @@ describe('approval detail', () => {
             tasks: [{ ...pending.tasks[0] }, { ...pending.tasks[1], status: 'cancelled' }],
             returns: [
                 {
-                    taskId: 'later',
-                    targetExecutionId: 'execution',
+                    taskId: pending.tasks[1].id,
+                    targetExecutionId: pending.tasks[1].executionId,
                     reason: 'Check the payee.',
                     returnedAt: null,
                     aggregateVersion: 4,
@@ -313,7 +336,7 @@ describe('approval detail', () => {
             tasks: [{ ...detail.tasks[0], status: 'pending' }],
         };
         if (scenario === 'other-user') {
-            pending.tasks[0].assigneeId = 'someone-else';
+            pending.tasks[0].assigneeId = 'someone-else' as EntityKey<'user'>;
         }
         if (scenario === 'completed') {
             pending.tasks[0].status = 'approved';
@@ -350,7 +373,7 @@ describe('approval detail', () => {
         const next: ApprovalDetail = {
             ...pending,
             request: { ...pending.request, aggregateVersion: 4 },
-            tasks: [{ ...pending.tasks[0], id: 'next-task' }],
+            tasks: [{ ...pending.tasks[0], id: 'next-task' as EntityKey<'approval_flow_task'> }],
         };
         const { wrapper } = await createWrapper(jest.fn().mockResolvedValueOnce(pending).mockResolvedValueOnce(next));
         await wrapper.find('[data-testid="decision-approve"]').trigger('click');

@@ -1,6 +1,6 @@
 /** @sw-package framework */
 import type { ApprovalNodeView } from './approval-designer.service';
-import type { ApprovalDesignGraph, ApprovalGraphDiagnostic } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalGraphDiagnostic } from '../approval-flow-design.types';
 
 /** @private */
 export function graphDiagnosticTarget(graph: ApprovalDesignGraph | null, path: string) {

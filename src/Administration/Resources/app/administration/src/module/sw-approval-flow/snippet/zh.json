@@ -29,6 +29,12 @@
             "noPending": "当前没有可催办的待办。",
             "failed": "催办未确认，请重试。"
         },
+        "deadline": {
+            "label": "办理期限",
+            "today": "今天 {time} 截止",
+            "date": "{date} 截止",
+            "overdue": "已超时"
+        },
         "general": {
             "title": "审批",
             "description": "查看个人审批申请和处理记录",

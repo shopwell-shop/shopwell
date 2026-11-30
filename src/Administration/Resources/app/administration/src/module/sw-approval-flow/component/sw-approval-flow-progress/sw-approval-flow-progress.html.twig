@@ -68,7 +68,14 @@
             <span
                 v-for="task in visit.tasks"
                 :key="task.id"
-            >{{ task.name }} · {{ task.statusLabel }}</span>
+            >
+                {{ task.name }} · {{ task.statusLabel }}
+                <sw-approval-flow-task-deadline
+                    v-if="task.dueAt"
+                    :due-at="task.dueAt"
+                    :active="visit.current && visit.status === 'awaiting_approval' && task.status === 'pending'"
+                />
+            </span>
         </li>
     </ul>
 </div>

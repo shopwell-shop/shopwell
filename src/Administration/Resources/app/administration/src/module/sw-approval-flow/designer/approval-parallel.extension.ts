@@ -1,6 +1,6 @@
 /** @sw-package framework */
 import type { CanvasExtensionContext } from 'src/core/canvas-editor/canvas-extension.types';
-import type { ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph } from '../approval-flow-design.types';
 import type { ApprovalDesignNode } from './approval-editor-session';
 import { canConnect } from './approval-editor-session';
 import { findParallelRegion, PARALLEL_JOIN, PARALLEL_SPLIT } from './approval-parallel-region';

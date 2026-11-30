@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
 import type { CanvasEditorContext } from 'src/core/canvas-editor/canvas-extension.types';
-import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../../approval-flow-design.types';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import { APPLY_CONDITION_BRANCH, conditionBranchRoutes } from '../../designer/approval-condition-branch';
 import { destinationOptions } from '../../designer/approval-connection-targets';

@@ -1,21 +1,21 @@
 /** @sw-package framework */
 import { shallowMount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { reactive, ref, type ComponentPublicInstance } from 'vue';
-import type { ApprovalPage, ApprovalView } from '../../service/approval-flow.api.service';
+import type { ApprovalPage, ApprovalView } from '../../approval-flow.types';
 
 const mockNotifyError = jest.fn();
 jest.mock('src/app/composables/use-notification', () => () => ({ createNotificationError: mockNotifyError }));
 
 const request = {
-    id: 'request-one',
+    id: 'request-one' as EntityKey<'approval_flow_request'>,
     title: 'Transfer approval',
     businessType: 'payment:transfer',
     businessId: 'transfer-one',
     submissionRound: 1,
-    instanceId: 'instance-one',
-    initiatorId: 'author',
+    instanceId: 'instance-one' as EntityKey<'approval_flow_instance'>,
+    initiatorId: 'author' as EntityKey<'user'>,
     initiatorName: 'Alice',
-    createdAt: '2026-11-24T08:00:00+00:00',
+    createdAt: '2026-11-24T08:00:00+00:00' as EntitySchema.DateTime,
     status: 'running',
     outcome: null,
     aggregateVersion: 2,
@@ -52,13 +52,12 @@ async function createWrapper(search = jest.fn().mockResolvedValue({ data: [reque
                 'mt-data-table': {
                     name: 'mt-data-table',
                     props: [
-                        'additionalContextButtons',
                         'dataSource',
+                        'columns',
                         'currentPage',
                         'paginationTotalItems',
                         'isLoading',
                         'disableSearch',
-                        'disableDelete',
                         'enableReload',
                     ],
                     template: `
@@ -66,15 +65,12 @@ async function createWrapper(search = jest.fn().mockResolvedValue({ data: [reque
                             <button v-if="enableReload" aria-label="reload-data" @click="$emit('reload')"/>
                             <slot name="toolbar"/>
                             <div v-for="data in dataSource" :key="data.id">
-                                <button v-if="!disableDelete" data-action="delete" @click="$emit('item-delete', data)"/>
                                 <slot name="column-title" :data="data"/>
                                 <slot name="column-initiatorName" :data="data"/>
-                                <button
-                                    v-for="action in additionalContextButtons"
-                                    :key="action.key"
-                                    :data-action="action.key"
-                                    @click="$emit('context-select', { key: action.key, data })"
-                                />
+                                <div v-if="columns.some(column => column.property === 'dueAt')" class="deadline">
+                                    <slot name="column-dueAt" :data="data"/>
+                                </div>
+                                <slot name="row-actions" :data="data"/>
                             </div>
                             <slot v-if="!isLoading && dataSource.length === 0" name="empty-state"/>
                             <output class="table-page">{{ currentPage }}</output>
@@ -112,6 +108,12 @@ async function createWrapper(search = jest.fn().mockResolvedValue({ data: [reque
                 'mt-modal': { template: '<div><slot/><slot name="footer"/></div>' },
                 'mt-modal-action': { template: '<button data-confirm><slot/></button>' },
                 'mt-modal-close': true,
+                'sw-approval-flow-task-deadline': { props: ['dueAt'], template: '<time>{{ dueAt }}</time>' },
+                'mt-dropdown-menu-root': { template: '<div><slot/></div>' },
+                'mt-dropdown-menu-trigger': { template: '<span><slot/></span>' },
+                'mt-dropdown-menu-portal': { template: '<div><slot/></div>' },
+                'mt-action-menu': { template: '<div><slot/></div>' },
+                'mt-action-menu-item': { template: `<button @click="$emit('select')"><slot/></button>` },
                 'mt-icon': true,
                 'mt-banner': { template: '<section role="alert"><slot/></section>' },
                 'mt-empty-state': { props: ['headline'], template: '<p class="empty">{{ headline }}</p>' },
@@ -135,6 +137,19 @@ async function createWrapper(search = jest.fn().mockResolvedValue({ data: [reque
 }
 
 describe('personal approval list', () => {
+    it('shows a deadline column only for pending requests', async () => {
+        const dueAt = '2026-12-01T08:00:00Z';
+        const search = jest.fn().mockResolvedValue({
+            data: [request, { ...request, id: 'timed', dueAt }],
+            meta: { total: 2 },
+        });
+        const { wrapper } = await createWrapper(search);
+        expect(wrapper.findAll('.deadline').map((cell) => cell.text())).toEqual(['—', dueAt]);
+
+        await wrapper.setProps({ view: 'done' });
+        expect(wrapper.find('.deadline').exists()).toBe(false);
+    });
+
     it('lists private drafts separately and opens their editor from the row menu', async () => {
         const { wrapper, search, searchDrafts, push } = await createWrapper();
         await wrapper.setProps({ view: 'drafts' });
@@ -217,14 +232,12 @@ describe('personal approval list', () => {
         expect(wrapper.text()).toContain('Transfer approval');
         expect(wrapper.text()).toContain('Alice');
         expect(wrapper.find('a').attributes('data-route')).toBe('sw.approval.flow.detail');
-        expect(wrapper.getComponent({ name: 'mt-data-table' }).props('additionalContextButtons')).toEqual([
-            { key: 'view', label: 'global.default.view' },
-        ]);
+        expect(wrapper.get('[data-action="view"]').attributes('aria-label')).toBe('global.default.view');
         expect(wrapper.find('.status-option').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('instance-one');
     });
 
-    it('opens a request from Meteor’s row menu with the current list query', async () => {
+    it('opens a request from the view icon with the current list query', async () => {
         const { wrapper, route, push } = await createWrapper();
         route.query = { page: '2', term: 'Transfer' };
         await flushPromises();

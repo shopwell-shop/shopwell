@@ -15,7 +15,7 @@ import type {
     ApprovalGraphDiagnostic,
     ApprovalNodeDescriptor,
     ApprovalJsonValue,
-} from '../../service/approval-flow-design.api.service';
+} from '../../approval-flow-design.types';
 import template from './sw-approval-flow-designer.html.twig';
 import './sw-approval-flow-designer.scss';
 

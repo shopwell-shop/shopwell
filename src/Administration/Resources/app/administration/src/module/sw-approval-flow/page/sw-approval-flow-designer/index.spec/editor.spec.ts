@@ -4,7 +4,7 @@ import type { CanvasExtension } from 'src/core/canvas-editor/canvas-extension.ty
 import type { ApprovalNodeInsertion } from '../../../designer/approval-designer.service';
 import { registerConditionNode } from '../../../designer/approval-condition.extension';
 import ApprovalDesignerService from '../../../designer/approval-designer.service';
-import type { ApprovalDesignGraph, ApprovalGraphDiagnostic } from '../../../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalGraphDiagnostic } from '../../../approval-flow-design.types';
 import { connectedGraph, createWrapper, definitionId, graph, subflow } from './fixtures';
 
 function buttonWithLabel(wrapper: Awaited<ReturnType<typeof createWrapper>>['wrapper'], label: string) {

@@ -1,6 +1,6 @@
 /** @sw-package framework */
 import type { CanvasExtensionContext } from 'src/core/canvas-editor/canvas-extension.types';
-import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../approval-flow-design.types';
 import type { ApprovalDesignNode } from './approval-editor-session';
 import { branchOutput, connectionTargets, type ApprovalDestination } from './approval-connection-targets';
 import { APPROVAL_NODE_STEP } from './approval-editing.extension';

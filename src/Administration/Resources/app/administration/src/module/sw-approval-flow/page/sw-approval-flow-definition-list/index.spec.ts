@@ -36,7 +36,6 @@ async function createWrapper(
                 'mt-data-table': {
                     name: 'mt-data-table',
                     props: [
-                        'additionalContextButtons',
                         'dataSource',
                         'disableSearch',
                         'enableReload',
@@ -46,12 +45,7 @@ async function createWrapper(
                             <button v-if="enableReload" aria-label="reload-data" @click="$emit('reload')"/>
                             <div v-for="item in dataSource" :key="item.id">
                                 <slot name="column-name" :data="item"/>
-                                <button
-                                    v-for="action in additionalContextButtons"
-                                    :key="action.key"
-                                    :data-action="action.key"
-                                    @click="$emit('context-select', { key: action.key, data: item })"
-                                />
+                                <slot name="row-actions" :data="item"/>
                             </div>
                             <slot v-if="!dataSource.length" name="empty-state"/>
                         </section>`,
@@ -82,9 +76,7 @@ describe('approval definition list', () => {
             expect.objectContaining({ id: 'flow', draftRevision: 3 }),
         ]);
         expect(wrapper.get('a[data-route="sw.approval.flow.definition"]').text()).toBe('采购审批');
-        expect(wrapper.getComponent({ name: 'mt-data-table' }).props('additionalContextButtons')).toEqual([
-            { key: 'view', label: 'global.default.view' },
-        ]);
+        expect(wrapper.get('[data-action="view"]').attributes('aria-label')).toBe('global.default.view');
         expect(wrapper.find('.sw-page__smart-bar-amount').text()).toBe('(1)');
     });
 

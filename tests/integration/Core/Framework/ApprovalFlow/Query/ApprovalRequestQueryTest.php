@@ -91,10 +91,52 @@ class ApprovalRequestQueryTest extends TestCase
         static::assertSame(1, $result['meta']['total']);
         static::assertSame($this->request->getId(), $result['data'][0]['id']);
         static::assertSame('running', $result['data'][0]['status']);
+        static::assertArrayHasKey('dueAt', $result['data'][0]);
+        static::assertNull($result['data'][0]['dueAt']);
         static::assertSame('Transfer approval', $result['data'][0]['title']);
         static::assertSame('Alice', $result['data'][0]['initiatorName']);
         static::assertArrayNotHasKey('form', $result['data'][0]);
         static::assertSame(0, $query->search(ApprovalRequestView::Todo, 25, 0, null, $this->context($this->authorId))['meta']['total']);
+    }
+
+    public function testTodoUsesMyEarliestPendingDeadlineAndDetailKeepsEachTasksDeadline(): void
+    {
+        $query = static::getContainer()->get(ApprovalRequestQuery::class);
+        $context = $this->context($this->reviewerId);
+        $tasks = array_column($query->detail($this->request->getId(), $context)['tasks'], 'id', 'assigneeId');
+        $this->connection->update('approval_flow_task', ['due_at' => '2026-12-03 10:00:00'], ['id' => Uuid::fromHexToBytes($tasks[$this->reviewerId])]);
+        $this->connection->update('approval_flow_task', ['due_at' => '2026-12-01 10:00:00'], ['id' => Uuid::fromHexToBytes($tasks[$this->otherReviewerId])]);
+
+        $parallelExecution = Uuid::randomBytes();
+        $this->connection->insert('approval_flow_execution', [
+            'id' => $parallelExecution,
+            'instance_id' => Uuid::fromHexToBytes($this->request->getInstanceId()),
+            'node_id' => 'second-review',
+            'sequence' => 3,
+            'status' => 'awaiting_approval',
+            'created_at' => '2026-12-01 00:00:00',
+        ]);
+        $parallelTask = Uuid::randomBytes();
+        $this->connection->insert('approval_flow_task', [
+            'id' => $parallelTask,
+            'execution_id' => $parallelExecution,
+            'assignee_id' => Uuid::fromHexToBytes($this->reviewerId),
+            'status' => 'pending',
+            'due_at' => '2026-12-02 10:00:00.123',
+            'created_at' => '2026-12-01 00:00:00',
+        ]);
+
+        $todo = $query->search(ApprovalRequestView::Todo, 25, 0, null, $context);
+        static::assertSame(1, $todo['meta']['total']);
+        static::assertSame('2026-12-02T10:00:00.123+00:00', $todo['data'][0]['dueAt'] ?? null);
+
+        $deadlines = array_column($query->detail($this->request->getId(), $context)['tasks'], 'dueAt', 'id');
+        static::assertSame('2026-12-02T10:00:00.123+00:00', $deadlines[Uuid::fromBytesToHex($parallelTask)]);
+        static::assertSame('2026-12-03T10:00:00.000+00:00', $deadlines[$tasks[$this->reviewerId]]);
+        static::assertSame('2026-12-01T10:00:00.000+00:00', $deadlines[$tasks[$this->otherReviewerId]]);
+
+        $this->connection->update('approval_flow_task', ['status' => 'blocked'], ['id' => $parallelTask]);
+        static::assertSame('2026-12-03T10:00:00.000+00:00', $query->search(ApprovalRequestView::Todo, 25, 0, null, $context)['data'][0]['dueAt'] ?? null);
     }
 
     public function testDoneExcludesTasksCancelledByAnotherReviewersDecision(): void

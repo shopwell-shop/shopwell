@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
 import type { HttpError } from 'src/core/factory/http-client.types';
-import type { ApprovalDetail } from '../../service/approval-flow.api.service';
+import type { ApprovalDetail } from '../../approval-flow.types';
 import template from './sw-approval-flow-withdraw-modal.html.twig';
 import './sw-approval-flow-withdraw-modal.scss';
 

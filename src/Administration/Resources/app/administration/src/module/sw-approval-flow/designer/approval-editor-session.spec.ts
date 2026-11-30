@@ -3,7 +3,7 @@ import { effectScope } from 'vue';
 import ApprovalDesignerService from './approval-designer.service';
 import { APPROVAL_NODE_STEP } from './approval-editing.extension';
 import { canConnect, useApprovalEditorSession } from './approval-editor-session';
-import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../approval-flow-design.types';
 
 function document(): ApprovalDesignGraph {
     return {

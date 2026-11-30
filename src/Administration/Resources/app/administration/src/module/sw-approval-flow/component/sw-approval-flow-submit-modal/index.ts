@@ -8,7 +8,7 @@ import {
     type PublishedField,
 } from 'src/app/service/form-control-registry';
 import { sectionRows } from 'src/app/service/form-sections';
-import type { ActiveApprovalForm, ApprovalDraftForm, ApprovalFormEntry } from '../../service/approval-flow.api.service';
+import type { ActiveApprovalForm, ApprovalDraftForm, ApprovalFormEntry } from '../../approval-flow.types';
 import template from './sw-approval-flow-submit-modal.html.twig';
 import './sw-approval-flow-submit-modal.scss';
 

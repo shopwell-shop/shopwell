@@ -2,7 +2,7 @@
 import type { PropType } from 'vue';
 import type Repository from 'src/core/data/repository.data';
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
-import type { ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph } from '../../approval-flow-design.types';
 import template from './sw-approval-flow-subflow-settings.html.twig';
 
 const RELEASES_PER_PAGE = 25;

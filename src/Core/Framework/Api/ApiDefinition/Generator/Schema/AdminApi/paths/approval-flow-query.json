@@ -269,6 +269,14 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "dueAt": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Earliest deadline among the current user’s pending tasks. Included in the todo view."
                     }
                 }
             },
@@ -512,7 +520,8 @@
                     "assigneeId",
                     "status",
                     "blockedTaskId",
-                    "afterTaskId"
+                    "afterTaskId",
+                    "dueAt"
                 ],
                 "properties": {
                     "id": {
@@ -547,6 +556,14 @@
                             "null"
                         ],
                         "description": "Original task that recorded approval before this follow-up review."
+                    },
+                    "dueAt": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Deadline of this task, if configured."
                     }
                 }
             },

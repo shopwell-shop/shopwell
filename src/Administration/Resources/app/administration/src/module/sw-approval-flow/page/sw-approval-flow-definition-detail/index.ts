@@ -2,11 +2,7 @@
 import { approvalEntryLabel } from '../../designer/approval-design-graph';
 import type Repository from 'src/core/data/repository.data';
 import type { HttpError } from 'src/core/factory/http-client.types';
-import type {
-    ApprovalGraphDiagnostic,
-    ApprovalDesignCatalog,
-    ApprovalDesignGraph,
-} from '../../service/approval-flow-design.api.service';
+import type { ApprovalGraphDiagnostic, ApprovalDesignCatalog, ApprovalDesignGraph } from '../../approval-flow-design.types';
 import template from './sw-approval-flow-definition-detail.html.twig';
 import './sw-approval-flow-definition-detail.scss';
 

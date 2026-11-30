@@ -36,7 +36,6 @@ computed
   limit: number  [private]
   page: number  [private]
   requestParameters: any  [private]
-  rowActions: any  [private]
   status: ApprovalStatus | ''  [private]
   statusOptions: any  [private]
   tabs: any  [private]
@@ -49,10 +48,10 @@ methods
   detailRoute(id: string): any  [private]
   loadRequests(): Promise<void>  [private]
   onPageChange(arg0: { page: number; limit: number }): void  [private]
-  onRowAction(arg0: { key: string; data: ApprovalRequest | SubmissionDraft }): any  [private]
   onSearch(value: string): void  [private]
   onStatusChange(status: ApprovalStatus | '', close: () => void): void  [private]
   onViewChange(view: ListView): void  [private]
+  renameDraft(draft: SubmissionDraft): void  [private]
 
 blocks
   sw_approval_flow_list  [private]

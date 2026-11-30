@@ -1,6 +1,6 @@
 /** @sw-package framework */
 import { fromMinorUnits } from 'src/core/service/utils/currency.utils';
-import type { ApprovalDesignGraph, ApprovalJsonValue } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalJsonValue } from '../approval-flow-design.types';
 import type ApprovalConditionRegistry from './approval-condition-registry';
 import type ApprovalDesignerService from './approval-designer.service';
 import type { ApprovalNodeInsertion } from './approval-designer.service';

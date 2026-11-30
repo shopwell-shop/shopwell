@@ -1,0 +1,15 @@
+{% block sw_approval_flow_task_deadline %}
+<time
+    :datetime="dueAt"
+    :title="absoluteLabel"
+    :aria-label="overdue ? $t('sw-approval-flow.deadline.overdue') + ' · ' + absoluteLabel : label"
+>
+    <mt-badge
+        v-if="overdue"
+        variant="critical"
+    >
+        {{ $t('sw-approval-flow.deadline.overdue') }}
+    </mt-badge>
+    <template v-else>{{ label }}</template>
+</time>
+{% endblock %}

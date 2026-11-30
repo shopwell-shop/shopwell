@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import { computed, defineComponent, shallowRef } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
-import type { ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph } from '../approval-flow-design.types';
 import { assigneeSummary } from './approval-assignee-sources';
 import { useApprovalAssigneeNames } from './use-approval-assignee-names';
 

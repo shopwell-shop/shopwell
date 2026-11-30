@@ -88,18 +88,15 @@
                 :allow-row-selection="false"
                 :disable-search="true"
                 :disable-edit="true"
-                :disable-delete="view !== 'drafts' || !acl.can('approval_flow.creator')"
+                :disable-delete="true"
                 :disable-settings-table="true"
-                :additional-context-buttons="rowActions"
                 :show-outlines="false"
                 :enable-outline-framing="false"
                 :current-page="page"
                 :pagination-limit="limit"
                 :pagination-total-items="total"
                 :pagination-options="[10, 25, 50, 100]"
-                @item-delete="draftAction = { kind: 'delete', draft: $event }"
                 @reload="loadRequests"
-                @context-select="onRowAction"
                 @pagination-current-page-change="onPageChange({ page: $event, limit })"
                 @pagination-limit-change="onPageChange({ page: 1, limit: $event })"
             >
@@ -121,6 +118,13 @@
                         :outcome="data.outcome"
                     />
                 </template>
+                <template #column-dueAt="{ data }">
+                    <sw-approval-flow-task-deadline
+                        v-if="data.dueAt"
+                        :due-at="data.dueAt"
+                    />
+                    <span v-else>—</span>
+                </template>
                 <template #column-updatedAt="{ data }">
                     {{ date(data.updatedAt) }}
                 </template>
@@ -128,6 +132,59 @@
                     {{ date(data.createdAt) }}
                 </template>
                 {% endblock %}
+                <template #row-actions="{ data }">
+                    <mt-button
+                        v-if="view !== 'drafts'"
+                        data-action="view"
+                        variant="tertiary"
+                        size="small"
+                        square
+                        :title="$t('global.default.view')"
+                        :aria-label="$t('global.default.view')"
+                        @click="$router.push(detailRoute(data.id))"
+                    >
+                        <mt-icon name="regular-eye" decorative />
+                    </mt-button>
+                    <mt-dropdown-menu-root v-else-if="acl.can('approval_flow.creator')">
+                        <mt-dropdown-menu-trigger as-child>
+                            <mt-button
+                                variant="tertiary"
+                                size="small"
+                                square
+                                :title="$t('global.sw-data-grid.actionsMenu')"
+                                :aria-label="$t('global.sw-data-grid.actionsMenu')"
+                            >
+                                <mt-icon name="solid-ellipsis-h-s" decorative />
+                            </mt-button>
+                        </mt-dropdown-menu-trigger>
+                        <mt-dropdown-menu-portal>
+                            <mt-action-menu align="end">
+                                <mt-action-menu-item
+                                    data-action="view"
+                                    icon="regular-file-edit"
+                                    @select="$router.push(detailRoute(data.id))"
+                                >
+                                    {{ $t('sw-approval-flow.list.resume') }}
+                                </mt-action-menu-item>
+                                <mt-action-menu-item
+                                    data-action="rename"
+                                    icon="regular-pencil-s"
+                                    @select="renameDraft(data)"
+                                >
+                                    {{ $t('sw-approval-flow.list.rename') }}
+                                </mt-action-menu-item>
+                                <mt-action-menu-item
+                                    variant="critical"
+                                    data-action="delete"
+                                    icon="regular-trash"
+                                    @select="draftAction = { kind: 'delete', draft: data }"
+                                >
+                                    {{ $t('global.default.delete') }}
+                                </mt-action-menu-item>
+                            </mt-action-menu>
+                        </mt-dropdown-menu-portal>
+                    </mt-dropdown-menu-root>
+                </template>
                 <template #empty-state>
                     <mt-banner
                         v-if="hasError"

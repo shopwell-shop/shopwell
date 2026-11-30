@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import type { ApprovalJsonValue } from '../service/approval-flow-design.api.service';
+import type { ApprovalJsonValue } from '../approval-flow-design.types';
 import type { ApprovalAssigneeToggle } from './approval-designer.service';
 import type { ApprovalDesignNode } from './approval-editor-session';
 

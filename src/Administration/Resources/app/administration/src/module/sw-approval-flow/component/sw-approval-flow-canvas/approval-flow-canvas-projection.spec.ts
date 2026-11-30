@@ -2,7 +2,7 @@
 import { createI18n } from 'vue-i18n';
 import organizationZh from 'src/module/sw-organization/snippet/zh.json';
 import approvalZh from '../../snippet/zh.json';
-import type { ApprovalDesignGraph, ApprovalJsonValue } from '../../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalJsonValue } from '../../approval-flow-design.types';
 import { APPROVAL_JOIN_ROUTER, branchBendPoints, projectGraph } from './approval-flow-canvas-projection';
 
 jest.mock('../../acl', () => ({}));

@@ -5,7 +5,7 @@ import { Graph, routerPresets } from '@antv/x6';
 import type { Edge, EventArgs } from '@antv/x6';
 import { useI18n } from 'vue-i18n';
 import type { PropType } from 'vue';
-import type { ApprovalCanvasGraph } from '../../service/approval-flow-design.api.service';
+import type { ApprovalCanvasGraph } from '../../approval-flow-design.types';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import type { ApprovalConnectionEndpoints } from '../../designer/approval-editor-session';
 import { canConnect } from '../../designer/approval-editor-session';

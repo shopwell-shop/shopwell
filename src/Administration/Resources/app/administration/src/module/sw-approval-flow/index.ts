@@ -115,6 +115,8 @@ Shopwell.Service().register('approvalDesignerService', () => {
 /** @private */
 Shopwell.Component.register('sw-approval-flow-designer', () => import('./page/sw-approval-flow-designer'));
 /** @private */
+Shopwell.Component.register('sw-approval-flow-task-deadline', () => import('./component/sw-approval-flow-task-deadline'));
+/** @private */
 Shopwell.Component.register('sw-approval-flow-progress', () => import('./component/sw-approval-flow-progress'));
 /** @private */
 Shopwell.Component.register('sw-approval-flow-canvas', () => import('./component/sw-approval-flow-canvas'));

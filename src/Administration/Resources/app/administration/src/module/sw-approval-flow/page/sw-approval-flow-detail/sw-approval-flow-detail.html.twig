@@ -84,49 +84,72 @@
                         :key="task.id"
                         class="sw-approval-flow-detail__task-actions"
                     >
-                        <span>{{ $t('sw-approval-flow.detail.step', { number: task.sequence }) }}</span>
-                        <mt-button
-                            data-testid="decision-approve"
-                            variant="primary"
-                            size="small"
-                            @click="openDecision(task.id, 'approved', !task.isAdditionalReview)"
-                        >
-                            {{ $t('sw-approval-flow.decision.approved') }}
-                        </mt-button>
-                        <mt-button
-                            data-testid="decision-reject"
-                            variant="critical"
-                            size="small"
-                            @click="openDecision(task.id, 'rejected')"
-                        >
-                            {{ $t('sw-approval-flow.decision.rejected') }}
-                        </mt-button>
-                        <mt-button
-                            v-if="!task.isAdditionalReview"
-                            data-testid="decision-return"
-                            variant="secondary"
-                            size="small"
-                            @click="openDecision(task.id, 'return')"
-                        >
-                            {{ $t('sw-approval-flow.decision.return') }}
-                        </mt-button>
-                        <mt-button
-                            data-testid="decision-transfer"
-                            variant="secondary"
-                            size="small"
-                            @click="openDecision(task.id, 'transfer')"
-                        >
-                            {{ $t('sw-approval-flow.decision.transfer') }}
-                        </mt-button>
-                        <mt-button
-                            v-if="!task.isAdditionalReview"
-                            data-testid="decision-add-sign"
-                            variant="secondary"
-                            size="small"
-                            @click="openDecision(task.id, 'addSign')"
-                        >
-                            {{ $t('sw-approval-flow.decision.addSign') }}
-                        </mt-button>
+                        <div class="sw-approval-flow-detail__task-info">
+                            <span>{{ $t('sw-approval-flow.detail.step', { number: task.sequence }) }}</span>
+                            <sw-approval-flow-task-deadline
+                                v-if="task.dueAt"
+                                :due-at="task.dueAt"
+                            />
+                        </div>
+                        <div class="sw-approval-flow-detail__task-buttons">
+                            <mt-dropdown-menu-root>
+                                <mt-dropdown-menu-trigger as-child>
+                                    <mt-button
+                                        data-testid="decision-more"
+                                        variant="tertiary"
+                                        size="small"
+                                        square
+                                        :title="$t('global.sw-data-grid.actionsMenu')"
+                                        :aria-label="$t('global.sw-data-grid.actionsMenu')"
+                                    >
+                                        <mt-icon name="solid-ellipsis-h-s" decorative />
+                                    </mt-button>
+                                </mt-dropdown-menu-trigger>
+                                <mt-dropdown-menu-portal>
+                                    <mt-action-menu align="end">
+                                        <mt-action-menu-item
+                                            v-if="!task.isAdditionalReview"
+                                            data-testid="decision-return"
+                                            icon="regular-reply"
+                                            @select="openDecision(task.id, 'return')"
+                                        >
+                                            {{ $t('sw-approval-flow.decision.return') }}
+                                        </mt-action-menu-item>
+                                        <mt-action-menu-item
+                                            data-testid="decision-transfer"
+                                            icon="regular-exchange-s"
+                                            @select="openDecision(task.id, 'transfer')"
+                                        >
+                                            {{ $t('sw-approval-flow.decision.transfer') }}
+                                        </mt-action-menu-item>
+                                        <mt-action-menu-item
+                                            v-if="!task.isAdditionalReview"
+                                            data-testid="decision-add-sign"
+                                            icon="regular-user-plus"
+                                            @select="openDecision(task.id, 'addSign')"
+                                        >
+                                            {{ $t('sw-approval-flow.decision.addSign') }}
+                                        </mt-action-menu-item>
+                                    </mt-action-menu>
+                                </mt-dropdown-menu-portal>
+                            </mt-dropdown-menu-root>
+                            <mt-button
+                                data-testid="decision-reject"
+                                variant="secondary"
+                                size="small"
+                                @click="openDecision(task.id, 'rejected')"
+                            >
+                                {{ $t('sw-approval-flow.decision.rejected') }}
+                            </mt-button>
+                            <mt-button
+                                data-testid="decision-approve"
+                                variant="primary"
+                                size="small"
+                                @click="openDecision(task.id, 'approved', !task.isAdditionalReview)"
+                            >
+                                {{ $t('sw-approval-flow.decision.approved') }}
+                            </mt-button>
+                        </div>
                     </div>
                 </mt-card>
                 <mt-banner

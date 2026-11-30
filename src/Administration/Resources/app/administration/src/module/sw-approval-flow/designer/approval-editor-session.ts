@@ -2,7 +2,7 @@
 import { computed, onScopeDispose, shallowRef } from 'vue';
 import type { CanvasEditorSession } from 'src/core/canvas-editor/canvas-editor-session';
 import type { CanvasEditorState } from 'src/core/canvas-editor/canvas-extension.types';
-import type { ApprovalCanvasGraph, ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import type { ApprovalCanvasGraph, ApprovalDesignGraph } from '../approval-flow-design.types';
 import type { ApprovalEditCommand, ApprovalEditPayloads } from './approval-editing.extension';
 
 /** @private */

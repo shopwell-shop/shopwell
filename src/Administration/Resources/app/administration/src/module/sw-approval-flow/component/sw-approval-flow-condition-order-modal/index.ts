@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
 import type { CanvasEditorContext } from 'src/core/canvas-editor/canvas-extension.types';
-import type { ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph } from '../../approval-flow-design.types';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import { ORDER_CONDITION_BRANCHES } from '../../designer/approval-condition-branch-order';
 import template from './sw-approval-flow-condition-order-modal.html.twig';

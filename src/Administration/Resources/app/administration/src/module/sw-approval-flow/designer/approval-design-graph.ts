@@ -1,9 +1,5 @@
 /** @sw-package framework */
-import type {
-    ApprovalBusinessDescriptor,
-    ApprovalDesignCatalog,
-    ApprovalDesignGraph,
-} from '../service/approval-flow-design.api.service';
+import type { ApprovalBusinessDescriptor, ApprovalDesignCatalog, ApprovalDesignGraph } from '../approval-flow-design.types';
 import type ApprovalDesignerService from './approval-designer.service';
 import { APPROVAL_NODE_STEP } from './approval-editing.extension';
 

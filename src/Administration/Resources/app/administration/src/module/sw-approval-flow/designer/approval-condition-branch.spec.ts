@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../approval-flow-design.types';
 import { ADD_CONDITION_BRANCH, APPLY_CONDITION_BRANCH, conditionBranchRoutes } from './approval-condition-branch';
 import { ORDER_CONDITION_BRANCHES } from './approval-condition-branch-order';
 import { branchRemovalScope, REMOVE_CONDITION_BRANCH } from './approval-condition-branch-removal';

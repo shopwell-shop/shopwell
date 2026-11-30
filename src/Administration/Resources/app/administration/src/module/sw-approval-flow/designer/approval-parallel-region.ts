@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import type { ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph } from '../approval-flow-design.types';
 import type { ApprovalDesignConnection } from './approval-editor-session';
 
 /** @private */

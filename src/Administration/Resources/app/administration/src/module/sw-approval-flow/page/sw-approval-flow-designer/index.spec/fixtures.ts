@@ -9,10 +9,10 @@ import type {
     ApprovalDesignGraph,
     ApprovalNodeDescriptor,
     ApprovalGraphDiagnostic,
-} from '../../../service/approval-flow-design.api.service';
+} from '../../../approval-flow-design.types';
 
 /** @private */
-export const definitionId = '11111111111111111111111111111111';
+export const definitionId = '11111111111111111111111111111111' as EntityKey<'approval_flow_definition'>;
 /** @private */
 export const graph: ApprovalDesignGraph = {
     id: 'transfer',

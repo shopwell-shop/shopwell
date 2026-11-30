@@ -2,7 +2,7 @@
 import { approvalEntryLabel } from '../../designer/approval-design-graph';
 import type { PropType } from 'vue';
 import type { HttpError } from 'src/core/factory/http-client.types';
-import type { ApprovalBusinessDescriptor } from '../../service/approval-flow-design.api.service';
+import type { ApprovalBusinessDescriptor } from '../../approval-flow-design.types';
 import template from './sw-approval-flow-release-activation.html.twig';
 import './sw-approval-flow-release-activation.scss';
 

@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import type { ApprovalBusinessDescriptor } from '../service/approval-flow-design.api.service';
+import type { ApprovalBusinessDescriptor } from '../approval-flow-design.types';
 import type ApprovalConditionRegistry from './approval-condition-registry';
 import type { ConditionField } from './approval-condition.extension';
 

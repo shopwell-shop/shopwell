@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import type { ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
+import type { ApprovalNodeDescriptor } from '../approval-flow-design.types';
 import type { ApprovalDesignNode } from './approval-editor-session';
 
 /** @private */

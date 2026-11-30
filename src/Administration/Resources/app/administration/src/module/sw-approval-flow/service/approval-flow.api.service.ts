@@ -3,216 +3,26 @@ import ApiService from 'src/core/service/api.service';
 import type { HttpClient } from 'src/core/factory/http-client.types';
 import type { LoginService } from 'src/core/service/login.service';
 
-import type { ApprovalCanvasGraph } from './approval-flow-design.api.service';
-import type { PublishedSchema } from 'src/app/service/form-control-registry';
-
-/** @private */
-export interface ApprovalFormEntry {
-    type: string;
-    version: string;
-    label: string | null;
-    labelSnippet: string;
-}
-
-/** @private */
-export interface ActiveApprovalForm {
-    bindingId: string;
-    schema: PublishedSchema;
-}
-
-/** @private */
-export interface SubmissionDraft {
-    revision: number;
-    id: string;
-    title: string;
-    updatedAt: string;
-}
-
-type SubmissionPayload = {
-    bindingId: string;
-    values: Record<string, unknown>;
-    draftRevision?: number;
-};
-
-type ResubmissionForm = ActiveApprovalForm & {
-    entry: ApprovalFormEntry;
-    values: Record<string, FormValue>;
-};
-
-/** @private */
-export type ApprovalDraftForm = ResubmissionForm & { revision: number; title: string };
+import type {
+    ApprovalFormEntry,
+    ActiveApprovalForm,
+    SubmissionDraft,
+    SubmissionPayload,
+    ResubmissionForm,
+    ApprovalDraftForm,
+    ApprovalDetail,
+    ApprovalDecision,
+    ApprovalReturnTarget,
+    ApprovalReturn,
+    ApprovalTaskAssignment,
+    ApprovalTransferCandidate,
+    ApprovalDecisionReceipt,
+    ApprovalSearch,
+    ApprovalPage,
+} from '../approval-flow.types';
 
 function formPath(entry: ApprovalFormEntry): string {
     return `/_action/approval-flow/forms/${encodeURIComponent(entry.type)}/${encodeURIComponent(entry.version)}`;
-}
-
-/** @private */
-export type ApprovalView = 'todo' | 'done' | 'started';
-/** @private */
-export type ApprovalStatus = 'draft' | 'running' | 'suspended' | 'completed' | 'terminated' | 'withdrawn';
-/** @private */
-export type ApprovalOutcome = 'approved' | 'rejected';
-/** @private */
-export type ApprovalTaskAction = ApprovalOutcome | 'return' | 'transfer' | 'addSign';
-/** @private */
-export type FormValue = string | number | boolean | null | FormValue[] | { [key: string]: FormValue };
-
-/** @private */
-export interface ApprovalRequest {
-    id: string;
-    title: string;
-    businessType: string;
-    businessId: string;
-    submissionRound: number;
-    instanceId: string;
-    initiatorId: string;
-    initiatorName: string | null;
-    createdAt: string | null;
-    status: ApprovalStatus;
-    outcome: ApprovalOutcome | null;
-    aggregateVersion: number;
-}
-
-/** @private */
-export interface ApprovalDiagram extends ApprovalCanvasGraph {
-    id: string;
-    meta: ApprovalCanvasGraph['meta'] & { name: string };
-    nodes: (ApprovalCanvasGraph['nodes'][number] & {
-        labelSnippet: string | null;
-        branches: { id: string; label: string | null }[];
-    })[];
-    takenConnections: string[];
-}
-
-/** @private */
-export interface ApprovalDetail {
-    nextReminderAt: string | null;
-    request: ApprovalRequest;
-    canResubmitForm: boolean;
-    withdrawalAction: { path: string; confirmationSnippet: string } | null;
-    withdrawal: { reason: string; withdrawnAt: string | null; aggregateVersion: number } | null;
-    form: Record<string, FormValue>;
-    formSections?: { id: string; title: string; fields: string[] }[];
-    formLabels: Record<
-        string,
-        {
-            title: string;
-            labelSnippet: string | null;
-            control?: string;
-            selectedLabels?: string[];
-            columns?: { key: string; label: string; control?: string | null; total?: string | null }[];
-        }
-    >;
-    participantNames: Record<string, string>;
-    diagrams: ApprovalDiagram[];
-    executions: {
-        id: string;
-        nodeId: string;
-        sequence: number;
-        diagramId: string;
-        status: 'waiting' | 'awaiting_approval' | 'awaiting_signal' | 'completed' | 'cancelled';
-        outcome: ApprovalOutcome | null;
-    }[];
-    tasks: {
-        id: string;
-        executionId: string;
-        assigneeId: string;
-        status: 'pending' | 'blocked' | 'approved' | 'rejected' | 'cancelled';
-        blockedTaskId: string | null;
-        afterTaskId: string | null;
-    }[];
-    addSigns: {
-        taskId: string;
-        addedTaskId: string;
-        position: 'before' | 'after';
-        reason: string;
-        addedAt: string | null;
-        aggregateVersion: number;
-    }[];
-    transfers: {
-        taskId: string;
-        replacementTaskId: string;
-        reason: string;
-        transferredAt: string | null;
-        aggregateVersion: number;
-    }[];
-    returns: {
-        taskId: string;
-        targetExecutionId: string;
-        reason: string;
-        returnedAt: string | null;
-        aggregateVersion: number;
-    }[];
-    decisions: {
-        taskId: string;
-        nodeId: string;
-        assigneeId: string;
-        decision: ApprovalOutcome;
-        reason: string;
-        decidedAt: string | null;
-        aggregateVersion: number;
-    }[];
-}
-
-/** @private */
-export interface ApprovalDecision {
-    commandId: string;
-    expectedVersion: number;
-    outcome: ApprovalOutcome;
-    reason: string;
-}
-
-/** @private */
-export interface ApprovalReturnTarget {
-    executionId: string;
-    nodeId: string;
-    sequence: number;
-}
-
-/** @private */
-export interface ApprovalReturn {
-    commandId: string;
-    expectedVersion: number;
-    targetExecutionId: string;
-    reason: string;
-}
-
-/** @private */
-export interface ApprovalTaskAssignment {
-    commandId: string;
-    expectedVersion: number;
-    assigneeId: string;
-    reason: string;
-}
-
-/** @private */
-export interface ApprovalTransferCandidate {
-    id: string;
-    name: string;
-}
-
-/** @private */
-export interface ApprovalDecisionReceipt {
-    instanceId: string;
-    commandId: string;
-    status: 'running';
-    aggregateVersion: number;
-    outcome: null;
-}
-
-/** @private */
-export interface ApprovalSearch {
-    view: ApprovalView;
-    limit: number;
-    offset: number;
-    status?: ApprovalStatus;
-    term?: string;
-}
-
-/** @private */
-export interface ApprovalPage {
-    data: ApprovalRequest[];
-    meta: { total: number };
 }
 
 /** @private */

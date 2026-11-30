@@ -43,7 +43,6 @@
                 :disable-edit="true"
                 :disable-delete="true"
                 :disable-settings-table="true"
-                :additional-context-buttons="[{ key: 'view', label: $t('global.default.view') }]"
                 :show-outlines="false"
                 :enable-outline-framing="false"
                 :current-page="page"
@@ -52,7 +51,6 @@
                 :pagination-options="[10, 25, 50, 100]"
                 :disable-search="true"
                 @reload="loadDefinitions"
-                @context-select="$event.key === 'view' && $router.push(definitionRoute($event.data.id))"
                 @pagination-current-page-change="onPageChange({ page: $event, limit })"
                 @pagination-limit-change="onPageChange({ page: 1, limit: $event })"
             >
@@ -66,6 +64,19 @@
                 </template>
                 <template #column-draftUpdatedAt="{ data }">
                     {{ date(data.draftUpdatedAt) }}
+                </template>
+                <template #row-actions="{ data }">
+                    <mt-button
+                        data-action="view"
+                        variant="tertiary"
+                        size="small"
+                        square
+                        :title="$t('global.default.view')"
+                        :aria-label="$t('global.default.view')"
+                        @click="$router.push(definitionRoute(data.id))"
+                    >
+                        <mt-icon name="regular-eye" decorative />
+                    </mt-button>
                 </template>
                 <template #empty-state>
                     <mt-banner

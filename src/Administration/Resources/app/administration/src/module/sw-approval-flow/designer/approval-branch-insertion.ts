@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import type ApprovalDesignerService from './approval-designer.service';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
-import type { ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph } from '../approval-flow-design.types';
 import { APPROVAL_NODE_STEP } from './approval-editing.extension';
 
 const COLUMN_OFFSET = 176;

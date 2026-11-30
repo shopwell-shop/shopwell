@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../approval-flow-design.types';
 import type { ApprovalDesignConnection, ApprovalDesignNode } from './approval-editor-session';
 
 type Destination = Pick<ApprovalDesignConnection, 'target' | 'targetPort'>;

@@ -1,6 +1,6 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
-import type { ApprovalStatus, ApprovalOutcome } from '../../service/approval-flow.api.service';
+import type { ApprovalStatus, ApprovalOutcome } from '../../approval-flow.types';
 import template from './sw-approval-flow-status-badge.html.twig';
 
 /** @private */

@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import ApprovalDesignerService from './approval-designer.service';
 import { registerConditionNode } from './approval-condition.extension';
-import type { ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
+import type { ApprovalNodeDescriptor } from '../approval-flow-design.types';
 
 describe('conditional branch presentation', () => {
     it('describes the selected stable output using the business field and currency precision', () => {

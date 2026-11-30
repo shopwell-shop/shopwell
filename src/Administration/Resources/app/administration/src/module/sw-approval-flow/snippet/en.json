@@ -29,6 +29,12 @@
             "noPending": "There are no pending tasks to remind anyone about.",
             "failed": "Could not confirm the reminder. Try again."
         },
+        "deadline": {
+            "label": "Due date",
+            "today": "Due today at {time}",
+            "date": "Due {date}",
+            "overdue": "Overdue"
+        },
         "general": {
             "title": "Approvals",
             "description": "Personal approval requests and review history",

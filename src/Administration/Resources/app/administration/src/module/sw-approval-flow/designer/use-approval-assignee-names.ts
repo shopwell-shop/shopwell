@@ -1,6 +1,6 @@
 /** @sw-package framework */
 import { computed, inject, shallowRef, watch, type Ref } from 'vue';
-import type { ApprovalDesignGraph } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph } from '../approval-flow-design.types';
 import { reviewerRoleIds, reviewerUserIds } from './approval-assignee-sources';
 
 /** @private */

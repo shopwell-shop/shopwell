@@ -11,7 +11,7 @@ import type {
     ApprovalDesignGraph,
     ApprovalJsonValue,
     ApprovalNodeDescriptor,
-} from '../service/approval-flow-design.api.service';
+} from '../approval-flow-design.types';
 
 /** @public */
 export interface ApprovalNodeView {

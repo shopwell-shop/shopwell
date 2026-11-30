@@ -2,7 +2,7 @@
 import type { CanvasExtension } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
 import { configuredNodePorts } from './approval-node-ports';
-import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../approval-flow-design.types';
 import { canConnect } from './approval-editor-session';
 import type { ApprovalDesignConnection, ApprovalDesignNode } from './approval-editor-session';
 

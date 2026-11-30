@@ -4,7 +4,7 @@ import { approvalEntryLabel } from '../../designer/approval-design-graph';
 import type { PropType } from 'vue';
 import type Repository from 'src/core/data/repository.data';
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
-import type { ApprovalBusinessDescriptor, ApprovalJsonValue } from '../../service/approval-flow-design.api.service';
+import type { ApprovalBusinessDescriptor, ApprovalJsonValue } from '../../approval-flow-design.types';
 import {
     assigneeSources,
     reviewerRoleIds,

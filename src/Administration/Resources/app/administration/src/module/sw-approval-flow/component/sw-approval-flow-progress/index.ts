@@ -1,14 +1,14 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
-import type { ApprovalDetail, ApprovalDiagram } from '../../service/approval-flow.api.service';
+import type { ApprovalDetail, ApprovalDiagram } from '../../approval-flow.types';
 import template from './sw-approval-flow-progress.html.twig';
 import './sw-approval-flow-progress.scss';
 
 type ProgressStep = ApprovalDetail['executions'][number] & {
     statusLabel: string;
     current: boolean;
-    tasks: { id: string; name: string; status: string; statusLabel: string }[];
+    tasks: { id: string; name: string; status: string; statusLabel: string; dueAt: string | null }[];
 };
 
 /** @private */

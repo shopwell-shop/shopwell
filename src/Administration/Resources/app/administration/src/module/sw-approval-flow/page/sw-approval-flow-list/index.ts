@@ -2,12 +2,7 @@
 import { isAxiosError } from 'axios';
 import useNotification from 'src/app/composables/use-notification';
 import type { PropType } from 'vue';
-import type {
-    ApprovalRequest,
-    ApprovalStatus,
-    ApprovalView,
-    SubmissionDraft,
-} from '../../service/approval-flow.api.service';
+import type { ApprovalRequest, ApprovalStatus, ApprovalView, SubmissionDraft } from '../../approval-flow.types';
 import template from './sw-approval-flow-list.html.twig';
 import './sw-approval-flow-list.scss';
 
@@ -90,15 +85,6 @@ export default Shopwell.Component.wrapComponentConfig({
                 label: this.$t(`sw-approval-flow.views.${view}`),
             }));
         },
-        rowActions() {
-            if (this.view === 'drafts') {
-                return [
-                    { key: 'view', label: this.$t('sw-approval-flow.list.resume') },
-                    { key: 'rename', label: this.$t('sw-approval-flow.list.rename') },
-                ];
-            }
-            return [{ key: 'view', label: this.$t('global.default.view') }];
-        },
         canConfirmDraftAction(): boolean {
             if (!this.draftAction || this.isUpdatingDraft) {
                 return false;
@@ -123,6 +109,7 @@ export default Shopwell.Component.wrapComponentConfig({
                           title: this.$t('sw-approval-flow.list.request'),
                           initiatorName: this.$t('sw-approval-flow.list.initiator'),
                           status: this.$t('sw-approval-flow.list.status'),
+                          ...(this.view === 'todo' ? { dueAt: this.$t('sw-approval-flow.deadline.label') } : {}),
                           createdAt: this.$t('sw-approval-flow.list.createdAt'),
                       };
 
@@ -225,13 +212,9 @@ export default Shopwell.Component.wrapComponentConfig({
                 query: { ...this.$route.query, page: String(page), limit: String(limit) },
             });
         },
-        onRowAction({ key, data }: { key: string; data: ApprovalRequest | SubmissionDraft }) {
-            if (key === 'view') {
-                void this.$router.push(this.detailRoute(data.id));
-            } else if (key === 'rename' && 'revision' in data) {
-                this.draftName = data.title;
-                this.draftAction = { kind: 'rename', draft: data };
-            }
+        renameDraft(draft: SubmissionDraft): void {
+            this.draftName = draft.title;
+            this.draftAction = { kind: 'rename', draft };
         },
         async confirmDraftAction() {
             if (!this.draftAction || !this.canConfirmDraftAction) {

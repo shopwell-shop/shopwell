@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
 import type { CanvasEditorContext } from 'src/core/canvas-editor/canvas-extension.types';
-import type { ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph } from '../../approval-flow-design.types';
 import { COLLAPSE_PARALLEL_COMMAND } from '../../designer/approval-parallel.extension';
 import template from './sw-approval-flow-parallel-remove-modal.html.twig';
 import './sw-approval-flow-parallel-remove-modal.scss';

@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import type { NodeMetadata, EdgeMetadata } from '@antv/x6';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
-import type { ApprovalCanvasGraph } from '../../service/approval-flow-design.api.service';
+import type { ApprovalCanvasGraph } from '../../approval-flow-design.types';
 
 /** @private */
 export const APPROVAL_BRANCH_ROUTER = 'approval-flow-vertical-branch';

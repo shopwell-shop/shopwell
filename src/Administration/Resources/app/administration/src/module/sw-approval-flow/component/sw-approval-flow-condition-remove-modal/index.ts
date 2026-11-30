@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
 import type { CanvasEditorContext } from 'src/core/canvas-editor/canvas-extension.types';
-import type { ApprovalDesignGraph } from '../../service/approval-flow-design.api.service';
+import type { ApprovalDesignGraph } from '../../approval-flow-design.types';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import { branchRemovalScope, REMOVE_CONDITION_BRANCH } from '../../designer/approval-condition-branch-removal';
 import template from './sw-approval-flow-condition-remove-modal.html.twig';

@@ -2,7 +2,7 @@
 import { shallowMount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import FormControlRegistry from 'src/app/service/form-control-registry';
 import type { ComponentPublicInstance } from 'vue';
-import type { ApprovalDetail } from '../../../service/approval-flow.api.service';
+import type { ApprovalDetail } from '../../../approval-flow.types';
 
 /** @private */
 export const detail: ApprovalDetail = {
@@ -11,15 +11,15 @@ export const detail: ApprovalDetail = {
     canResubmitForm: false,
     withdrawalAction: null,
     request: {
-        id: 'request-one',
+        id: 'request-one' as EntityKey<'approval_flow_request'>,
         title: 'Transfer approval',
         businessType: 'payment:transfer',
         businessId: 'transfer',
         submissionRound: 1,
-        instanceId: 'instance',
-        initiatorId: 'author',
+        instanceId: 'instance' as EntityKey<'approval_flow_instance'>,
+        initiatorId: 'author' as EntityKey<'user'>,
         initiatorName: 'Alice',
-        createdAt: '2026-11-24T08:00:00+00:00',
+        createdAt: '2026-11-24T08:00:00+00:00' as EntitySchema.DateTime,
         status: 'running',
         outcome: null,
         aggregateVersion: 3,
@@ -51,7 +51,7 @@ export const detail: ApprovalDetail = {
     ],
     executions: [
         {
-            id: 'execution',
+            id: 'execution' as EntityKey<'approval_flow_execution'>,
             nodeId: 'review',
             sequence: 2,
             diagramId: 'instance',
@@ -61,11 +61,12 @@ export const detail: ApprovalDetail = {
     ],
     tasks: [
         {
-            id: 'task',
-            executionId: 'execution',
-            assigneeId: 'reviewer',
+            id: 'task' as EntityKey<'approval_flow_task'>,
+            executionId: 'execution' as EntityKey<'approval_flow_execution'>,
+            assigneeId: 'reviewer' as EntityKey<'user'>,
             status: 'approved',
             blockedTaskId: null,
+            dueAt: null,
             afterTaskId: null,
         },
     ],
@@ -74,9 +75,9 @@ export const detail: ApprovalDetail = {
     addSigns: [],
     decisions: [
         {
-            taskId: 'task',
+            taskId: 'task' as EntityKey<'approval_flow_task'>,
             nodeId: 'review',
-            assigneeId: 'reviewer',
+            assigneeId: 'reviewer' as EntityKey<'user'>,
             decision: 'approved',
             reason: 'Reviewed the amount.',
             decidedAt: '2026-11-24T09:00:00+00:00',
@@ -123,11 +124,20 @@ export async function createWrapper(
                     ],
                     template: `<button class="canvas" @click="$emit('select-node', 'review')">{{ views.review?.summary }}</button>`,
                 },
+                'mt-dropdown-menu-root': { template: '<div><slot/></div>' },
+                'mt-dropdown-menu-trigger': { template: '<span><slot/></span>' },
+                'mt-dropdown-menu-portal': { template: '<div><slot/></div>' },
+                'mt-action-menu': { template: '<div><slot/></div>' },
+                'mt-action-menu-item': { template: `<button @click="$emit('select')"><slot/></button>` },
                 'mt-icon': true,
                 'mt-button': { template: '<button><slot/></button>' },
                 'mt-banner': { template: '<section role="alert"><slot/></section>' },
                 'sw-loader': true,
                 'example-department': { props: ['value'], template: '<span class="department">{{ value.label }}</span>' },
+                'sw-approval-flow-task-deadline': {
+                    props: ['dueAt', 'active'],
+                    template: '<time :datetime="dueAt" :data-active="active"/>',
+                },
                 'sw-approval-flow-status-badge': true,
                 'sw-approval-flow-withdraw-modal': {
                     template: `<button class="confirm-withdrawal" @click="$emit('refresh')">Confirm</button>`,

@@ -1,7 +1,7 @@
 /** @sw-package framework */
 import useNotification from 'src/app/composables/use-notification';
 import type { HttpError } from 'src/core/factory/http-client.types';
-import type { ApprovalDetail, ApprovalTaskAction, FormValue } from '../../service/approval-flow.api.service';
+import type { ApprovalDetail, ApprovalTaskAction, FormValue } from '../../approval-flow.types';
 import template from './sw-approval-flow-detail.html.twig';
 import './sw-approval-flow-detail.scss';
 
@@ -100,6 +100,7 @@ export default Shopwell.Component.wrapComponentConfig({
                     .map((task) => ({
                         id: task.id,
                         sequence: step.sequence,
+                        dueAt: task.dueAt,
                         isAdditionalReview: task.blockedTaskId !== null || task.afterTaskId !== null,
                     })),
             );
