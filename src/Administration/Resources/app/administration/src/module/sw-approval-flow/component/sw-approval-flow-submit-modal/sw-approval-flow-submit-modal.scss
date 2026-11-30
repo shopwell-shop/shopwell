@@ -11,6 +11,14 @@
         gap: var(--scale-size-8);
     }
 
+    &__footer--confirm {
+        flex-wrap: wrap;
+
+        > :first-child {
+            margin-inline-end: auto;
+        }
+    }
+
     &__fields {
         display: grid;
         gap: var(--scale-size-24);

@@ -29,6 +29,8 @@ export default Shopwell.Component.wrapComponentConfig({
             entry: null as ApprovalFormEntry | null,
             form: null as ActiveApprovalForm | null,
             values: {} as Record<string, unknown>,
+            initialValues: {} as Record<string, unknown>,
+            confirmingClose: false,
             submissionId: '',
             loading: true,
             savingAction: null as 'draft' | 'submit' | null,
@@ -90,6 +92,9 @@ export default Shopwell.Component.wrapComponentConfig({
         saving(): boolean {
             return this.savingAction !== null;
         },
+        canSaveDraft(): boolean {
+            return !!this.form && !this.saving && !this.uncertain && this.error !== 'draftConflict';
+        },
         reloadLabel(): string {
             if (this.error === 'loadError') {
                 return 'sw-approval-flow.general.retry';
@@ -134,6 +139,16 @@ export default Shopwell.Component.wrapComponentConfig({
             const snippet = field['x-shopwell-label-snippet'];
             return snippet ? this.$t(snippet) : (field.title ?? key);
         },
+        requestClose() {
+            if (this.saving) {
+                return;
+            }
+            if (Shopwell.Utils.types.isEqual(this.values, this.initialValues)) {
+                this.$emit('close');
+            } else {
+                this.confirmingClose = true;
+            }
+        },
         async loadEntries() {
             const revision = ++this.loadRevision;
             this.loading = true;
@@ -147,6 +162,8 @@ export default Shopwell.Component.wrapComponentConfig({
             this.draftTitle = '';
             this.retryDraft = false;
             this.values = {};
+            this.initialValues = {};
+            this.confirmingClose = false;
             this.uncertain = false;
             try {
                 if (this.draftId || this.sourceId) {
@@ -184,6 +201,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 this.entry = form.entry;
                 this.form = form;
                 this.values = form.values;
+                this.initialValues = Shopwell.Utils.object.cloneDeep(form.values);
                 this.draftRevision = form.revision;
                 this.draftTitle = form.title;
                 this.submissionId = this.draftId ?? Shopwell.Utils.createId();
@@ -195,6 +213,8 @@ export default Shopwell.Component.wrapComponentConfig({
             this.entry = entry ?? null;
             this.form = null;
             this.values = {};
+            this.initialValues = {};
+            this.confirmingClose = false;
             this.error = '';
             this.detail = '';
             this.uncertain = false;
@@ -254,7 +274,7 @@ export default Shopwell.Component.wrapComponentConfig({
             }
         },
         async saveDraft() {
-            if (!this.payload || !this.entry || this.saving || this.uncertain || this.error === 'draftConflict') {
+            if (!this.payload || !this.entry || !this.canSaveDraft) {
                 return;
             }
             const revision = this.loadRevision;
@@ -276,6 +296,7 @@ export default Shopwell.Component.wrapComponentConfig({
                     return;
                 }
                 const status = isAxiosError(error) ? error.response?.status : undefined;
+                this.confirmingClose = false;
                 this.retryDraft = !status || status >= 500;
                 this.error = status === 409 ? 'draftConflict' : 'draftSaveError';
             } finally {

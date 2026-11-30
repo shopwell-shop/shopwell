@@ -124,6 +124,62 @@ describe('employee form submission', () => {
         expect(service.submitForm).not.toHaveBeenCalled();
     });
 
+    it('keeps the answers when closing the confirmation and only discards on an explicit choice', async () => {
+        const { wrapper, service } = await openForm();
+        await wrapper.get('input').setValue('Annual leave');
+        await wrapper.get('footer button:first-child').trigger('click');
+        expect(wrapper.findAll('[role="dialog"]')).toHaveLength(1);
+        expect(wrapper.emitted('close')).toBeUndefined();
+        await wrapper.get('.sw-approval-flow-submit__footer--confirm button:nth-child(2)').trigger('click');
+        expect(wrapper.get('input').element.value).toBe('Annual leave');
+        await wrapper.get('footer button:first-child').trigger('click');
+        await wrapper.get('.sw-approval-flow-submit__footer--confirm button:first-child').trigger('click');
+        expect(wrapper.emitted('close')).toHaveLength(1);
+        expect(service.saveDraft).not.toHaveBeenCalled();
+        expect(service.submitForm).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [undefined, undefined, ''],
+        ['withdrawn', undefined, 'Original'],
+        [undefined, 'my-draft', 'Partial'],
+    ])('closes directly when the original answers have been restored (%s, %s)', async (sourceId, draftId, original) => {
+        const { wrapper } = await openForm(schema, [entry], sourceId, draftId);
+        await wrapper.get('input').setValue('Changed');
+        await wrapper.get('input').setValue(original);
+        await wrapper.get('footer button:first-child').trigger('click');
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('saves incomplete edits from the confirmation under the original draft revision', async () => {
+        const { wrapper, service } = await openForm(schema, [entry], undefined, 'my-draft');
+        await wrapper.get('input').setValue('Edited');
+        await wrapper.get('footer button:first-child').trigger('click');
+        await wrapper.get('.sw-approval-flow-submit__footer--confirm button:last-child').trigger('click');
+        await flushPromises();
+        expect(service.saveDraft).toHaveBeenCalledWith(entry, 'my-draft', {
+            bindingId: 'binding',
+            values: { reason: 'Edited' },
+            draftRevision: 3,
+        });
+        expect(wrapper.emitted('saved')).toHaveLength(1);
+        expect(wrapper.emitted('close')).toHaveLength(1);
+        expect(service.submitForm).not.toHaveBeenCalled();
+    });
+
+    it('restores the form with its answers and the error when saving on close fails', async () => {
+        const { wrapper, service } = await openForm();
+        service.saveDraft.mockRejectedValueOnce({ isAxiosError: true, response: { status: 422 } });
+        await wrapper.get('input').setValue('Incomplete');
+        await wrapper.get('footer button:first-child').trigger('click');
+        await wrapper.get('.sw-approval-flow-submit__footer--confirm button:last-child').trigger('click');
+        await flushPromises();
+        expect(wrapper.get('[role="alert"]').text()).toContain('draftSaveError');
+        expect(wrapper.get('input').element.value).toBe('Incomplete');
+        expect(wrapper.get('input').attributes('disabled')).toBeUndefined();
+        expect(wrapper.emitted('close')).toBeUndefined();
+    });
+
     it('opens a withdrawn form for editing and submits fresh answers under the current binding', async () => {
         const { wrapper, service } = await openForm(schema, [entry], 'withdrawn');
         expect(wrapper.get('[role="dialog"]').attributes('width')).toBe('m');

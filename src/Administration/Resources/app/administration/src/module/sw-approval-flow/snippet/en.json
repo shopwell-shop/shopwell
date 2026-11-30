@@ -47,7 +47,10 @@
             "retryDraft": "Retry save",
             "draftConflict": "This draft has changed. Open the latest draft to continue.",
             "draftSaveError": "Could not confirm the save. Try saving again.",
-            "reopen": "Reopen draft"
+            "reopen": "Reopen draft",
+            "unsavedTitle": "Leave this application?",
+            "unsavedMessage": "Discarding changes will lose the edits from this session.",
+            "keepFilling": "Continue editing"
         },
         "views": {
             "todo": "Pending",

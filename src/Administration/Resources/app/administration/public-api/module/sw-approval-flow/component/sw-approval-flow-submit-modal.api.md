@@ -24,6 +24,7 @@ emits
   saved(...args: any[])  [private]
 
 data
+  confirmingClose: any  [private]
   detail: any  [private]
   draftRevision: any  [private]
   draftTitle: any  [private]
@@ -31,6 +32,7 @@ data
   entry: any  [private]
   error: any  [private]
   form: any  [private]
+  initialValues: any  [private]
   loadRevision: any  [private]
   loading: any  [private]
   retryDraft: any  [private]
@@ -40,6 +42,7 @@ data
   values: any  [private]
 
 computed
+  canSaveDraft: boolean  [private]
   modalWidth: 'm' | 'l'  [private]
   needsReload: boolean  [private]
   options: any  [private]
@@ -54,6 +57,7 @@ methods
   fieldLabel(key: string, field: PublishedField): string  [private]
   loadEntries(): Promise<any>  [private]
   loadExistingForm(revision: number): Promise<any>  [private]
+  requestClose(): any  [private]
   saveDraft(): Promise<any>  [private]
   selectForm(type: string): Promise<any>  [private]
   showSubmissionError(error: unknown): any  [private]

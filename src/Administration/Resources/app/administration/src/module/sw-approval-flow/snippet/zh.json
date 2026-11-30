@@ -47,7 +47,10 @@
             "retryDraft": "重试保存",
             "draftConflict": "草稿已变更，请打开最新草稿继续填写。",
             "draftSaveError": "未能确认草稿已保存，请重试。",
-            "reopen": "重新打开"
+            "reopen": "重新打开",
+            "unsavedTitle": "退出填写？",
+            "unsavedMessage": "放弃修改将丢失本次填写的内容。",
+            "keepFilling": "继续填写"
         },
         "views": {
             "todo": "待我审批",
