@@ -414,12 +414,14 @@
                       "type": "boolean"
                     },
                     "recipientLabel": {
+                      "description": "Masked recipient label captured at submission, available to payout operators with payment_transfer:update.",
                       "type": [
                         "string",
                         "null"
                       ]
                     },
                     "paymentAccountLabel": {
+                      "description": "Payment account name captured at submission, available to payout operators with payment_transfer:update.",
                       "type": [
                         "string",
                         "null"
@@ -560,12 +562,14 @@
                       "type": "boolean"
                     },
                     "recipientLabel": {
+                      "description": "Masked recipient label captured at submission, available to payout operators with payment_transfer:update.",
                       "type": [
                         "string",
                         "null"
                       ]
                     },
                     "paymentAccountLabel": {
+                      "description": "Payment account name captured at submission, available to payout operators with payment_transfer:update.",
                       "type": [
                         "string",
                         "null"

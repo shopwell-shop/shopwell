@@ -1268,6 +1268,7 @@ The experimental Workflow endpoints and finance approval preview and configurati
 
 The transfer approval endpoints now accept withdrawal by the initiator while an Approval Flow transfer is pending.
 Reapplying after withdrawal or rejection creates a linked transfer under the currently active release and preserves the original approval history.
+Payout operators with `payment_transfer:update` see the masked recipient and account name captured at submission when confirming a transfer.
 The transfer approval detail includes `reapplications` with the transfer number, ID and current approval status of each direct reapplication, newest first.
 
 ### Installed extensions tell whether they can be removed

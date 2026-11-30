@@ -20,6 +20,7 @@ use Shopwell\Core\System\Payment\Transfer\Api\PaymentTransferPresenter;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalException;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalRequestService;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalRequestStore;
+use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalView;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferService;
 use Shopwell\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Execution\Instance\_fixtures\ApprovalRuntimeFixture;
@@ -97,6 +98,26 @@ class PaymentTransferApprovalRequestServiceTest extends TestCase
         $snapshot = json_decode($row['snapshot'], associative: true, flags: \JSON_THROW_ON_ERROR);
         static::assertSame($transfer->recipient?->identityValue, $snapshot['recipient']['identityValue']);
         static::assertSame(0, $container->get(PaymentTransferService::class)->getById($transfer->id)->submitAttempts);
+    }
+
+    public function testPayoutConfirmationShowsTheLabelsCapturedAtSubmission(): void
+    {
+        $container = static::getContainer();
+        $transfer = PaymentTransferApprovalFixture::create($container);
+        $this->service->submit($transfer->id, $this->context);
+
+        $container->get('payment_account.repository')->update([['id' => $transfer->accountId, 'name' => 'Renamed account']], Context::createDefaultContext());
+        $view = $container->get(PaymentTransferApprovalView::class);
+        $source = new AdminApiSource($this->reviewerId);
+        $source->setPermissions(['payment_transfer:read']);
+        $detail = $view->detail($transfer, Context::createDefaultContext($source));
+        static::assertNull($detail['recipientLabel']);
+        static::assertNull($detail['paymentAccountLabel']);
+
+        $source->setPermissions(['payment_transfer:read', 'payment_transfer:update']);
+        $detail = $view->detail($transfer, Context::createDefaultContext($source));
+        static::assertSame('re****nt', $detail['recipientLabel']);
+        static::assertSame('Transfer claim account', $detail['paymentAccountLabel']);
     }
 
     public function testSubmissionStartsTheInstanceAndCreatesTheReviewersTask(): void

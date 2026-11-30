@@ -93,6 +93,9 @@ class PaymentTransferApprovalView
             && $context->isAllowed('payment_transfer:create')
             && $transfer->submitAttempts === 0;
         $state = $transfer->statusMachineState?->getTechnicalName();
+        $form = $context->isAllowed('payment_transfer:update')
+            ? json_decode($request->getFormJson(), associative: true, flags: \JSON_THROW_ON_ERROR)
+            : [];
 
         return $this->summary($request, $result, $context) + [
             'instanceId' => $request->getInstanceId(),
@@ -106,8 +109,8 @@ class PaymentTransferApprovalView
             ),
             'previousTransfer' => $this->evidence->previousTransfer($transferId, $context),
             'reapplications' => $this->reapplications($transferId, $context),
-            'recipientLabel' => null,
-            'paymentAccountLabel' => null,
+            'recipientLabel' => $form['recipient'] ?? null,
+            'paymentAccountLabel' => $form['paymentAccount'] ?? null,
         ];
     }
 
