@@ -63,6 +63,8 @@ export interface ApprovalNodePresentation {
     insertCommand?: string;
     /** Allow a serial copy of this single-input, single-output step with its existing configuration. */
     duplicable?: boolean;
+    /** Allow this step to swap execution order with an adjacent serial step. */
+    reorderable?: boolean;
     /** Set to false when the node provides its own removal action. */
     removable?: boolean;
     portCardinality?: Record<string, 'one' | 'many'>;

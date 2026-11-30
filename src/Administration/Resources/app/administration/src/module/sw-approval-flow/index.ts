@@ -5,6 +5,7 @@ import { assigneeSummary } from './designer/approval-assignee-sources';
 import ApprovalDesignerService from './designer/approval-designer.service';
 import { registerConditionNode } from './designer/approval-condition.extension';
 import { registerApprovalParallelNodes } from './designer/approval-parallel.extension';
+import { registerNodeOrder } from './designer/approval-node-order.extension';
 import { registerNodeDuplication } from './designer/approval-duplicate-node.extension';
 import { approvalNodeNameExtension } from './designer/approval-node-name.extension';
 import { registerApprovalReconnect } from './designer/approval-reconnect.extension';
@@ -64,6 +65,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
     });
     designer.registerNode('core:approval@1.0.0', {
         duplicable: true,
+        reorderable: true,
         sharedBranchInputs: ['in'],
         icon: 'regular-check-circle',
         settingsComponent,
@@ -85,6 +87,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
     });
     designer.registerNode('core:subflow@1.0.0', {
         duplicable: true,
+        reorderable: true,
         icon: 'regular-flow',
         settingsComponent: 'sw-approval-flow-subflow-settings',
         initialConfiguration: () => ({}),
@@ -111,6 +114,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
 
     designer.registerExtension(approvalNodeNameExtension);
     registerNodeDuplication(designer);
+    registerNodeOrder(designer);
     registerApprovalParallelNodes(designer);
     registerConditionNode(designer);
     registerApprovalReconnect(designer);

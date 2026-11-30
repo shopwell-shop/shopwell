@@ -356,6 +356,8 @@
             "fit": "Fit view",
             "canvas": "Approval flow canvas",
             "selection": "Node",
+            "moveNodeUp": "Move up",
+            "moveNodeDown": "Move down",
             "duplicateNode": "Duplicate node",
             "removeNode": "Remove node",
             "connectionSettings": "Connection settings",
