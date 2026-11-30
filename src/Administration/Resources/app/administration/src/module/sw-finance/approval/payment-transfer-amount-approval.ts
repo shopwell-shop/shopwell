@@ -22,6 +22,7 @@ function isTransfer(document: ApprovalDesignGraph): boolean {
 export function registerPaymentTransferAmountApproval(designer: ServiceContainer['approvalDesignerService']): void {
     designer.registerNode(NODE_KEY, {
         icon: 'regular-money-bill',
+        outputLabelSnippets: { [BELOW]: `${SNIPPET}.below`, [AT_OR_ABOVE]: `${SNIPPET}.atOrAbove` },
         settingsComponent: 'sw-finance-transfer-amount-settings',
         picker: {
             groupSnippet: `${SNIPPET}.group`,
@@ -40,10 +41,6 @@ export function registerPaymentTransferAmountApproval(designer: ServiceContainer
                     ? `${fromMinorUnits(threshold, currency)} ${currency}`
                     : translate(`${SNIPPET}.setThreshold`),
                 tone: configured ? 'brand' : 'attention',
-                outputLabels: {
-                    [BELOW]: translate(`${SNIPPET}.below`),
-                    [AT_OR_ABOVE]: translate(`${SNIPPET}.atOrAbove`),
-                },
             };
         },
     });

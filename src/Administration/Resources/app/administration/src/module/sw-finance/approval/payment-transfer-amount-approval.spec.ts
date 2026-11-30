@@ -98,6 +98,19 @@ describe('payment transfer amount approval editor', () => {
 
         const document = session.getState().document;
         const manager = document.nodes[4];
+        const views = designer.nodeViews(
+            document,
+            { nodeTypes: [], businessTypes: [], approvalPolicies: [], graphSchema: '' },
+            {},
+            (key) => key,
+        );
+        expect(views.amount).toMatchObject({
+            outputOrder: ['below', 'atOrAbove'],
+            outputLabels: {
+                below: 'sw-finance.transfer.approvalAmount.below',
+                atOrAbove: 'sw-finance.transfer.approvalAmount.atOrAbove',
+            },
+        });
         expect(document.nodes[1].config).toEqual(original.nodes[1].config);
         expect(manager.config.assignees).toEqual([{ kind: 'core:users' }]);
         expect(document.connections).toEqual([

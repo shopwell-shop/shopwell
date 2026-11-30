@@ -1,6 +1,6 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
-import type { ApprovalNodeView } from '../../designer/approval-designer.service';
+import { baseNodeView, type ApprovalNodeView } from '../../designer/approval-designer.service';
 import type { ApprovalDetail, ApprovalDiagram } from '../../approval-flow.types';
 import template from './sw-approval-flow-progress.html.twig';
 import './sw-approval-flow-progress.scss';
@@ -71,20 +71,25 @@ export default Shopwell.Component.wrapComponentConfig({
                         step.current ? status === 'pending' : status !== 'transferred' && status !== 'cancelled',
                     ) ?? [];
                 const names = reviewers.map((task) => task.name).join(this.$t('sw-approval-flow.detail.choiceSeparator'));
+                const fixed = baseNodeView(node.ports, presentation, (snippet) =>
+                    this.$te(snippet) ? this.$t(snippet) : undefined,
+                );
                 const view: ApprovalNodeView = {
+                    ...fixed,
                     title: this.nodeTitle(node),
-                    icon: presentation?.icon ?? presentation?.picker?.icon,
-                    shape: presentation?.shape,
                     summary: step ? [names, step.statusLabel].filter(Boolean).join(' · ') : undefined,
                 };
                 if (node.branches.length) {
+                    const fixedLabels = new Map(Object.entries(fixed.outputLabels ?? {}));
                     view.outputOrder = node.branches.map(({ id }) => id);
                     view.outputLabels = Object.fromEntries(
                         node.branches.map(({ id, label }, index) => [
                             id,
-                            label === null
-                                ? this.$t('sw-approval-flow.condition.fallback')
-                                : label || this.$t('sw-approval-flow.detail.numberedBranch', { number: index + 1 }),
+                            label ||
+                                fixedLabels.get(id) ||
+                                (label === null
+                                    ? this.$t('sw-approval-flow.condition.fallback')
+                                    : this.$t('sw-approval-flow.detail.numberedBranch', { number: index + 1 })),
                         ]),
                     );
                 }

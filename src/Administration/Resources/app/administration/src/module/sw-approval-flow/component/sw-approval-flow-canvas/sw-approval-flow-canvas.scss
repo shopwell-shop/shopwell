@@ -80,5 +80,10 @@
         display: flex;
         width: 100%;
         height: 100%;
+        color: var(--color-interaction-primary-default);
+    }
+
+    &__branch-icon &__node-icon {
+        color: var(--color-icon-secondary-default);
     }
 }

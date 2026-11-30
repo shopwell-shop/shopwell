@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import type { NodeMetadata, EdgeMetadata } from '@antv/x6';
+import { canvasIconMarkup } from './approval-flow-canvas-icons';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import type { ApprovalCanvasGraph } from '../../approval-flow-design.types';
 
@@ -8,6 +9,14 @@ export const APPROVAL_BRANCH_ROUTER = 'approval-flow-vertical-branch';
 
 const BRANCH_WIDTH = 204;
 const BRANCH_HEIGHT = 52;
+const BRANCH_ICON = {
+    x: 12,
+    y: (BRANCH_HEIGHT - 16) / 2,
+    width: 16,
+    height: 16,
+    class: 'sw-approval-flow-designer__branch-icon',
+    pointerEvents: 'none',
+};
 const ROW_SPACE = 100;
 const LANE_WIDTH = 352;
 const NODE_GAP = 32;
@@ -49,6 +58,7 @@ function branchCard(branch: Branch, center: number, y: number): NodeMetadata {
         },
         markup: [
             { tagName: 'rect', selector: 'body' },
+            canvasIconMarkup,
             { tagName: 'text', selector: 'label' },
             { tagName: 'text', selector: 'description' },
         ],
@@ -68,23 +78,25 @@ function branchCard(branch: Branch, center: number, y: number): NodeMetadata {
                 'data-approval-output': port,
                 'data-approval-owner': owner,
             },
+            symbol: BRANCH_ICON,
+            icon: { 'data-approval-node-icon': 'regular-sitemap' },
             label: {
-                refX: 12,
+                refX: 36,
                 refY: description ? 16 : 26,
                 textAnchor: 'start',
                 textVerticalAnchor: 'middle',
-                textWrap: { text: title, width: BRANCH_WIDTH - 26, height: 19, ellipsis: true },
+                textWrap: { text: title, width: BRANCH_WIDTH - 48, height: 19, ellipsis: true },
                 fontSize: 13,
                 fontWeight: 600,
                 fill: 'var(--color-text-primary-default)',
                 pointerEvents: 'none',
             },
             description: {
-                refX: 12,
+                refX: 36,
                 refY: 35,
                 textAnchor: 'start',
                 textVerticalAnchor: 'middle',
-                textWrap: { text: description, width: BRANCH_WIDTH - 26, height: 17, ellipsis: true },
+                textWrap: { text: description, width: BRANCH_WIDTH - 48, height: 17, ellipsis: true },
                 fontSize: 12,
                 fill: 'var(--color-text-secondary-default)',
                 pointerEvents: 'none',

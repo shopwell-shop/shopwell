@@ -297,6 +297,21 @@ describe('approval canvas connections', () => {
 });
 
 describe('approval canvas node icons', () => {
+    it('places a decorative flow icon before the title and description of each ordered branch', () => {
+        const view = { title: 'Budget', outputOrder: ['out', 'fallback'], outputDescriptions: { out: 'Under the limit' } };
+        const { nodes } = projectGraph(graph, { left: view });
+        const cards = nodes.slice(graph.nodes.length);
+        expect(cards).toHaveLength(2);
+        for (const card of cards) {
+            expect(card.attrs).toMatchObject({
+                symbol: { x: 12, y: 18, width: 16, height: 16, pointerEvents: 'none' },
+                icon: { 'data-approval-node-icon': 'regular-sitemap' },
+                label: { refX: 36 },
+                description: { refX: 36 },
+            });
+        }
+    });
+
     it('places each registered Meteor icon on its own card, including terminals', () => {
         const { nodes } = projectGraph(graph, {
             left: { title: 'Approval', icon: 'regular-check-circle' },

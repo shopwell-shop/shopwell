@@ -171,6 +171,7 @@ Each branch matches any of its groups, and each group must match all its compari
 Include `ConditionNodeCompiler` and `ConditionNodeExecutor` in the deployment artifact manifest for definitions using the node.
 Administration node presentations can return `configurationIssues` from `view()` with a configuration-relative JSON pointer and a translated message.
 The designer includes these issues in its live diagnostics and passes `settingsFocus.path` to the settings component when the operator locates an issue.
+Register `outputLabelSnippets` on a versioned Administration node presentation to share fixed output labels between the designer and participant diagrams.
 Node presentations can return `outputOrder` to display ordered branches with their `outputLabels` and `outputDescriptions`.
 Selecting a branch passes its port ID as `settingsFocus.output` to the settings component.
 Approval designer extensions receive the session's node type catalog as the second argument to `setup`.

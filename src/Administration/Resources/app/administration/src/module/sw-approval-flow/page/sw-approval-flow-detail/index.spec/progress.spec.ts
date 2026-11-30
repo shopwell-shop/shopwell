@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import { shallowMount } from '@vue/test-utils';
 import { createWrapper, detail } from './create-wrapper';
 
 describe('approval progress', () => {
@@ -68,6 +69,48 @@ describe('approval progress', () => {
         });
         expect(canvas.props('takenOutputs')).toEqual({ budget: ['low'] });
         expect(canvas.props('takenConnections')).toEqual(['route-low']);
+    });
+
+    it('labels only published outputs from the matching node presentation without evaluating its editor view', async () => {
+        const diagram = detail.diagrams[0];
+        const route = {
+            ...diagram.nodes[0],
+            id: 'route',
+            type: 'example:route',
+            ports: [
+                { id: 'in', direction: 'input' },
+                { id: 'below', direction: 'output' },
+                { id: 'above', direction: 'output' },
+            ],
+        };
+        const editorView = jest.fn();
+        const getNode = jest.fn().mockReturnValue({
+            view: editorView,
+            outputLabelSnippets: { below: 'example.below', above: 'example.above', removed: 'example.removed' },
+        });
+        const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-progress', { sync: true }), {
+            props: { diagrams: [{ ...diagram, nodes: [route] }], steps: [] },
+            global: {
+                provide: { approvalDesignerService: { getNode } },
+                mocks: {
+                    $te: (key: string) => key === 'example.below',
+                    $t: (key: string) => (key === 'example.below' ? '低于阈值' : key),
+                },
+                stubs: {
+                    'sw-approval-flow-canvas': { name: 'sw-approval-flow-canvas', props: ['views'], template: '<div/>' },
+                },
+            },
+        });
+
+        expect(getNode).toHaveBeenCalledWith('example:route@1.0.0');
+        expect(editorView).not.toHaveBeenCalled();
+        expect(wrapper.getComponent({ name: 'sw-approval-flow-canvas' }).props('views')).toMatchObject({
+            route: {
+                outputOrder: ['below', 'above'],
+                outputLabels: { below: '低于阈值', above: 'above' },
+            },
+        });
+        wrapper.unmount();
     });
 
     it('keeps repeated visits and their reviewers separate and highlights only live work', async () => {

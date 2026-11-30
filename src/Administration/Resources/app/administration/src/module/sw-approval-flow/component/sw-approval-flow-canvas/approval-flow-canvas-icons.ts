@@ -9,6 +9,20 @@ const meteorIcons = new Set(typeof __METEOR_ICON_NAMES__ === 'undefined' ? [] : 
 const ICON_ATTRIBUTE = 'data-approval-node-icon';
 
 /** @private */
+export const canvasIconMarkup = {
+    tagName: 'foreignObject',
+    selector: 'symbol',
+    children: [
+        {
+            tagName: 'div',
+            ns: 'http://www.w3.org/1999/xhtml',
+            selector: 'icon',
+            className: 'sw-approval-flow-designer__node-icon',
+        },
+    ],
+};
+
+/** @private */
 export function renderCanvasIcons(canvas: Graph, viewport: HTMLElement): () => void {
     const mounted = new Set<HTMLElement>();
 
@@ -30,10 +44,7 @@ export function renderCanvasIcons(canvas: Graph, viewport: HTMLElement): () => v
 
             const icon = host.getAttribute(ICON_ATTRIBUTE);
             const name = icon && meteorIcons.has(icon) ? icon : 'regular-square';
-            render(
-                h(MtIcon, { name, decorative: true, size: '100%', color: 'var(--color-interaction-primary-default)' }),
-                host,
-            );
+            render(h(MtIcon, { name, decorative: true, size: '100%', color: 'currentColor' }), host);
             mounted.add(host);
         });
     }

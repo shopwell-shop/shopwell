@@ -45,6 +45,8 @@ export interface ApprovalNodePresentation {
     shape?: ApprovalNodeView['shape'];
     /** Meteor icon used on the canvas and by default in the node picker. */
     icon?: string;
+    /** Localized names of fixed output ports, shared by the editor and participant diagrams. */
+    outputLabelSnippets?: Record<string, string>;
     initialConfiguration: () => Record<string, ApprovalJsonValue>;
     view?: (
         node: ApprovalDesignGraph['nodes'][number],
@@ -187,10 +189,11 @@ export default class ApprovalDesignerService {
                 business,
                 assigneeNames,
             );
+            const fixed = baseNodeView(node.ports, presentation, translate);
             views.set(node.id, {
-                icon: presentation?.icon ?? presentation?.picker?.icon,
-                shape: presentation?.shape,
+                ...fixed,
                 ...view,
+                ...(fixed.outputLabels ? { outputLabels: { ...fixed.outputLabels, ...view?.outputLabels } } : {}),
                 title: node.name ?? view?.title ?? translate(types.get(key)?.labelSnippet ?? key) ?? key,
             });
         }
@@ -217,4 +220,35 @@ export default class ApprovalDesignerService {
             extensions: {},
         };
     }
+}
+
+/** @private */
+export function baseNodeView(
+    ports: ApprovalDesignGraph['nodes'][number]['ports'],
+    presentation: ApprovalNodePresentation | undefined,
+    translate: (key: string) => string | undefined,
+): Partial<ApprovalNodeView> {
+    const view: Partial<ApprovalNodeView> = {
+        icon: presentation?.icon ?? presentation?.picker?.icon,
+        shape: presentation?.shape,
+    };
+    const snippets = presentation?.outputLabelSnippets;
+    if (!snippets) {
+        return view;
+    }
+
+    const outputs = ports.filter(({ direction }) => direction === 'output').map(({ id }) => id);
+    const labels = new Map<string, string>();
+    for (const id of outputs) {
+        if (Object.hasOwn(snippets, id)) {
+            labels.set(id, translate(snippets[id]) ?? id);
+        }
+    }
+
+    if (labels.size) {
+        view.outputOrder = outputs;
+        view.outputLabels = Object.fromEntries(labels);
+    }
+
+    return view;
 }

@@ -19,6 +19,10 @@
         stroke: color-mix(in srgb, var(--color-border-positive-default) 58%, var(--color-border-secondary-default));
     }
 
+    [data-progress="completed"] ~ .sw-approval-flow-designer__branch-icon .sw-approval-flow-designer__node-icon {
+        color: var(--color-icon-positive-default);
+    }
+
     [data-progress="current"] {
         fill: var(--color-background-brand-default);
         stroke: var(--color-border-brand-selected);

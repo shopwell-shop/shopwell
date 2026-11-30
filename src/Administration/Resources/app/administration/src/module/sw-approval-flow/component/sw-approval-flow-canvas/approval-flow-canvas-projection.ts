@@ -3,6 +3,7 @@ import type { EdgeMetadata, Graph, NodeMetadata, PointLike } from '@antv/x6';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
 import type { ApprovalCanvasGraph } from '../../approval-flow-design.types';
 
+import { canvasIconMarkup } from './approval-flow-canvas-icons';
 import { APPROVAL_BRANCH_ROUTER, layoutBranchRows } from './approval-branch-layout';
 
 const NODE_HEIGHT = 72;
@@ -30,18 +31,7 @@ const LABEL_STYLE = {
 const NODE_MARKUP = [
     { tagName: 'rect', selector: 'body' },
     { tagName: 'rect', selector: 'mark' },
-    {
-        tagName: 'foreignObject',
-        selector: 'symbol',
-        children: [
-            {
-                tagName: 'div',
-                ns: 'http://www.w3.org/1999/xhtml',
-                selector: 'icon',
-                className: 'sw-approval-flow-designer__node-icon',
-            },
-        ],
-    },
+    canvasIconMarkup,
     { tagName: 'text', selector: 'title' },
     { tagName: 'text', selector: 'summary' },
     { tagName: 'path', selector: 'chevron' },
