@@ -8,7 +8,7 @@ import {
     type PublishedField,
 } from 'src/app/service/form-control-registry';
 import { sectionRows } from 'src/app/service/form-sections';
-import type { ActiveApprovalForm, ApprovalFormEntry } from '../../service/approval-flow.api.service';
+import type { ActiveApprovalForm, ApprovalDraftForm, ApprovalFormEntry } from '../../service/approval-flow.api.service';
 import template from './sw-approval-flow-submit-modal.html.twig';
 import './sw-approval-flow-submit-modal.scss';
 
@@ -32,7 +32,7 @@ export default Shopwell.Component.wrapComponentConfig({
             form: null as ActiveApprovalForm | null,
             values: {} as Record<string, unknown>,
             initialValues: {} as Record<string, unknown>,
-            pendingAction: null as FormLeaveAction | null,
+            pendingAction: null as FormLeaveAction | { kind: 'replace'; draft: ApprovalDraftForm } | null,
             submissionId: '',
             loading: true,
             savingAction: null as 'draft' | 'submit' | null,
@@ -95,7 +95,13 @@ export default Shopwell.Component.wrapComponentConfig({
             return this.savingAction !== null;
         },
         canSaveDraft(): boolean {
-            return !!this.form && !this.saving && !this.uncertain && this.error !== 'draftConflict';
+            return (
+                !!this.form &&
+                !this.loading &&
+                !this.saving &&
+                !this.uncertain &&
+                !['draftConflict', 'draftReloadError'].includes(this.error)
+            );
         },
         saveDraftLabel(): string {
             if (this.pendingAction?.kind === 'switch') {
@@ -104,13 +110,13 @@ export default Shopwell.Component.wrapComponentConfig({
             return this.retryDraft ? 'sw-approval-flow.submit.retryDraft' : 'sw-approval-flow.submit.saveDraft';
         },
         reloadLabel(): string {
-            if (this.error === 'loadError') {
+            if (this.error === 'loadError' || this.error === 'draftReloadError') {
                 return 'sw-approval-flow.general.retry';
             }
             return this.draftId ? 'sw-approval-flow.submit.reopen' : 'sw-approval-flow.submit.reload';
         },
         needsReload(): boolean {
-            return this.error === 'draftConflict' || this.error === 'changed';
+            return this.error === 'draftConflict' || this.error === 'draftReloadError' || this.error === 'changed';
         },
         payload() {
             if (!this.form) {
@@ -213,14 +219,44 @@ export default Shopwell.Component.wrapComponentConfig({
                 ? await this.approvalFlowApiService.resumeDraft(this.draftId)
                 : { ...(await this.approvalFlowApiService.resubmissionForm(this.sourceId)), revision: 0, title: '' };
             if (revision === this.loadRevision) {
-                this.entries = [form.entry];
-                this.entry = form.entry;
-                this.form = form;
-                this.values = form.values;
-                this.initialValues = Shopwell.Utils.object.cloneDeep(form.values);
-                this.draftRevision = form.revision;
-                this.draftTitle = form.title;
-                this.submissionId = this.draftId ?? Shopwell.Utils.createId();
+                this.applyExistingForm(form);
+            }
+        },
+        applyExistingForm(form: ApprovalDraftForm) {
+            this.entries = [form.entry];
+            this.entry = form.entry;
+            this.form = form;
+            this.values = form.values;
+            this.initialValues = Shopwell.Utils.object.cloneDeep(form.values);
+            this.draftRevision = form.revision;
+            this.draftTitle = form.title;
+            this.submissionId = this.draftId ?? Shopwell.Utils.createId();
+            this.pendingAction = null;
+            this.error = '';
+            this.detail = '';
+        },
+        async reloadForm() {
+            if (!this.draftId || !this.form) {
+                await this.loadEntries();
+                return;
+            }
+
+            const revision = ++this.loadRevision;
+            this.loading = true;
+            try {
+                const draft = await this.approvalFlowApiService.resumeDraft(this.draftId);
+                if (revision === this.loadRevision && !this.pendingAction) {
+                    this.error = 'draftConflict';
+                    this.pendingAction = { kind: 'replace', draft };
+                }
+            } catch {
+                if (revision === this.loadRevision) {
+                    this.error = 'draftReloadError';
+                }
+            } finally {
+                if (revision === this.loadRevision) {
+                    this.loading = false;
+                }
             }
         },
         async selectForm(type: string | null) {

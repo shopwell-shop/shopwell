@@ -39,6 +39,9 @@ type ResubmissionForm = ActiveApprovalForm & {
     values: Record<string, FormValue>;
 };
 
+/** @private */
+export type ApprovalDraftForm = ResubmissionForm & { revision: number; title: string };
+
 function formPath(entry: ApprovalFormEntry): string {
     return `/_action/approval-flow/forms/${encodeURIComponent(entry.type)}/${encodeURIComponent(entry.version)}`;
 }
@@ -260,9 +263,7 @@ export default class ApprovalFlowApiService extends ApiService {
 
     resumeDraft(id: string) {
         return this.httpClient
-            .get<
-                ResubmissionForm & { revision: number; title: string }
-            >(`/_action/approval-flow/form-drafts/${id}`, { headers: this.getBasicHeaders() })
+            .get<ApprovalDraftForm>(`/_action/approval-flow/form-drafts/${id}`, { headers: this.getBasicHeaders() })
             .then((response) => response.data);
     }
 

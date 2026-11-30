@@ -55,10 +55,12 @@ computed
   visibleFields: any  [private]
 
 methods
+  applyExistingForm(form: ApprovalDraftForm): any  [private]
   fieldLabel(key: string, field: PublishedField): string  [private]
   leaveForm(action: FormLeaveAction): any  [private]
   loadEntries(): Promise<any>  [private]
   loadExistingForm(revision: number): Promise<any>  [private]
+  reloadForm(): Promise<any>  [private]
   requestLeave(action: FormLeaveAction): any  [private]
   saveDraft(): Promise<any>  [private]
   selectForm(type: string | null): Promise<any>  [private]

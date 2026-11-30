@@ -17,15 +17,17 @@
             >
                 {{ $t('sw-approval-flow.submit.' + error) }} {{ detail }}
                 <mt-button
-                    v-if="error === 'changed' || error === 'loadError' || (error === 'draftConflict' && draftId)"
+                    v-if="error === 'loadError' || (needsReload && (draftId || error === 'changed'))"
                     size="small"
                     variant="secondary"
-                    @click="loadEntries"
+                    :disabled="loading"
+                    :is-loading="loading"
+                    @click="reloadForm"
                 >
                     {{ $t(reloadLabel) }}
                 </mt-button>
             </mt-banner>
-            <mt-loader v-if="loading" />
+            <mt-loader v-if="loading && !form" />
             <template v-else-if="entries.length">
                 <mt-select
                     v-if="options.length > 1"
@@ -123,6 +125,34 @@
                     @click="submit"
                 >
                     {{ $t(uncertain ? 'sw-approval-flow.general.retry' : 'sw-approval-flow.submit.send') }}
+                </mt-button>
+            </div>
+        </template>
+    </mt-modal>
+</mt-modal-root>
+<mt-modal-root
+    v-else-if="pendingAction.kind === 'replace'"
+    :is-open="true"
+    @change="!$event && (pendingAction = null)"
+>
+    <mt-modal
+        width="s"
+        :title="$t('sw-approval-flow.submit.replaceDraftTitle')"
+    >
+        <p>{{ $t('sw-approval-flow.submit.replaceDraftMessage') }}</p>
+        <template #footer>
+            <div class="sw-approval-flow-submit__footer">
+                <mt-button
+                    variant="secondary"
+                    @click="pendingAction = null"
+                >
+                    {{ $t('global.default.cancel') }}
+                </mt-button>
+                <mt-button
+                    variant="primary"
+                    @click="applyExistingForm(pendingAction.draft)"
+                >
+                    {{ $t('sw-approval-flow.submit.useLatestDraft') }}
                 </mt-button>
             </div>
         </template>
