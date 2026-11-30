@@ -67,7 +67,15 @@
             "allStatuses": "All statuses",
             "loadError": "Approvals could not be loaded. Please try again.",
             "updatedAt": "Last edited",
-            "resume": "Continue editing"
+            "resume": "Continue editing",
+            "deleteTitle": "Delete draft",
+            "deleteMessage": "Permanently delete the draft for “{name}”?",
+            "deleteError": "Could not delete the draft. Try again.",
+            "draftConflict": "The draft changed or was removed. The list has been refreshed.",
+            "rename": "Rename",
+            "renameTitle": "Rename draft",
+            "draftName": "Draft name",
+            "renameError": "Could not rename the draft. Try again."
         },
         "status": {
             "draft": "Draft",

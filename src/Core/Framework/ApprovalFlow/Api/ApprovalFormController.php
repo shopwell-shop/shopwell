@@ -56,6 +56,26 @@ class ApprovalFormController
         return new JsonResponse($this->forms->resumeDraft($id, $context));
     }
 
+    #[Route(path: '/api/_action/approval-flow/form-drafts/{id}', name: 'api.action.approval_flow.form_draft.rename', requirements: ['id' => '[0-9a-f]{32}'], methods: [Request::METHOD_PATCH])]
+    public function renameDraft(string $id, Request $request, Context $context): Response
+    {
+        $title = trim($request->getPayload()->getString('title'));
+        if ($title === '' || mb_strlen($title) > 255) {
+            throw ApprovalFlowException::invalidRequestForm('/title', 'A draft title of 1 to 255 characters is required.');
+        }
+        $this->forms->renameDraft($id, $this->draftRevision($request), $title, $context);
+
+        return new Response(status: Response::HTTP_NO_CONTENT);
+    }
+
+    #[Route(path: '/api/_action/approval-flow/form-drafts/{id}', name: 'api.action.approval_flow.form_draft.delete', requirements: ['id' => '[0-9a-f]{32}'], methods: [Request::METHOD_DELETE])]
+    public function deleteDraft(string $id, Request $request, Context $context): Response
+    {
+        $this->forms->deleteDraft($id, $this->draftRevision($request), $context);
+
+        return new Response(status: Response::HTTP_NO_CONTENT);
+    }
+
     #[Route(path: '/api/_action/approval-flow/forms/{type}/{version}/drafts/{submissionId}', name: 'api.action.approval_flow.form_draft.save', requirements: ['submissionId' => '[0-9a-f]{32}'], methods: [Request::METHOD_PUT])]
     public function saveDraft(string $type, string $version, string $submissionId, Request $request, Context $context): JsonResponse
     {
@@ -102,6 +122,16 @@ class ApprovalFormController
         $submission = $this->forms->submit($type, $version, $payload['bindingId'], $submissionId, $payload['values'], $context, $payload['draftRevision']);
 
         return new JsonResponse(['requestId' => $submission->getId(), 'instanceId' => $submission->getInstanceId()]);
+    }
+
+    private function draftRevision(Request $request): int
+    {
+        $revision = $request->query->getInt('revision');
+        if ($revision < 1) {
+            throw ApprovalFlowException::invalidRequestQuery('A positive draft revision is required.');
+        }
+
+        return $revision;
     }
 
     /**

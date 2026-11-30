@@ -20,6 +20,7 @@ async function openForm(publishedSchema = schema, entries = [entry], sourceId?: 
             schema: publishedSchema,
             bindingId: 'binding',
             values: { reason: 'Partial' },
+            title: 'September leave',
             revision: 3,
         }),
         resubmissionForm: jest.fn().mockResolvedValue({
@@ -104,6 +105,7 @@ describe('employee form submission', () => {
 
     it('submits the saved draft with its own identity and last read revision', async () => {
         const { wrapper, service } = await openForm(schema, [entry], undefined, 'my-draft');
+        expect(wrapper.get('[role="dialog"]').attributes('title')).toBe('September leave');
         expect(service.availableForms).not.toHaveBeenCalled();
         expect(wrapper.get('input').element.value).toBe('Partial');
         await wrapper.get('select').setValue('false');

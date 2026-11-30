@@ -22,6 +22,7 @@ export interface ActiveApprovalForm {
 
 /** @private */
 export interface SubmissionDraft {
+    revision: number;
     id: string;
     title: string;
     updatedAt: string;
@@ -239,10 +240,28 @@ export default class ApprovalFlowApiService extends ApiService {
             .then((response) => response.data);
     }
 
+    renameDraft(id: string, revision: number, title: string) {
+        return this.httpClient.patch(
+            `/_action/approval-flow/form-drafts/${id}`,
+            { title },
+            {
+                params: { revision },
+                headers: this.getBasicHeaders(),
+            },
+        );
+    }
+
+    deleteDraft(id: string, revision: number) {
+        return this.httpClient.delete(`/_action/approval-flow/form-drafts/${id}`, {
+            params: { revision },
+            headers: this.getBasicHeaders(),
+        });
+    }
+
     resumeDraft(id: string) {
         return this.httpClient
             .get<
-                ResubmissionForm & { revision: number }
+                ResubmissionForm & { revision: number; title: string }
             >(`/_action/approval-flow/form-drafts/${id}`, { headers: this.getBasicHeaders() })
             .then((response) => response.data);
     }

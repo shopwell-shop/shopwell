@@ -88,17 +88,18 @@
                 :allow-row-selection="false"
                 :disable-search="true"
                 :disable-edit="true"
-                :disable-delete="true"
+                :disable-delete="view !== 'drafts' || !acl.can('approval_flow.creator')"
                 :disable-settings-table="true"
-                :additional-context-buttons="[{ key: 'view', label: $t(view === 'drafts' ? 'sw-approval-flow.list.resume' : 'global.default.view') }]"
+                :additional-context-buttons="rowActions"
                 :show-outlines="false"
                 :enable-outline-framing="false"
                 :current-page="page"
                 :pagination-limit="limit"
                 :pagination-total-items="total"
                 :pagination-options="[10, 25, 50, 100]"
+                @item-delete="draftAction = { kind: 'delete', draft: $event }"
                 @reload="loadRequests"
-                @context-select="$event.key === 'view' && $router.push(detailRoute($event.data.id))"
+                @context-select="onRowAction"
                 @pagination-current-page-change="onPageChange({ page: $event, limit })"
                 @pagination-limit-change="onPageChange({ page: 1, limit: $event })"
             >
@@ -152,6 +153,50 @@
             </mt-data-table>
         </div>
         {% endblock %}
+        <mt-modal-root
+            v-if="view === 'drafts' && draftAction"
+            is-open
+            :closable="!isUpdatingDraft"
+            @change="!$event && !isUpdatingDraft && (draftAction = null)"
+        >
+            <mt-modal
+                width="s"
+                :title="$t('sw-approval-flow.list.' + draftAction.kind + 'Title')"
+            >
+                <form
+                    v-if="draftAction.kind === 'rename'"
+                    @submit.prevent="confirmDraftAction"
+                >
+                    <mt-text-field
+                        v-model="draftName"
+                        :label="$t('sw-approval-flow.list.draftName')"
+                        :max-length="255"
+                        :disabled="isUpdatingDraft"
+                    />
+                </form>
+                <p v-else>{{ $t('sw-approval-flow.list.deleteMessage', { name: draftAction.draft.title }) }}</p>
+                <template #footer>
+                    <div class="sw-approval-flow-list__draft-footer">
+                        <mt-modal-close
+                            as="mt-button"
+                            variant="secondary"
+                            :disabled="isUpdatingDraft"
+                        >
+                            {{ $t('global.default.cancel') }}
+                        </mt-modal-close>
+                        <mt-modal-action
+                            as="mt-button"
+                            :variant="draftAction.kind === 'delete' ? 'critical' : 'primary'"
+                            :is-loading="isUpdatingDraft"
+                            :disabled="!canConfirmDraftAction"
+                            @click="confirmDraftAction"
+                        >
+                            {{ $t(draftAction.kind === 'delete' ? 'global.default.delete' : 'global.default.save') }}
+                        </mt-modal-action>
+                    </div>
+                </template>
+            </mt-modal>
+        </mt-modal-root>
         <sw-approval-flow-submit-modal
             v-if="(submissionOpen || draftId) && acl.can('approval_flow.creator')"
             :draft-id="draftId"

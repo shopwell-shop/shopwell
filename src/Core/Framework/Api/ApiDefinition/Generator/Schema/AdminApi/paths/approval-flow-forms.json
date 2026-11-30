@@ -554,7 +554,8 @@
                                                 "required": [
                                                     "id",
                                                     "title",
-                                                    "updatedAt"
+                                                    "updatedAt",
+                                                    "revision"
                                                 ],
                                                 "properties": {
                                                     "id": {
@@ -566,6 +567,10 @@
                                                     "updatedAt": {
                                                         "type": "string",
                                                         "format": "date-time"
+                                                    },
+                                                    "revision": {
+                                                        "type": "integer",
+                                                        "minimum": 1
                                                     }
                                                 }
                                             }
@@ -623,7 +628,8 @@
                                         "bindingId",
                                         "schema",
                                         "values",
-                                        "revision"
+                                        "revision",
+                                        "title"
                                     ],
                                     "properties": {
                                         "entry": {
@@ -666,6 +672,9 @@
                                         "revision": {
                                             "type": "integer",
                                             "minimum": 1
+                                        },
+                                        "title": {
+                                            "type": "string"
                                         }
                                     }
                                 }
@@ -677,6 +686,113 @@
                     },
                     "404": {
                         "description": "No available form for this request and user."
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteApprovalFormDraft",
+                "tags": [
+                    "Approval Flow"
+                ],
+                "summary": "Delete the current employee’s saved draft",
+                "description": "Requires approval_flow:submit and the revision shown in the draft list.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    },
+                    {
+                        "name": "revision",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Draft deleted."
+                    },
+                    "400": {
+                        "description": "Invalid revision query parameter."
+                    },
+                    "403": {
+                        "description": "Missing privilege or employee identity."
+                    },
+                    "409": {
+                        "description": "No matching private draft at the supplied revision."
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "renameApprovalFormDraft",
+                "tags": [
+                    "Approval Flow"
+                ],
+                "summary": "Rename a private draft",
+                "description": "Requires approval_flow:submit and the revision shown in the draft list.",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                        }
+                    },
+                    {
+                        "name": "revision",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Draft renamed."
+                    },
+                    "400": {
+                        "description": "Invalid revision query parameter."
+                    },
+                    "403": {
+                        "description": "Missing privilege or employee identity."
+                    },
+                    "409": {
+                        "description": "No matching private draft at the supplied revision."
+                    },
+                    "422": {
+                        "description": "Invalid draft title."
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "title"
+                                ],
+                                "properties": {
+                                    "title": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 255
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

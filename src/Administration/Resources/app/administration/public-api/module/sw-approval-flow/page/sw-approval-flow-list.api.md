@@ -19,19 +19,24 @@ props
   view: ListView  [private]
 
 data
+  draftAction: any  [private]
+  draftName: any  [private]
   hasError: any  [private]
   isLoading: any  [private]
+  isUpdatingDraft: any  [private]
   loadRevision: any  [private]
   requests: any  [private]
   submissionOpen: any  [private]
   total: any  [private]
 
 computed
+  canConfirmDraftAction: boolean  [private]
   columns: any  [private]
   draftId: string | null  [private]
   limit: number  [private]
   page: number  [private]
   requestParameters: any  [private]
+  rowActions: any  [private]
   status: ApprovalStatus | ''  [private]
   statusOptions: any  [private]
   tabs: any  [private]
@@ -39,10 +44,12 @@ computed
 
 methods
   closeSubmission(): any  [private]
+  confirmDraftAction(): Promise<any>  [private]
   date(value: string | null): string  [private]
   detailRoute(id: string): any  [private]
   loadRequests(): Promise<void>  [private]
   onPageChange(arg0: { page: number; limit: number }): void  [private]
+  onRowAction(arg0: { key: string; data: ApprovalRequest | SubmissionDraft }): any  [private]
   onSearch(value: string): void  [private]
   onStatusChange(status: ApprovalStatus | '', close: () => void): void  [private]
   onViewChange(view: ListView): void  [private]

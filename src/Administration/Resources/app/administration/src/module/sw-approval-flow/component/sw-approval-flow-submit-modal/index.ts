@@ -33,6 +33,7 @@ export default Shopwell.Component.wrapComponentConfig({
             loading: true,
             savingAction: null as 'draft' | 'submit' | null,
             draftRevision: 0,
+            draftTitle: '',
             retryDraft: false,
             uncertain: false,
             error: '',
@@ -143,6 +144,7 @@ export default Shopwell.Component.wrapComponentConfig({
             this.entries = [];
             this.savingAction = null;
             this.draftRevision = 0;
+            this.draftTitle = '';
             this.retryDraft = false;
             this.values = {};
             this.uncertain = false;
@@ -176,13 +178,14 @@ export default Shopwell.Component.wrapComponentConfig({
         async loadExistingForm(revision: number) {
             const form = this.draftId
                 ? await this.approvalFlowApiService.resumeDraft(this.draftId)
-                : await this.approvalFlowApiService.resubmissionForm(this.sourceId);
+                : { ...(await this.approvalFlowApiService.resubmissionForm(this.sourceId)), revision: 0, title: '' };
             if (revision === this.loadRevision) {
                 this.entries = [form.entry];
                 this.entry = form.entry;
                 this.form = form;
                 this.values = form.values;
-                this.draftRevision = 'revision' in form ? Number(form.revision) : 0;
+                this.draftRevision = form.revision;
+                this.draftTitle = form.title;
                 this.submissionId = this.draftId ?? Shopwell.Utils.createId();
             }
         },

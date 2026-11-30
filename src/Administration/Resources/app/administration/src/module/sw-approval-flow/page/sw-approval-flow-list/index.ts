@@ -1,4 +1,6 @@
 /** @sw-package framework */
+import { isAxiosError } from 'axios';
+import useNotification from 'src/app/composables/use-notification';
 import type { PropType } from 'vue';
 import type {
     ApprovalRequest,
@@ -39,6 +41,9 @@ export default Shopwell.Component.wrapComponentConfig({
     data() {
         return {
             submissionOpen: false,
+            draftAction: null as { kind: 'rename' | 'delete'; draft: SubmissionDraft } | null,
+            draftName: '',
+            isUpdatingDraft: false,
             requests: [] as (ApprovalRequest | SubmissionDraft)[],
             total: 0,
             isLoading: false,
@@ -85,6 +90,22 @@ export default Shopwell.Component.wrapComponentConfig({
                 label: this.$t(`sw-approval-flow.views.${view}`),
             }));
         },
+        rowActions() {
+            if (this.view === 'drafts') {
+                return [
+                    { key: 'view', label: this.$t('sw-approval-flow.list.resume') },
+                    { key: 'rename', label: this.$t('sw-approval-flow.list.rename') },
+                ];
+            }
+            return [{ key: 'view', label: this.$t('global.default.view') }];
+        },
+        canConfirmDraftAction(): boolean {
+            if (!this.draftAction || this.isUpdatingDraft) {
+                return false;
+            }
+            const title = this.draftName.trim();
+            return this.draftAction.kind === 'delete' || (title.length > 0 && title !== this.draftAction.draft.title);
+        },
         statusOptions() {
             return [
                 { value: '', label: this.$t('sw-approval-flow.list.allStatuses') },
@@ -116,6 +137,9 @@ export default Shopwell.Component.wrapComponentConfig({
         },
     },
     watch: {
+        view() {
+            this.draftAction = null;
+        },
         '$route.query.create': {
             immediate: true,
             handler(create: unknown) {
@@ -152,6 +176,10 @@ export default Shopwell.Component.wrapComponentConfig({
                 }
                 this.requests = result.data;
                 this.total = result.meta.total;
+                const lastPage = Math.max(1, Math.ceil(this.total / limit));
+                if (view === 'drafts' && this.page > lastPage) {
+                    void this.$router.replace({ query: { ...this.$route.query, page: String(lastPage) } });
+                }
             } catch {
                 if (revision === this.loadRevision) {
                     this.hasError = true;
@@ -196,6 +224,42 @@ export default Shopwell.Component.wrapComponentConfig({
                 name: this.$route.name,
                 query: { ...this.$route.query, page: String(page), limit: String(limit) },
             });
+        },
+        onRowAction({ key, data }: { key: string; data: ApprovalRequest | SubmissionDraft }) {
+            if (key === 'view') {
+                void this.$router.push(this.detailRoute(data.id));
+            } else if (key === 'rename' && 'revision' in data) {
+                this.draftName = data.title;
+                this.draftAction = { kind: 'rename', draft: data };
+            }
+        },
+        async confirmDraftAction() {
+            if (!this.draftAction || !this.canConfirmDraftAction) {
+                return;
+            }
+            const { kind, draft } = this.draftAction;
+            this.isUpdatingDraft = true;
+            try {
+                if (kind === 'rename') {
+                    await this.approvalFlowApiService.renameDraft(draft.id, draft.revision, this.draftName.trim());
+                } else {
+                    await this.approvalFlowApiService.deleteDraft(draft.id, draft.revision);
+                }
+            } catch (error) {
+                const conflict = isAxiosError(error) && error.response?.status === 409;
+                useNotification().createNotificationError({
+                    message: this.$t(
+                        conflict ? 'sw-approval-flow.list.draftConflict' : `sw-approval-flow.list.${kind}Error`,
+                    ),
+                });
+                if (!conflict) {
+                    return;
+                }
+            } finally {
+                this.isUpdatingDraft = false;
+            }
+            this.draftAction = null;
+            await this.loadRequests();
         },
         closeSubmission() {
             this.submissionOpen = false;

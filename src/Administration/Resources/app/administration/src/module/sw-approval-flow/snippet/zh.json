@@ -67,7 +67,15 @@
             "allStatuses": "全部状态",
             "loadError": "审批列表加载失败，请重试。",
             "updatedAt": "上次编辑",
-            "resume": "继续填写"
+            "resume": "继续填写",
+            "deleteTitle": "删除草稿",
+            "deleteMessage": "确定删除「{name}」的草稿吗？删除后无法恢复。",
+            "deleteError": "草稿删除失败，请重试。",
+            "draftConflict": "草稿已变更或已移除，列表已刷新。",
+            "rename": "重命名",
+            "renameTitle": "重命名草稿",
+            "draftName": "草稿名称",
+            "renameError": "草稿重命名失败，请重试。"
         },
         "status": {
             "draft": "草稿",

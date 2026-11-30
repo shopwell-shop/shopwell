@@ -71,15 +71,25 @@ class ApprovalFormSubmissionService
     }
 
     /**
-     * @return array{data: list<array{id: string, title: string, updatedAt: string}>, meta: array{total: int}}
+     * @return array{data: list<array{id: string, title: string, revision: int, updatedAt: string}>, meta: array{total: int}}
      */
     public function drafts(Context $context, string $term, int $limit, int $offset): array
     {
         return $this->drafts->search($this->requests->initiatorId($context), $term, $limit, $offset);
     }
 
+    public function renameDraft(string $id, int $revision, string $title, Context $context): void
+    {
+        $this->drafts->rename($id, $this->requests->initiatorId($context), $revision, $title);
+    }
+
+    public function deleteDraft(string $id, int $revision, Context $context): void
+    {
+        $this->drafts->delete($id, $this->requests->initiatorId($context), $revision);
+    }
+
     /**
-     * @return array{entry: array{type: string, version: string, label: ?string, labelSnippet: string}, bindingId: string, schema: mixed, values: \stdClass, revision: int}
+     * @return array{entry: array{type: string, version: string, label: ?string, labelSnippet: string}, bindingId: string, schema: mixed, values: \stdClass, revision: int, title: string}
      */
     public function resumeDraft(string $id, Context $context): array
     {
@@ -101,6 +111,7 @@ class ApprovalFormSubmissionService
             'schema' => json_decode($binding->getFormSchema(), flags: \JSON_THROW_ON_ERROR),
             'values' => $values,
             'revision' => $draft['revision'],
+            'title' => $draft['title'],
         ];
     }
 

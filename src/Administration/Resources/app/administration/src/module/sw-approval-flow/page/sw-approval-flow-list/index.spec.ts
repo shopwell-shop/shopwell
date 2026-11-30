@@ -3,6 +3,9 @@ import { shallowMount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { reactive, ref, type ComponentPublicInstance } from 'vue';
 import type { ApprovalPage, ApprovalView } from '../../service/approval-flow.api.service';
 
+const mockNotifyError = jest.fn();
+jest.mock('src/app/composables/use-notification', () => () => ({ createNotificationError: mockNotifyError }));
+
 const request = {
     id: 'request-one',
     title: 'Transfer approval',
@@ -21,15 +24,21 @@ const request = {
 async function createWrapper(search = jest.fn().mockResolvedValue({ data: [request], meta: { total: 26 } })) {
     const route = reactive({ name: 'sw.approval.flow.todo', query: {} as Record<string, string> });
     const searchDrafts = jest.fn().mockResolvedValue({
-        data: [{ id: 'draft', title: 'Purchase', updatedAt: '2026-11-24T08:00:00Z' }],
+        data: [{ id: 'draft', title: 'Purchase', revision: 3, updatedAt: '2026-11-24T08:00:00Z' }],
         meta: { total: 1 },
     });
+    const renameDraft = jest.fn().mockResolvedValue(undefined);
+    const deleteDraft = jest.fn().mockResolvedValue(undefined);
+    const replace = jest.fn();
     const push = jest.fn();
     const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-list', { sync: true }), {
         props: { view: 'todo' },
         global: {
-            provide: { approvalFlowApiService: { search, searchDrafts }, acl: { can: () => true } },
-            mocks: { $route: route, $router: { push } },
+            provide: {
+                approvalFlowApiService: { search, searchDrafts, deleteDraft, renameDraft },
+                acl: { can: () => true },
+            },
+            mocks: { $route: route, $router: { push, replace } },
             stubs: {
                 'sw-page': {
                     template:
@@ -49,6 +58,7 @@ async function createWrapper(search = jest.fn().mockResolvedValue({ data: [reque
                         'paginationTotalItems',
                         'isLoading',
                         'disableSearch',
+                        'disableDelete',
                         'enableReload',
                     ],
                     template: `
@@ -56,6 +66,7 @@ async function createWrapper(search = jest.fn().mockResolvedValue({ data: [reque
                             <button v-if="enableReload" aria-label="reload-data" @click="$emit('reload')"/>
                             <slot name="toolbar"/>
                             <div v-for="data in dataSource" :key="data.id">
+                                <button v-if="!disableDelete" data-action="delete" @click="$emit('item-delete', data)"/>
                                 <slot name="column-title" :data="data"/>
                                 <slot name="column-initiatorName" :data="data"/>
                                 <button
@@ -91,6 +102,16 @@ async function createWrapper(search = jest.fn().mockResolvedValue({ data: [reque
                     props: ['label', 'onLabelClick'],
                     template: '<button class="status-option" :data-label="label" @click="onLabelClick">{{ label }}</button>',
                 },
+                'mt-modal-root': {
+                    template: `<div role="dialog"><slot/><button data-close @click="$emit('change', false)"/></div>`,
+                },
+                'mt-text-field': {
+                    props: ['modelValue'],
+                    template: `<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)" />`,
+                },
+                'mt-modal': { template: '<div><slot/><slot name="footer"/></div>' },
+                'mt-modal-action': { template: '<button data-confirm><slot/></button>' },
+                'mt-modal-close': true,
                 'mt-icon': true,
                 'mt-banner': { template: '<section role="alert"><slot/></section>' },
                 'mt-empty-state': { props: ['headline'], template: '<p class="empty">{{ headline }}</p>' },
@@ -105,6 +126,9 @@ async function createWrapper(search = jest.fn().mockResolvedValue({ data: [reque
         wrapper: wrapper as unknown as VueWrapper<ComponentPublicInstance<{ view: ApprovalView | 'drafts' }>>,
         search,
         searchDrafts,
+        renameDraft,
+        deleteDraft,
+        replace,
         route,
         push,
     };
@@ -120,6 +144,70 @@ describe('personal approval list', () => {
         expect(wrapper.text()).toContain('Purchase');
         await wrapper.get('[data-action="view"]').trigger('click');
         expect(push).toHaveBeenCalledWith({ name: 'sw.approval.flow.drafts', query: { draft: 'draft' } });
+    });
+
+    it('renames a draft from the row menu and reloads the filtered list', async () => {
+        const { wrapper, route, renameDraft, searchDrafts } = await createWrapper();
+        expect(wrapper.find('[data-action="rename"]').exists()).toBe(false);
+        route.query = { term: 'Purchase' };
+        await wrapper.setProps({ view: 'drafts' });
+        await flushPromises();
+        await wrapper.get('[data-action="rename"]').trigger('click');
+        const name = wrapper.get<HTMLInputElement>('[role="dialog"] input');
+        expect(name.element.value).toBe('Purchase');
+        expect(wrapper.get('[data-confirm]').attributes('disabled')).toBeDefined();
+        await name.setValue('   ');
+        await wrapper.get('[role="dialog"] form').trigger('submit');
+        expect(renameDraft).not.toHaveBeenCalled();
+        await name.setValue('  Purchase for Berlin  ');
+        searchDrafts.mockResolvedValueOnce({
+            data: [{ id: 'draft', title: 'Purchase for Berlin', revision: 4 }],
+            meta: { total: 1 },
+        });
+        await wrapper.get('[role="dialog"] form').trigger('submit');
+        await flushPromises();
+        expect(renameDraft).toHaveBeenCalledWith('draft', 3, 'Purchase for Berlin');
+        expect(searchDrafts).toHaveBeenLastCalledWith({ limit: 25, offset: 0, term: 'Purchase' });
+        expect(wrapper.get('a').text()).toBe('Purchase for Berlin');
+    });
+
+    it('deletes only after confirmation and returns from an empty last page', async () => {
+        const { wrapper, deleteDraft, searchDrafts, route, replace } = await createWrapper();
+        expect(wrapper.find('[data-action="delete"]').exists()).toBe(false);
+        route.query = { term: 'Purchase', page: '2', limit: '10' };
+        searchDrafts.mockResolvedValueOnce({ data: [{ id: 'draft', title: 'Purchase', revision: 3 }], meta: { total: 11 } });
+        await wrapper.setProps({ view: 'drafts' });
+        await flushPromises();
+        await wrapper.get('[data-action="delete"]').trigger('click');
+        await wrapper.get('[data-close]').trigger('click');
+        expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+        expect(deleteDraft).not.toHaveBeenCalled();
+
+        await wrapper.get('[data-action="delete"]').trigger('click');
+        searchDrafts.mockResolvedValueOnce({ data: [], meta: { total: 10 } });
+        await wrapper.get('[data-confirm]').trigger('click');
+        await flushPromises();
+        expect(deleteDraft).toHaveBeenCalledWith('draft', 3);
+        expect(replace).toHaveBeenCalledWith({ query: { term: 'Purchase', page: '1', limit: '10' } });
+        expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+    });
+
+    it('refreshes a changed draft and requires a new confirmation before deleting its newer revision', async () => {
+        const { wrapper, deleteDraft, searchDrafts } = await createWrapper();
+        await wrapper.setProps({ view: 'drafts' });
+        await flushPromises();
+        await wrapper.get('[data-action="delete"]').trigger('click');
+        deleteDraft.mockRejectedValueOnce({ isAxiosError: true, response: { status: 409 } });
+        searchDrafts.mockResolvedValueOnce({
+            data: [{ id: 'draft', title: 'New details', revision: 4 }],
+            meta: { total: 1 },
+        });
+        await wrapper.get('[data-confirm]').trigger('click');
+        await flushPromises();
+        expect(mockNotifyError).toHaveBeenCalledWith({ message: 'sw-approval-flow.list.draftConflict' });
+        expect(wrapper.text()).toContain('New details');
+        expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+        expect(deleteDraft.mock.calls).toEqual([['draft', 3]]);
     });
 
     it('loads the selected inbox and links readable summaries to their details', async () => {

@@ -6,7 +6,7 @@
 >
     <mt-modal
         :width="modalWidth"
-        :title="entry ? (entry.label ?? $t(entry.labelSnippet)) : $t('sw-approval-flow.submit.title')"
+        :title="draftTitle || (entry ? (entry.label ?? $t(entry.labelSnippet)) : $t('sw-approval-flow.submit.title'))"
     >
         <div class="sw-approval-flow-submit__body">
             <mt-banner

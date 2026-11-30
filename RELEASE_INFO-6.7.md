@@ -1290,6 +1290,9 @@ Submit `bindingId` and `values` using `PUT /api/_action/approval-flow/forms/{typ
 Retries with the same values and binding return the original request and instance IDs.
 Employees can save incomplete answers using `PUT /api/_action/approval-flow/forms/{type}/{version}/drafts/{submissionId}` and resume them from My approvals → Drafts.
 Send the last saved `draftRevision` when editing or submitting a draft.
+Employees can rename a draft with `PATCH /api/_action/approval-flow/form-drafts/{id}?revision={revision}` and a `title` in the JSON body.
+The private title is searchable and is retained when saving further edits.
+Employees can discard a draft using `DELETE /api/_action/approval-flow/form-drafts/{id}?revision={revision}` with the revision from their draft list.
 Successful submission consumes the matching draft in the same transaction that starts approval.
 
 ### Transfer approval uses the active Approval Flow release

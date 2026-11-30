@@ -26,6 +26,7 @@ emits
 data
   detail: any  [private]
   draftRevision: any  [private]
+  draftTitle: any  [private]
   entries: any  [private]
   entry: any  [private]
   error: any  [private]

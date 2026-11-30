@@ -266,6 +266,87 @@ class ApprovalFormControllerTest extends TestCase
         static::assertSame([['id' => 'reason', 'title' => 'Leave reason', 'fields' => ['category']]], $assigned['formSections']);
     }
 
+    public function testRenamedDraftKeepsItsPrivateTitleWhenTheOwnerEditsAnswers(): void
+    {
+        $otherUser = TestUser::createNewTestUser(static::getContainer()->get(Connection::class), ['approval_flow:submit']);
+        $this->activateTransferForm($otherUser->getUserId());
+        $owner = $this->getBrowser(permissions: ['approval_flow:submit']);
+        $owner->request('GET', self::PATH);
+        $binding = json_decode((string) $owner->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $id = Uuid::randomHex();
+        $save = self::PATH . '/drafts/' . $id;
+        $list = '/api/_action/approval-flow/form-drafts';
+        $draft = $list . '/' . $id;
+        $payload = ['bindingId' => $binding['bindingId'], 'values' => ['recipient' => 'Lin']];
+        $owner->jsonRequest('PUT', $save, $payload);
+        $owner->jsonRequest('PUT', self::PATH . '/drafts/' . Uuid::randomHex(), $payload);
+
+        $this->resetBrowser();
+        $other = $this->getBrowser(authorized: false);
+        $otherUser->authorizeBrowser($other);
+        $other->jsonRequest('PATCH', $draft . '?revision=1', ['title' => 'Other employee']);
+        static::assertSame(409, $other->getResponse()->getStatusCode());
+        $owner->jsonRequest('PATCH', $draft . '?revision=1', ['title' => '   ']);
+        static::assertSame(422, $owner->getResponse()->getStatusCode());
+        $owner->jsonRequest('PATCH', $draft . '?revision=1', ['title' => ' Berlin ']);
+        static::assertSame(204, $owner->getResponse()->getStatusCode());
+        $owner->jsonRequest('PATCH', $draft . '?revision=1', ['title' => 'Munich']);
+        static::assertSame(409, $owner->getResponse()->getStatusCode());
+
+        $payload['values']['recipient'] = 'Chen';
+        $owner->jsonRequest('PUT', $save, $payload + ['draftRevision' => 2]);
+        $owner->request('GET', $draft);
+        $current = json_decode((string) $owner->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame('Berlin', $current['title']);
+        static::assertSame(3, $current['revision']);
+        static::assertSame('Chen', $current['values']['recipient']);
+        $owner->request('GET', $list . '?term=Berlin');
+        $filtered = json_decode((string) $owner->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame([$id], array_column($filtered['data'], 'id'));
+    }
+
+    public function testOnlyTheOwnerCanDeleteTheListedDraftRevision(): void
+    {
+        $otherUser = TestUser::createNewTestUser(static::getContainer()->get(Connection::class), ['approval_flow:submit']);
+        $this->activateTransferForm($otherUser->getUserId());
+        $owner = $this->getBrowser(permissions: ['approval_flow:submit']);
+        $owner->request('GET', self::PATH);
+        $binding = json_decode((string) $owner->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $id = Uuid::randomHex();
+        $save = self::PATH . '/drafts/' . $id;
+        $list = '/api/_action/approval-flow/form-drafts';
+        $draft = $list . '/' . $id;
+        $payload = ['bindingId' => $binding['bindingId'], 'values' => ['recipient' => 'Lin']];
+        $owner->jsonRequest('PUT', $save, $payload);
+        $owner->request('GET', $list);
+        $page = json_decode((string) $owner->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame(1, $page['data'][0]['revision']);
+        $owner->request('DELETE', $draft);
+        static::assertSame(400, $owner->getResponse()->getStatusCode());
+
+        $this->resetBrowser();
+        $other = $this->getBrowser(authorized: false);
+        $otherUser->authorizeBrowser($other);
+        $other->request('DELETE', $draft . '?revision=1');
+        static::assertSame(409, $other->getResponse()->getStatusCode());
+
+        $payload['values']['recipient'] = 'Chen';
+        $owner->jsonRequest('PUT', $save, $payload + ['draftRevision' => 1]);
+        $owner->request('DELETE', $draft . '?revision=1');
+        static::assertSame(409, $owner->getResponse()->getStatusCode());
+        $owner->request('GET', $draft);
+        $current = json_decode((string) $owner->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame('Chen', $current['values']['recipient']);
+        static::assertSame(2, $current['revision']);
+
+        $owner->request('DELETE', $draft . '?revision=2');
+        static::assertSame(204, $owner->getResponse()->getStatusCode());
+        $owner->request('GET', $list);
+        static::assertJsonStringEqualsJsonString('{"data":[],"meta":{"total":0}}', (string) $owner->getResponse()->getContent());
+        $owner->jsonRequest('PUT', $save, $payload + ['draftRevision' => 2]);
+        static::assertSame(409, $owner->getResponse()->getStatusCode());
+    }
+
     public function testPersonalDraftIsPrivateAndConsumedOnlyBySuccessfulSubmission(): void
     {
         $connection = static::getContainer()->get(Connection::class);
