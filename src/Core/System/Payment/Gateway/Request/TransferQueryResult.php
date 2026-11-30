@@ -36,6 +36,7 @@ final readonly class TransferQueryResult
         public ?string $providerStageRef = null,
         public ?string $confirmPayload = null,
         public ?string $failureCode = null,
+        public ?string $failureReason = null,
     ) {
     }
 }

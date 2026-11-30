@@ -122,6 +122,19 @@ class AlipayTransferQueryActionTest extends TestCase
         $action->execute($this->query('wechat_open_id'));
     }
 
+    public function testQueryPreservesTheFailureReasonReturnedByAlipay(): void
+    {
+        $result = AlipayTransferQueryAction::resultOf([
+            'code' => '10000',
+            'status' => 'FAIL',
+            'error_code' => 'PAYEE_NOT_EXIST',
+            'fail_reason' => '收款账户不存在',
+        ]);
+
+        static::assertSame('收款账户不存在', $result->failureReason);
+        static::assertSame('PAYEE_NOT_EXIST', $result->failureCode);
+    }
+
     public static function answers(): iterable
     {
         yield 'success' => [

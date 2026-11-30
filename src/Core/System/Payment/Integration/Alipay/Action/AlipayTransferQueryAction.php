@@ -121,6 +121,7 @@ final class AlipayTransferQueryAction extends AbstractPaymentAction
             failureCode: $state === TransferResult::STATE_FAILED
                 ? ($errorCode !== '' ? $errorCode : null)
                 : null,
+            failureReason: self::stringOf($answer, 'fail_reason') ?: null,
         );
     }
 

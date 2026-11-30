@@ -318,6 +318,13 @@ final class PaymentTransferReconciler
     {
         if ($state === PaymentTransferStates::STATE_CREATED) {
             if ($result->providerRef === null || $result->providerRef === '') {
+                // A definitive refusal can close the claimed payout without a channel order.
+                if ($result->state === TransferResult::STATE_FAILED) {
+                    $this->apply($transfer, $result, $state);
+
+                    return;
+                }
+
                 throw PaymentTransferException::transferProviderRefMissing($transfer->outNo);
             }
 
@@ -353,15 +360,12 @@ final class PaymentTransferReconciler
                     break;
 
                 case PaymentTransferResultBooker::STEP_FAIL:
-                    // the raw status of the interface is the free text the row has for a failure that
-                    // arrived after the submission - the code alone often only says `FAILED`
-                    $this->transferService->markFailed($transfer, $result->failureCode, $result->providerStatus);
+                    $this->transferService->markFailed($transfer, $result->failureCode, $result->failureReason ?? $result->providerStatus);
 
                     break;
 
                 case self::STEP_MARK_RETURNED:
-                    // the reason column is the only place the row has for the raw status
-                    $this->transferService->markReturned($transfer, $result->providerStatus);
+                    $this->transferService->markReturned($transfer, $result->failureReason ?? $result->providerStatus);
 
                     break;
             }

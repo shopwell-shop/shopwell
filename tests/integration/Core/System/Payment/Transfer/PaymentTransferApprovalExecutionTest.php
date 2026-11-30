@@ -155,7 +155,24 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         $submitter->submit($app, $this->transfer);
     }
 
-    public function testTheScheduledTaskSettlesALostSubmissionResponseWithoutANotification(): void
+    /**
+     * @return iterable<string, array{TransferQueryResult, string}>
+     */
+    public static function confirmedPayouts(): iterable
+    {
+        yield 'paid' => [new TransferQueryResult(TransferResult::STATE_SUCCEEDED, 'SUCCESS', 'payout-1'), PaymentTransferStates::STATE_SUCCEEDED];
+        yield 'failed after the channel created an order' => [
+            new TransferQueryResult(TransferResult::STATE_FAILED, 'FAIL', 'payout-1', failureCode: 'PAYEE_NOT_EXIST', failureReason: '收款账户不存在'),
+            PaymentTransferStates::STATE_FAILED,
+        ];
+        yield 'refused without a channel order' => [
+            new TransferQueryResult(TransferResult::STATE_FAILED, 'FAIL', failureCode: 'PAYEE_NOT_EXIST', failureReason: '收款账户不存在'),
+            PaymentTransferStates::STATE_FAILED,
+        ];
+    }
+
+    #[DataProvider('confirmedPayouts')]
+    public function testTheScheduledTaskSettlesALostSubmissionResponseWithoutANotification(TransferQueryResult $answer, string $expectedState): void
     {
         $kernel = static::getContainer();
         $service = $kernel->get(PaymentTransferService::class);
@@ -172,7 +189,7 @@ class PaymentTransferApprovalExecutionTest extends TestCase
 
         $requests = [];
         $gateway = static::createStub(GatewayInterface::class);
-        $gateway->method('execute')->willReturnCallback(static function (PaymentTransferRequest|PaymentTransferQuery $request) use (&$requests): void {
+        $gateway->method('execute')->willReturnCallback(static function (PaymentTransferRequest|PaymentTransferQuery $request) use (&$requests, $answer): void {
             $requests[] = [$request::class, $request->transfer->outNo];
             if ($request instanceof PaymentTransferRequest) {
                 throw new \RuntimeException('Payout response timed out.');
@@ -182,7 +199,7 @@ class PaymentTransferApprovalExecutionTest extends TestCase
             static::assertInstanceOf(PaymentGatewayModel::class, $model);
             $model->offsetSet(PaymentGatewayModel::RESULT, \count($requests) === 2
                 ? new TransferQueryResult(TransferResult::STATE_UNKNOWN, '')
-                : new TransferQueryResult(TransferResult::STATE_SUCCEEDED, 'SUCCESS', 'payout-1'));
+                : $answer);
         });
         $resolver = $this->transferResolver($gateway);
         $app = new PaymentAppEntity();
@@ -216,8 +233,14 @@ class PaymentTransferApprovalExecutionTest extends TestCase
 
         $task->run();
         $settled = $service->getById($this->transfer->id);
-        static::assertSame(PaymentTransferStates::STATE_SUCCEEDED, $settled->statusMachineState?->getTechnicalName());
-        static::assertSame('payout-1', $settled->providerRef);
+        static::assertSame($expectedState, $settled->statusMachineState?->getTechnicalName());
+        static::assertSame($answer->providerRef, $settled->providerRef);
+        static::assertSame($answer->failureCode, $settled->failureCode);
+        static::assertSame($answer->failureReason, $settled->failureReason);
+        if ($expectedState === PaymentTransferStates::STATE_FAILED) {
+            $task->run();
+        }
+
         static::assertSame(1, $settled->submitAttempts);
         static::assertEquals($pending->submittedAt, $settled->submittedAt);
         static::assertSame([

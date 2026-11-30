@@ -10,6 +10,7 @@ Alipay and WeChat Pay enable this lookup.
 The scheduled task `payment.transfer.reconcile` also checks these payouts if no notification arrives.
 The 30-day lookup window includes the original payment attempt, even when approval delayed submission.
 The transfer's `submittedAt` records when the payment attempt was claimed.
+When a lookup confirms that a payout failed, Finance can see the channel's failure code and reason even if the channel issued no order number.
 
 ### CSV exports escape values that start a formula
 
