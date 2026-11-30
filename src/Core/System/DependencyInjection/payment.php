@@ -13,6 +13,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeSourceDirecto
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\YamlNodeTypeLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Registry\NodeTypeRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
+use Shopwell\Core\Framework\Notification\NotificationService;
 use Shopwell\Core\System\NumberRange\ValueGenerator\AbstractNumberRangeValueGenerator;
 use Shopwell\Core\System\Payment\Account\Api\PaymentAccountController;
 use Shopwell\Core\System\Payment\Account\PaymentAccountEntity;
@@ -127,6 +128,7 @@ use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalResult
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalResultVerifier;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalService;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferApprovalView;
+use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferFailureSubscriber;
 use Shopwell\Core\System\Payment\Transfer\Approval\PaymentTransferWriteProtection;
 use Shopwell\Core\System\Payment\Transfer\Notification\PaymentTransferNotificationProcessor;
 use Shopwell\Core\System\Payment\Transfer\Notification\PaymentTransferNotificationVerifierRegistry;
@@ -728,6 +730,10 @@ return static function (ContainerConfigurator $container): void {
     ])->tag('approval_flow.node_compiler');
     $services->set(PaymentTransferAmountNodeExecutor::class)->tag('approval_flow.node_executor');
     $services->set(PaymentTransferApprovalBindingSubscriber::class)->args([service(NodeTypeRegistry::class)])->tag('kernel.event_subscriber');
+    $services->set(PaymentTransferFailureSubscriber::class)->args([
+        service(PaymentTransferApprovalRequestStore::class),
+        service(NotificationService::class),
+    ])->tag('kernel.event_subscriber');
     $services->set(PaymentTransferApprovalService::class)->args([
         service(PaymentTransferApprovalResultVerifier::class),
         service(PaymentTransferApprovalRequestStore::class),

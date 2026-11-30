@@ -16,7 +16,7 @@ use Shopwell\Core\Framework\Log\Package;
 /**
  * @internal
  *
- * @phpstan-type Notification array{id: non-empty-string, status: string, message: string, adminOnly?: bool, requiredPrivileges: array<int, string>, createdByIntegrationId?: string|null, createdByUserId?: string|null, recipientUserId?: string}
+ * @phpstan-type Notification array{id: non-empty-string, status: string, message: string, adminOnly?: bool, requiredPrivileges: array<int, string>, createdByIntegrationId?: string|null, createdByUserId?: string|null, recipientUserId?: string, actions?: list<array{label: string, route: array{name: string, params: array<string, string>}}>}
  */
 #[Package('framework')]
 class NotificationService

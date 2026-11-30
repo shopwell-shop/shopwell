@@ -64,6 +64,43 @@
                                                     "message": {
                                                         "type": "string"
                                                     },
+                                                    "actions": {
+                                                        "type": [
+                                                            "array",
+                                                            "null"
+                                                        ],
+                                                        "description": "Links to named Administration routes.",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "label",
+                                                                "route"
+                                                            ],
+                                                            "properties": {
+                                                                "label": {
+                                                                    "type": "string"
+                                                                },
+                                                                "route": {
+                                                                    "type": "object",
+                                                                    "required": [
+                                                                        "name",
+                                                                        "params"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "params": {
+                                                                            "type": "object",
+                                                                            "additionalProperties": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    },
                                                     "recipientUserId": {
                                                         "type": [
                                                             "string",

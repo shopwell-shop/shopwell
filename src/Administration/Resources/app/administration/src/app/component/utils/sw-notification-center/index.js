@@ -53,6 +53,10 @@ export default {
     },
 
     beforeUnmount() {
+        if (this.isOpened) {
+            this.onVisibilityChange(false);
+        }
+
         this.unsubscribeFromStore?.();
 
         Shopwell.Utils.EventBus.off('on-change-notification-center-visibility', this.changeVisibility);
@@ -61,6 +65,8 @@ export default {
     methods: {
         onVisibilityChange(isOpened) {
             const store = Shopwell.Store.get('notification');
+
+            store.isCenterOpen = isOpened;
 
             if (isOpened) {
                 store.workerProcessPollInterval = POLL_FOREGROUND_INTERVAL;

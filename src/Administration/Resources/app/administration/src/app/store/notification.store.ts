@@ -13,6 +13,7 @@ export type NotificationVariant = 'neutral' | 'info' | 'attention' | 'critical' 
  * @private
  */
 export interface NotificationType {
+    centerId?: string;
     variant?: NotificationVariant;
     title?: string;
     message?: string;
@@ -154,6 +155,7 @@ const notificationStore = Shopwell.Store.register({
     state: () => ({
         notifications: {} as Record<string, NotificationType>,
         growlNotifications: {} as Record<string, NotificationType>,
+        isCenterOpen: false,
         threshold: 5,
         workerProcessPollInterval: POLL_BACKGROUND_INTERVAL,
         transformers: {} as Record<string, (notification: NotificationType) => NotificationType>,
@@ -263,10 +265,7 @@ const notificationStore = Shopwell.Store.register({
                 notification = this.transformers[notification.message](notification);
             }
 
-            if (notification.growl === undefined || notification.growl) {
-                this.createGrowlNotification(notification);
-            }
-
+            const showGrowl = notification.growl ?? true;
             delete notification.growl;
             const mergedNotification = {
                 ...notificationDefaults,
@@ -274,6 +273,10 @@ const notificationStore = Shopwell.Store.register({
                 timestamp: new Date(),
                 ...notification,
             };
+
+            if (showGrowl) {
+                this.createGrowlNotification(mergedNotification, mergedNotification.uuid);
+            }
 
             // @ts-expect-error - fallback for success variant
             if (mergedNotification.variant === 'success' || mergedNotification.variant === 'positive') {
@@ -284,10 +287,11 @@ const notificationStore = Shopwell.Store.register({
             return mergedNotification.uuid;
         },
 
-        createGrowlNotification(notification: NotificationType) {
+        createGrowlNotification(notification: NotificationType, centerId?: string) {
             const mergedNotification = {
                 actions: [],
                 ...growlNotificationDefaults,
+                centerId,
                 ...notification,
                 uuid: utils.createId(),
                 timestamp: new Date(),
@@ -314,7 +318,7 @@ const notificationStore = Shopwell.Store.register({
             this.upsertNotification(mergedUpdate);
 
             if (notificationUpdate.growl) {
-                this.createGrowlNotification(mergedUpdate);
+                this.createGrowlNotification(mergedUpdate, mergedUpdate.uuid);
             }
 
             return originalNotification.uuid;

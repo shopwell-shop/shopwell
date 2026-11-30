@@ -12,6 +12,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopwell\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\ListField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\LongTextField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
@@ -70,6 +71,7 @@ class NotificationDefinition extends EntityDefinition
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required())->setDescription('Unique identity of notification.'),
             (new StringField('status', 'status'))->addFlags(new Required())->setDescription('When status is set, the Notification is made visible.'),
             (new LongTextField('message', 'message'))->addFlags(new Required())->setDescription('Indicates text or content of a notification message.'),
+            new JsonField('actions', 'actions'),
             (new BoolField('admin_only', 'adminOnly'))->setDescription('Parameter within a notification configuration that determines whether a notification is intended for administrators only.'),
             (new ListField('required_privileges', 'requiredPrivileges'))->setDescription('Parameter within a notification configuration that specifies the required user privileges or permissions to access or view a particular notification.'),
 

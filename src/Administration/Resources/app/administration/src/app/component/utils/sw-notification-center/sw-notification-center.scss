@@ -25,7 +25,7 @@
 }
 
 .sw-notification-center__content {
-    width: 22.5rem;
+    width: min(24rem, calc(100vw - var(--scale-size-24)));
     background-color: var(--color-elevation-surface-default);
     border: 1px solid var(--color-border-secondary-default);
     border-radius: var(--border-radius-m);
@@ -37,7 +37,7 @@
         justify-content: space-between;
         align-items: center;
         border-bottom: 1px solid var(--color-border-secondary-default);
-        padding: var(--scale-size-18) var(--scale-size-24);
+        padding: var(--scale-size-12) var(--scale-size-20);
     }
 
     .sw-notification-center__title {
@@ -50,7 +50,7 @@
 
     .sw-notification-center__notification-container {
         overflow-y: auto;
-        max-height: 37.5rem;
+        max-height: min(37.5rem, 60dvh);
     }
 
     .sw-notification-center__empty-state {

@@ -43,7 +43,17 @@ export default {
 
     computed: {
         notifications() {
-            return Object.values(Shopwell.Store.get('notification').growlNotifications);
+            const store = Shopwell.Store.get('notification');
+            const notifications = Object.values(store.growlNotifications);
+
+            if (!store.isCenterOpen) {
+                return notifications;
+            }
+
+            return notifications.filter((notification) => {
+                const inCenter = store.notifications[notification.centerId];
+                return !inCenter || notification.actions?.some((action) => !action.route || action.method);
+            });
         },
 
         notificationsStyle() {
@@ -53,7 +63,7 @@ export default {
                 notificationsGap = `${notificationsGap}px`;
             }
 
-            if (this.position === 'bottomRight') {
+            if (this.position === 'bottomRight' || Shopwell.Store.get('notification').isCenterOpen) {
                 return {
                     top: 'auto',
                     right: notificationsGap,

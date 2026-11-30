@@ -9,7 +9,7 @@ $sw-notifications-transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     position: absolute;
     top: $sw-notifications-gap;
     right: $sw-notifications-gap;
-    width: $sw-notifications-width;
+    width: min(#{$sw-notifications-width}, calc(100% - 2 * #{$sw-notifications-gap}));
     z-index: $sw-notifications-z-index;
     max-height: calc(100% - #{$sw-notifications-gap});
 

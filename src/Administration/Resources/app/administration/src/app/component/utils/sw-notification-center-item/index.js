@@ -23,6 +23,25 @@ export default {
     },
 
     computed: {
+        statusIcon() {
+            switch (this.notification.variant) {
+                case 'attention':
+                case 'warning':
+                    return 'regular-exclamation-triangle';
+                case 'critical':
+                case 'error':
+                    return 'regular-exclamation-circle';
+                default:
+                    return 'regular-info-circle';
+            }
+        },
+
+        hasStatusTitle() {
+            return ['global.default.warning', 'global.default.error', 'global.default.info'].includes(
+                this.notification.title,
+            );
+        },
+
         itemHeaderClass() {
             return {
                 'sw-notification-center-item__header--is-new': !this.notification.visited,
@@ -30,7 +49,7 @@ export default {
         },
 
         notificationActions() {
-            return this.notification.actions.filter((action) => {
+            return (this.notification.actions ?? []).filter((action) => {
                 return action.route;
             });
         },
@@ -51,15 +70,12 @@ export default {
             Shopwell.Store.get('notification').removeNotification(this.notification);
         },
 
-        handleAction(action) {
-            // Allow external links for example to the shopwell account or store
+        actionLink(action) {
             if (Shopwell.Utils.string.isUrl(action.route)) {
-                window.open(action.route);
-                return;
+                return { as: 'a', href: action.route, target: '_blank', rel: 'noopener noreferrer' };
             }
 
-            this.$router.push(action.route);
-            this.$emit('center-close');
+            return { as: 'router-link', to: action.route };
         },
     },
 };

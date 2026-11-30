@@ -13,6 +13,8 @@ The transfer's `submittedAt` records when the payment attempt was claimed.
 When a lookup confirms that a payout failed, Finance can see the channel's failure code and reason even if the channel issued no order number.
 The original applicant can then correct the recipient and submit a linked transfer for fresh approval under the current workflow.
 The original transfer keeps its failure details.
+When a payout fails, the original applicant receives a private Administration notification with a link to the transfer.
+The notification feed supports optional actions linking to named Administration routes.
 
 ### CSV exports escape values that start a formula
 

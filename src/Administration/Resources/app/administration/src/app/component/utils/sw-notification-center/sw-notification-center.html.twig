@@ -3,6 +3,7 @@
     class="sw-notification-center__popover"
     :is-opened="isOpened"
     :offset="8"
+    :floating-ui-options="{ placement: 'bottom-end' }"
     @close="onPanelClose"
 >
     <template #trigger>

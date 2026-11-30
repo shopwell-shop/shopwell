@@ -24,6 +24,7 @@ class Migration1742563555AddNotificationTable extends MigrationStep
                 `id` BINARY(16) NOT NULL,
                 `status` VARCHAR(255) NOT NULL,
                 `message` LONGTEXT NOT NULL,
+                `actions` JSON NULL,
                 `admin_only` tinyint(1) NOT NULL DEFAULT 0,
                 `required_privileges` json NULL,
                 `created_by_integration_id` BINARY(16) NULL,

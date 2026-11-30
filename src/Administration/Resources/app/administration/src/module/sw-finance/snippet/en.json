@@ -235,6 +235,9 @@
                 "loading": "Loading approval…",
                 "currentAssignees": "Current reviewer: "
             },
+            "notification": {
+                "payoutFailed": "Transfer payout failed"
+            },
             "reapply": {
                 "title": "Edit and reapply",
                 "button": "Edit and reapply",

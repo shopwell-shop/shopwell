@@ -177,7 +177,7 @@ class PaymentTransferApprovalExecutionTest extends TestCase
     }
 
     #[DataProvider('confirmedPayouts')]
-    public function testTheScheduledTaskSettlesALostSubmissionResponseWithoutANotification(TransferQueryResult $answer, string $expectedState): void
+    public function testTheScheduledTaskSettlesALostSubmissionResponseWithoutAProviderCallback(TransferQueryResult $answer, string $expectedState): void
     {
         $kernel = static::getContainer();
         $service = $kernel->get(PaymentTransferService::class);
@@ -231,6 +231,11 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         $task = new ReconcileOpenPaymentTransfersTaskHandler($kernel->get('scheduled_task.repository'), $logger, $reconciler);
 
         $task->run();
+        $applicant = new AdminApiSource($this->request->getInitiatorId());
+        $applicant->setPermissions(['payment_transfer:read']);
+        $context = Context::createDefaultContext($applicant);
+        $notifications = $kernel->get(NotificationService::class);
+        static::assertCount(0, $notifications->getNotifications($context, 10, null)['notifications']);
         $pending = $service->getById($this->transfer->id);
         static::assertSame(PaymentTransferStates::STATE_CREATED, $pending->statusMachineState?->getTechnicalName());
         static::assertNull($pending->providerRef);
@@ -244,6 +249,21 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         static::assertSame($answer->failureReason, $settled->failureReason);
         if ($expectedState === PaymentTransferStates::STATE_FAILED) {
             $task->run();
+            $received = $notifications->getNotifications($context, 10, null)['notifications'];
+            static::assertCount(1, $received);
+            $notice = $received->first();
+            static::assertNotNull($notice);
+            static::assertSame($this->request->getInitiatorId(), $notice->getRecipientUserId());
+            static::assertSame('sw-finance.transfer.notification.payoutFailed', $notice->getMessage());
+            static::assertEquals([[
+                'label' => $settled->transferNo,
+                'route' => ['name' => 'sw.finance.transferDetail', 'params' => ['id' => $settled->id]],
+            ]], $notice->getActions());
+            $outsider = new AdminApiSource(Uuid::randomHex());
+            $outsider->setIsAdmin(true);
+            static::assertCount(0, $notifications->getNotifications(Context::createDefaultContext($outsider), 10, null)['notifications']);
+        } else {
+            static::assertCount(0, $notifications->getNotifications($context, 10, null)['notifications']);
         }
 
         static::assertSame(1, $settled->submitAttempts);
@@ -255,6 +275,22 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         ], $requests);
         static::assertEquals($unsubmitted->getUpdatedAt(), $service->getById($unsubmitted->id)->getUpdatedAt());
         static::assertEquals($unsupported->getUpdatedAt(), $service->getById($unsupported->id)->getUpdatedAt());
+    }
+
+    public function testFailedPayoutIsRecordedAfterTheApplicantIsDeleted(): void
+    {
+        $kernel = static::getContainer();
+        $attempted = $this->claimApprovedTransfer();
+        $kernel->get('user.repository')->delete([['id' => $this->request->getInitiatorId()]], Context::createDefaultContext());
+
+        $transfers = $kernel->get(PaymentTransferService::class);
+        $transfers->markFailed($attempted, 'PAYEE_NOT_EXIST', 'Unknown recipient');
+
+        static::assertSame('PAYEE_NOT_EXIST', $transfers->getById($attempted->id)->failureCode);
+        static::assertSame(0, (int) $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM notification WHERE message = :message',
+            ['message' => 'sw-finance.transfer.notification.payoutFailed'],
+        ));
     }
 
     public function testApplicantCanCorrectTheRecipientAfterAConfirmedFailure(): void

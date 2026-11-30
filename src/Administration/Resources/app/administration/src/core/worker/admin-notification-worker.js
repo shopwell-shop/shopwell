@@ -45,8 +45,7 @@ export default class AdminNotificationWorker {
             .fetchNotifications(this._limit, this._timestamp)
             .then(({ notifications, timestamp }) => {
                 notifications.forEach((notification) => {
-                    const { status, message } = notification;
-                    this.createNotification(status, message);
+                    this.createNotification(notification);
                 });
 
                 if (timestamp) {
@@ -72,10 +71,17 @@ export default class AdminNotificationWorker {
         }
     }
 
-    createNotification(variant, message) {
+    createNotification({ id, status: variant, message, actions }) {
+        const store = Shopwell.Store.get('notification');
+        if (store.notifications[id]) {
+            return;
+        }
+
         const notification = {
+            uuid: id,
             variant,
             message,
+            actions: actions ?? [],
         };
 
         const title = STATUS_TITLE_MAP[variant];
@@ -83,7 +89,7 @@ export default class AdminNotificationWorker {
             notification.title = title;
         }
 
-        Shopwell.Store.get('notification').createNotification(notification);
+        store.createNotification(notification);
     }
 
     async fetchUserConfig() {

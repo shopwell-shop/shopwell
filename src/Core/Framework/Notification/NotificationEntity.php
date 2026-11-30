@@ -39,6 +39,27 @@ class NotificationEntity extends Entity
 
     protected string $message;
 
+    /**
+     * @var list<array{label: string, route: array{name: string, params: array<string, string>}}>|null
+     */
+    protected ?array $actions = null;
+
+    /**
+     * @return list<array{label: string, route: array{name: string, params: array<string, string>}}>|null
+     */
+    public function getActions(): ?array
+    {
+        return $this->actions;
+    }
+
+    /**
+     * @param list<array{label: string, route: array{name: string, params: array<string, string>}}>|null $actions
+     */
+    public function setActions(?array $actions): void
+    {
+        $this->actions = $actions;
+    }
+
     public function getCreatedByIntegrationId(): ?string
     {
         return $this->createdByIntegrationId;

@@ -235,6 +235,9 @@
                 "loading": "正在读取审批状态…",
                 "currentAssignees": "当前审批："
             },
+            "notification": {
+                "payoutFailed": "转账付款失败"
+            },
             "reapply": {
                 "title": "修改后重新申请",
                 "button": "修改后重新申请",

@@ -1,18 +1,30 @@
 {% block sw_notification_center_item %}
-<div class="sw-notification-center-item">
+<div
+    class="sw-notification-center-item"
+    :class="{ 'is--status-title': hasStatusTitle }"
+>
+    <span
+        class="sw-notification-center-item__icon"
+        :class="'is--' + notification.variant"
+        :title="getTranslatedTitle(notification)"
+    >
+        <mt-icon
+            :name="statusIcon"
+            size="16px"
+            decorative
+        />
+    </span>
     {% block sw_notification_center_item_header %}
     <div
         class="sw-notification-center-item__header"
         :class="itemHeaderClass"
     >
         <div class="sw-notification-center-item__header-left">
-            <div
-                v-if="!notification.visited"
-                class="sw-notification-center-item__header-dot"
-            ></div>
-
             {% block sw_notification_center_item_header_title %}
-            <p class="sw-notification-center-item__title">
+            <p
+                class="sw-notification-center-item__title"
+                :class="{ 'visually-hidden': hasStatusTitle }"
+            >
                 {{ getTranslatedTitle(notification) }}
             </p>
             {% endblock %}
@@ -21,6 +33,10 @@
         <div class="sw-notification-center-item__header-right">
             {% block sw_notification_center_item_header_timestamp %}
             <p class="sw-notification-center-item__timestamp">
+                <span
+                    v-if="!notification.visited"
+                    class="sw-notification-center-item__header-dot"
+                ></span>
                 <sw-time-ago
                     :date="notification.timestamp"
                     :date-time-format="{ month: '2-digit', day: '2-digit' }"
@@ -29,12 +45,20 @@
             {% endblock %}
 
             {% block sw_notification_center_item_header_delete %}
-            <mt-icon
+            <mt-button
                 class="sw-notification-center-item__delete"
-                name="regular-times-s"
-                size="12px"
+                variant="tertiary"
+                size="x-small"
+                square
+                :aria-label="$t('global.default.delete')"
                 @click.stop="onDelete"
-            />
+            >
+                <mt-icon
+                    name="regular-times-s"
+                    size="12px"
+                    decorative
+                />
+            </mt-button>
             {% endblock %}
         </div>
     </div>
@@ -61,7 +85,7 @@
 
     {% block sw_notification_center_item_actions %}
     <div
-        v-if="notification.actions"
+        v-if="notificationActions.length"
         class="sw-notification-center-item__actions"
     >
         <!-- eslint-disable sw-deprecation-rules/no-twigjs-blocks -->
@@ -73,14 +97,17 @@
             {% block sw_notification_center_item_actions_item_container %}
             <div class="sw-notification-center-item__actions-item-container">
                 {% block sw_notification_center_item_actions_item %}
-                <mt-button
-                    block
-                    size="small"
-                    variant="secondary"
-                    @click="handleAction(action)"
+                <mt-link
+                    v-bind="actionLink(action)"
+                    @click="$emit('center-close')"
                 >
                     {{ action.label }}
-                </mt-button>
+                    <mt-icon
+                        name="regular-chevron-right-xs"
+                        size="10px"
+                        decorative
+                    />
+                </mt-link>
                 {% endblock %}
             </div>
             {% endblock %}

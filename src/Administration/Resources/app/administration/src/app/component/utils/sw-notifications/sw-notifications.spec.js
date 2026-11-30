@@ -10,6 +10,37 @@ describe('src/app/component/utils/sw-notifications', () => {
         setActivePinia(createPinia());
     });
 
+    it('shows each notification once while the center is open and keeps toast-only actions available', async () => {
+        const wrapper = mount(await wrapTestComponent('sw-notifications', { sync: true }), {
+            global: { stubs: { 'mt-banner': { template: '<div><slot /></div>' }, 'mt-button': true } },
+        });
+        const store = Shopwell.Store.get('notification');
+        store.createNotification({ message: 'Existing warning', autoClose: false });
+        await flushPromises();
+        expect(wrapper.findAll('.sw-notifications__message')).toHaveLength(1);
+
+        store.isCenterOpen = true;
+        store.createNotification({ message: 'New warning', autoClose: false });
+        store.createNotification({ message: 'Saved', variant: 'positive', autoClose: false });
+        store.createGrowlNotification({ message: 'Standalone reminder', autoClose: false });
+        store.createNotification({
+            message: 'Retry needed',
+            actions: [{ label: 'Retry', method: jest.fn() }],
+            autoClose: false,
+        });
+
+        await flushPromises();
+        expect(wrapper.findAll('.sw-notifications__message').map((message) => message.text())).toEqual([
+            'Saved',
+            'Standalone reminder',
+            'Retry needed',
+        ]);
+
+        store.isCenterOpen = false;
+        await flushPromises();
+        expect(wrapper.findAll('.sw-notifications__message')).toHaveLength(5);
+    });
+
     it('should translate title when it is a translation key', async () => {
         const wrapper = mount(await wrapTestComponent('sw-notifications', { sync: true }), {
             global: {

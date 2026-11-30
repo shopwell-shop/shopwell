@@ -98,6 +98,24 @@ class PaymentTransferApprovalRequestStore
     }
 
     /**
+     * @return array{initiatorId: string, transferNo: string}|null
+     */
+    public function findPayoutApplicant(string $transferId): ?array
+    {
+        $row = $this->connection->fetchAssociative(
+            'SELECT r.initiator_id, t.transfer_no
+             FROM payment_transfer t
+             INNER JOIN payment_transfer_approval_request a ON a.id = t.id
+             INNER JOIN approval_flow_request r ON r.id = a.request_id
+             INNER JOIN `user` u ON u.id = r.initiator_id
+             WHERE t.id = :id AND t.submit_attempts > 0 LOCK IN SHARE MODE',
+            ['id' => Uuid::fromHexToBytes($transferId)],
+        );
+
+        return $row === false ? null : ['initiatorId' => Uuid::fromBytesToHex($row['initiator_id']), 'transferNo' => $row['transfer_no']];
+    }
+
+    /**
      * @return array{id: string, transferNo: string}|null
      */
     public function previousTransfer(string $transferId, Context $context): ?array
