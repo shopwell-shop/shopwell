@@ -30,6 +30,7 @@ class Migration1795147770CreateApprovalFlowRequests extends MigrationStep
                 `instance_id` BINARY(16) NOT NULL,
                 `initiator_id` BINARY(16) NOT NULL,
                 `form_json` LONGTEXT NOT NULL,
+                `last_reminded_at` DATETIME(3) NULL,
                 `created_at` DATETIME(3) NOT NULL,
                 PRIMARY KEY (`id`),
                 UNIQUE KEY `uniq.approval_flow_request.business` (`business_type`, `business_id`, `submission_round`),

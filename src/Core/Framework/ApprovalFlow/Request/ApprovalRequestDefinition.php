@@ -6,6 +6,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceDefinition;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\CreatedAtField;
+use Shopwell\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\AllowHtml;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
@@ -60,6 +61,7 @@ class ApprovalRequestDefinition extends EntityDefinition
             (new FkField('instance_id', 'instanceId', ApprovalInstanceDefinition::class))->addFlags(new Required()),
             (new IdField('initiator_id', 'initiatorId'))->addFlags(new Required()),
             (new LongTextField('form_json', 'formJson'))->addFlags(new Required(), new AllowHtml(sanitized: false)),
+            new DateTimeField('last_reminded_at', 'lastRemindedAt'),
             new ManyToOneAssociationField('instance', 'instance_id', ApprovalInstanceDefinition::class, 'id', false),
             new ManyToOneAssociationField('binding', 'binding_id', ApprovalBindingDefinition::class, 'id', false),
         ]);

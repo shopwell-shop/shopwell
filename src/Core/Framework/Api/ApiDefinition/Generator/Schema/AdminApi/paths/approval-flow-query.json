@@ -131,6 +131,58 @@
                     }
                 }
             }
+        },
+        "/_action/approval-flow/requests/{requestId}/remind": {
+            "post": {
+                "tags": [
+                    "Approval Flow"
+                ],
+                "operationId": "remindApprovalRequestAssignees",
+                "summary": "Remind the current approvers",
+                "description": "Requires approval_flow:access and the initiating Administration user. Sends at most one notification per pending assignee on a running request. Repeated reminders on one request are suppressed for 10 minutes.",
+                "parameters": [
+                    {
+                        "name": "requestId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{32}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The reminder outcome.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "sent",
+                                                "recent",
+                                                "noPending"
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Missing approval access or direct user identity."
+                    },
+                    "404": {
+                        "description": "Unknown request or caller is not its initiator."
+                    }
+                }
+            }
         }
     },
     "components": {

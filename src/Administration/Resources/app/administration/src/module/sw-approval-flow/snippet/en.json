@@ -17,8 +17,16 @@
             "approved": "Your request was approved.",
             "rejected": "Your request was rejected.",
             "assigned": "An approval is waiting for your review.",
+            "reminder": "The applicant reminded you to review an approval",
             "overdue": "An approval task is overdue.",
             "taskUnavailable": "This task no longer requires your review."
+        },
+        "reminder": {
+            "action": "Remind approvers",
+            "sent": "Current approvers have been notified.",
+            "recent": "A reminder was sent recently. You can send another 10 minutes after the last reminder.",
+            "noPending": "There are no pending tasks to remind anyone about.",
+            "failed": "Could not confirm the reminder. Try again."
         },
         "general": {
             "title": "Approvals",

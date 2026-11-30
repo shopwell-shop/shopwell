@@ -96,6 +96,52 @@ class ApprovalRequestControllerTest extends TestCase
         $this->assertResponseSchema('/_action/approval-flow/requests/{requestId}', $content);
     }
 
+    public function testOnlyTheInitiatorCanRemindPendingAssigneesOncePerCooldown(): void
+    {
+        $db = static::getContainer()->get(Connection::class);
+        $author = TestUser::createNewTestUser($db, ['approval_flow:access']);
+        $first = TestUser::createNewTestUser($db, ['approval_flow:access']);
+        $second = TestUser::createNewTestUser($db)->getUserId();
+        $request = $this->createRequest($first->getUserId(), $author->getUserId());
+        $instance = Uuid::fromHexToBytes($request->getInstanceId());
+        $execution = $db->fetchOne('SELECT id FROM approval_flow_execution WHERE instance_id = ? AND status = ?', [$instance, 'awaiting_approval']);
+        foreach ([[$first->getUserId(), 'pending'], [$second, 'pending'], [$author->getUserId(), 'blocked'], [$author->getUserId(), 'approved']] as [$assignee, $status]) {
+            $db->insert('approval_flow_task', [
+                'id' => Uuid::randomBytes(), 'execution_id' => $execution, 'assignee_id' => Uuid::fromHexToBytes($assignee),
+                'status' => $status, 'created_at' => '2026-01-01 00:00:00',
+            ]);
+        }
+
+        $url = '/api/_action/approval-flow/requests/' . $request->getId() . '/remind';
+        $browser = $this->getBrowser(authorized: false);
+        $first->authorizeBrowser($browser);
+        $browser->request('POST', $url);
+        static::assertSame(404, $browser->getResponse()->getStatusCode());
+
+        $author->authorizeBrowser($browser);
+        foreach (['sent', 'recent'] as $expected) {
+            $browser->request('POST', $url);
+            static::assertSame(200, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+            $content = (string) $browser->getResponse()->getContent();
+            static::assertSame(['status' => $expected], json_decode($content, true, flags: \JSON_THROW_ON_ERROR));
+            $this->assertResponseSchema('/_action/approval-flow/requests/{requestId}/remind', $content, 'post');
+        }
+        $recipients = $db->fetchFirstColumn('SELECT LOWER(HEX(recipient_user_id)) FROM notification WHERE message = ?', ['sw-approval-flow.notification.reminder']);
+        static::assertEqualsCanonicalizing([$first->getUserId(), $second], $recipients);
+        static::assertSame(2, (int) $db->fetchOne('SELECT aggregate_version FROM approval_flow_instance WHERE id = ?', [$instance]));
+
+        $db->executeStatement('UPDATE approval_flow_request SET last_reminded_at = UTC_TIMESTAMP() - INTERVAL 11 MINUTE WHERE id = ?', [Uuid::fromHexToBytes($request->getId())]);
+        $db->executeStatement('UPDATE approval_flow_task SET status = ? WHERE execution_id = ? AND assignee_id = ?', ['approved', $execution, Uuid::fromHexToBytes($second)]);
+        $browser->request('POST', $url);
+        static::assertSame('{"status":"sent"}', $browser->getResponse()->getContent());
+        $recipients = $db->fetchFirstColumn('SELECT LOWER(HEX(recipient_user_id)) FROM notification WHERE message = ?', ['sw-approval-flow.notification.reminder']);
+        static::assertEqualsCanonicalizing([$first->getUserId(), $first->getUserId(), $second], $recipients);
+
+        $db->executeStatement('UPDATE approval_flow_instance SET status = ? WHERE id = ?', ['withdrawn', $instance]);
+        $browser->request('POST', $url);
+        static::assertSame('{"status":"noPending"}', $browser->getResponse()->getContent());
+    }
+
     public function testTheFormWithdrawalRouteCannotWithdrawABusinessTransfer(): void
     {
         $connection = static::getContainer()->get(Connection::class);
@@ -236,11 +282,11 @@ class ApprovalRequestControllerTest extends TestCase
         return $request;
     }
 
-    private function assertResponseSchema(string $path, string $content): void
+    private function assertResponseSchema(string $path, string $content, string $method = 'get'): void
     {
         $schemaPath = \dirname(__DIR__, 6) . '/src/Core/Framework/Api/ApiDefinition/Generator/Schema/AdminApi/paths/approval-flow-query.json';
         $definition = json_decode($this->filesystem->readFile($schemaPath), true, flags: \JSON_THROW_ON_ERROR);
-        $responseSchema = $definition['paths'][$path]['get']['responses']['200']['content']['application/json']['schema'];
+        $responseSchema = $definition['paths'][$path][$method]['responses']['200']['content']['application/json']['schema'];
         $schema = json_decode(json_encode(array_merge($responseSchema, ['components' => $definition['components']]), \JSON_THROW_ON_ERROR), flags: \JSON_THROW_ON_ERROR);
         static::assertInstanceOf(\stdClass::class, $schema);
 

@@ -91,13 +91,14 @@ export async function createWrapper(
     controls = new FormControlRegistry(),
 ) {
     Shopwell.Store.get('session').currentUser = { id: 'reviewer' } as Entity<'user'>;
+    const remind = jest.fn().mockResolvedValue('sent');
     const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-detail', { sync: true }), {
         props: { requestId: 'request-one' },
         global: {
             provide: {
                 approvalDesignerService: { getNode: () => undefined },
                 formControlRegistry: controls,
-                approvalFlowApiService: { detail: load },
+                approvalFlowApiService: { detail: load, remind },
                 acl: { can: (privilege: string) => privilege !== 'approval_flow.editor' || canDecide },
             },
             mocks: { $route: { query: { view: 'done', page: '2' } }, $te: () => false },
@@ -141,5 +142,6 @@ export async function createWrapper(
     return {
         wrapper: wrapper as unknown as VueWrapper<ComponentPublicInstance<{ requestId: string; taskId?: string }>>,
         load,
+        remind,
     };
 }

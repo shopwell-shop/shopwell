@@ -59,6 +59,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalDecisionEvaluato
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskAssignments;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDecisionStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDefinition;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskNotifier;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\InitiatorAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTaskTimeoutRunner;
 use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormResubmission;
@@ -102,6 +103,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseStore;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseWriteGuard;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestDefinition;
+use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestReminder;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
 use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultDefinition;
@@ -143,7 +145,8 @@ return static function (ContainerConfigurator $container): void {
     $services->set(ApprovalTaskController::class)
         ->args([service(ApprovalInstanceService::class), service(Connection::class), service(MessageBusInterface::class), service('logger')])
         ->tag('controller.service_arguments');
-    $services->set(ApprovalRequestController::class)->args([service(ApprovalRequestQuery::class)])->tag('controller.service_arguments');
+    $services->set(ApprovalRequestReminder::class)->args([service(Connection::class), service(ApprovalTaskNotifier::class)]);
+    $services->set(ApprovalRequestController::class)->args([service(ApprovalRequestQuery::class), service(ApprovalRequestReminder::class)])->tag('controller.service_arguments');
 
     $services->set(ApprovalProgressionRunner::class)
         ->args([

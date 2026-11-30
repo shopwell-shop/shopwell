@@ -122,6 +122,7 @@ class ApprovalRequestStore
             'instanceId' => Uuid::fromBytesToHex($row['instance_id']),
             'initiatorId' => Uuid::fromBytesToHex($row['initiator_id']),
             'formJson' => $row['form_json'],
+            'lastRemindedAt' => $row['last_reminded_at'] === null ? null : new \DateTimeImmutable($row['last_reminded_at']),
             'createdAt' => new \DateTimeImmutable($row['created_at']),
         ]);
 

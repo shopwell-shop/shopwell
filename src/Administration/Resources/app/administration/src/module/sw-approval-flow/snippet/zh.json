@@ -17,8 +17,16 @@
             "approved": "你的申请已通过",
             "rejected": "你的申请已被驳回",
             "assigned": "有新的审批待你处理",
+            "reminder": "申请人提醒你处理审批",
             "overdue": "审批待办已超时",
             "taskUnavailable": "这条待办当前无需你处理。"
+        },
+        "reminder": {
+            "action": "催办",
+            "sent": "已提醒当前审批人。",
+            "recent": "这张申请已催办，请在上次催办 10 分钟后再试。",
+            "noPending": "当前没有可催办的待办。",
+            "failed": "催办未确认，请重试。"
         },
         "general": {
             "title": "审批",

@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import useNotification from 'src/app/composables/use-notification';
 import type { HttpError } from 'src/core/factory/http-client.types';
 import type { ApprovalDetail, ApprovalTaskAction, FormValue } from '../../service/approval-flow.api.service';
 import template from './sw-approval-flow-detail.html.twig';
@@ -49,6 +50,7 @@ export default Shopwell.Component.wrapComponentConfig({
     data(): {
         detail: ApprovalDetail | null;
         isLoading: boolean;
+        remindingRequestId: string | null;
         loadError: string | null;
         loadRevision: number;
         decisionTarget: TaskActionTarget | null;
@@ -59,6 +61,7 @@ export default Shopwell.Component.wrapComponentConfig({
         return {
             detail: null,
             isLoading: false,
+            remindingRequestId: null,
             loadError: null,
             loadRevision: 0,
             decisionTarget: null,
@@ -71,6 +74,14 @@ export default Shopwell.Component.wrapComponentConfig({
         return { title: this.$createTitle() };
     },
     computed: {
+        canRemind(): boolean {
+            return (
+                !this.taskId &&
+                this.detail?.request.status === 'running' &&
+                this.detail.request.initiatorId === Shopwell.Store.get('session').currentUser?.id &&
+                this.detail.tasks.some((task) => task.status === 'pending')
+            );
+        },
         actionableTasks() {
             const userId = Shopwell.Store.get('session').currentUser?.id;
             if (!this.detail || this.detail.request.status !== 'running' || !this.acl.can('approval_flow.editor')) {
@@ -276,6 +287,37 @@ export default Shopwell.Component.wrapComponentConfig({
         this.loadRevision += 1;
     },
     methods: {
+        async remindApprovers() {
+            const requestId = this.requestId;
+            if (this.remindingRequestId === requestId) {
+                return;
+            }
+            this.remindingRequestId = requestId;
+            const notifications = useNotification();
+            try {
+                const status = await this.approvalFlowApiService.remind(requestId);
+                if (requestId !== this.requestId) {
+                    return;
+                }
+                const message = this.$t(`sw-approval-flow.reminder.${status}`);
+                if (status === 'sent') {
+                    notifications.createNotificationSuccess({ message });
+                } else {
+                    notifications.createNotificationInfo({ message });
+                }
+                if (status === 'noPending') {
+                    await this.loadDetail();
+                }
+            } catch {
+                if (requestId === this.requestId) {
+                    notifications.createNotificationError({ message: this.$t('sw-approval-flow.reminder.failed') });
+                }
+            } finally {
+                if (this.remindingRequestId === requestId) {
+                    this.remindingRequestId = null;
+                }
+            }
+        },
         openDecision(taskId: string, action: ApprovalTaskAction, allowPostApproval = false): void {
             if (!this.detail) {
                 return;

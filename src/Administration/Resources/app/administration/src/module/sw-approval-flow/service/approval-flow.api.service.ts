@@ -295,6 +295,14 @@ export default class ApprovalFlowApiService extends ApiService {
             .then((response) => response.data);
     }
 
+    remind(requestId: string) {
+        return this.httpClient
+            .post<{
+                status: 'sent' | 'recent' | 'noPending';
+            }>(`/_action/approval-flow/requests/${requestId}/remind`, {}, { headers: this.getBasicHeaders() })
+            .then((response) => response.data.status);
+    }
+
     decide(instanceId: string, taskId: string, command: ApprovalDecision): Promise<ApprovalDecisionReceipt> {
         return this.httpClient
             .post<ApprovalDecisionReceipt>(

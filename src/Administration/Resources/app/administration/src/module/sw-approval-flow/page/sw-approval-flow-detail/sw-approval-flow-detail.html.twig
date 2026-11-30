@@ -16,6 +16,16 @@
     </template>
     <template #smart-bar-actions>
         <mt-button
+            v-if="canRemind"
+            variant="secondary"
+            data-testid="remind-approvers"
+            :disabled="remindingRequestId === requestId"
+            :is-loading="remindingRequestId === requestId"
+            @click="remindApprovers"
+        >
+            {{ $t('sw-approval-flow.reminder.action') }}
+        </mt-button>
+        <mt-button
             v-if="detail?.canResubmitForm && !taskId"
             variant="primary"
             @click="submissionOpen = true"

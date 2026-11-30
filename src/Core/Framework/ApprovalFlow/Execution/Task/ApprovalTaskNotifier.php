@@ -5,6 +5,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Execution\Task;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\OverdueApprovalTask;
 use Shopwell\Core\Framework\Context;
@@ -53,10 +54,23 @@ class ApprovalTaskNotifier implements EventSubscriberInterface, ApprovalTimeoutP
         $this->notify([$task->id], 'warning', 'sw-approval-flow.notification.overdue', $context);
     }
 
+    public function remindPending(string $instanceId, Context $context): int
+    {
+        $ids = $this->connection->fetchFirstColumn(
+            'SELECT MIN(task.id) FROM approval_flow_task task
+             INNER JOIN approval_flow_execution execution ON execution.id = task.execution_id
+             WHERE execution.instance_id = :instance AND execution.status = :awaiting AND task.status = :pending
+             GROUP BY task.assignee_id LOCK IN SHARE MODE',
+            ['instance' => Uuid::fromHexToBytes($instanceId), 'awaiting' => ApprovalNodeExecutionStatus::AwaitingApproval->value, 'pending' => ApprovalTaskStatus::Pending->value],
+        );
+
+        return $ids === [] ? 0 : $this->notify(array_map(Uuid::fromBytesToHex(...), $ids), 'info', 'sw-approval-flow.notification.reminder', $context);
+    }
+
     /**
      * @param list<string> $taskIds
      */
-    private function notify(array $taskIds, string $status, string $message, Context $context): void
+    private function notify(array $taskIds, string $status, string $message, Context $context): int
     {
         $tasks = $this->connection->fetchAllAssociative(
             <<<'SQL'
@@ -95,5 +109,7 @@ class ApprovalTaskNotifier implements EventSubscriberInterface, ApprovalTimeoutP
                 'actions' => $actions,
             ], $context);
         }
+
+        return \count($tasks);
     }
 }

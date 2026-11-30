@@ -19,6 +19,21 @@ describe('approval detail', () => {
         expect(wrapper.find('a').attributes('data-route')).toBe('sw.approval.flow.done');
     });
 
+    it('lets only the initiator remind approvers while a task is pending', async () => {
+        const running = { ...detail, tasks: [{ ...detail.tasks[0], status: 'pending' }] };
+        const load = jest.fn().mockResolvedValueOnce(running).mockResolvedValue(detail);
+        const { wrapper, remind } = await createWrapper(load);
+        expect(wrapper.find('[data-testid="remind-approvers"]').exists()).toBe(false);
+        Shopwell.Store.get('session').currentUser = { id: 'author' } as Entity<'user'>;
+        await flushPromises();
+        remind.mockResolvedValueOnce('noPending');
+        await wrapper.get('[data-testid="remind-approvers"]').trigger('click');
+        await flushPromises();
+        expect(remind).toHaveBeenCalledWith('request-one');
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('[data-testid="remind-approvers"]').exists()).toBe(false);
+    });
+
     it('reloads the request after withdrawal and shows the reason after earlier opinions', async () => {
         const load = jest
             .fn()

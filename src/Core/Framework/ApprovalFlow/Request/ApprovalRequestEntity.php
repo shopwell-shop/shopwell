@@ -36,6 +36,18 @@ class ApprovalRequestEntity extends Entity
 
     protected string $formJson;
 
+    protected ?\DateTimeInterface $lastRemindedAt = null;
+
+    public function getLastRemindedAt(): ?\DateTimeInterface
+    {
+        return $this->lastRemindedAt;
+    }
+
+    public function setLastRemindedAt(?\DateTimeInterface $lastRemindedAt): void
+    {
+        $this->lastRemindedAt = $lastRemindedAt;
+    }
+
     public function getBusinessType(): string
     {
         return $this->businessType;

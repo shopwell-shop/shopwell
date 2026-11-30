@@ -28,12 +28,14 @@ data
   isLoading: any  [private]
   loadError: any  [private]
   loadRevision: any  [private]
+  remindingRequestId: any  [private]
   submissionOpen: any  [private]
   withdrawalOpen: any  [private]
 
 computed
   actionableTasks: any  [private]
   backRoute: any  [private]
+  canRemind: boolean  [private]
   formRows: any  [private]
   formSections: any  [private]
   history: any  [private]
@@ -48,6 +50,7 @@ methods
   personName(id?: string): string  [private]
   refreshAfterDecision(): void  [private]
   reloadAfterWithdrawal(): void  [private]
+  remindApprovers(): Promise<any>  [private]
 
 blocks
   sw_approval_flow_detail  [private]

@@ -6,6 +6,7 @@ use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestView;
+use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestReminder;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Routing\ApiRouteScope;
@@ -26,8 +27,10 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [ApiRouteScope::ID]])]
 class ApprovalRequestController
 {
-    public function __construct(private readonly ApprovalRequestQuery $queries)
-    {
+    public function __construct(
+        private readonly ApprovalRequestQuery $queries,
+        private readonly ApprovalRequestReminder $reminder,
+    ) {
     }
 
     #[Route(path: '/api/_action/approval-flow/requests', name: 'api.action.approval_flow.request.search', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['approval_flow:access']], methods: [Request::METHOD_GET])]
@@ -43,6 +46,12 @@ class ApprovalRequestController
         }
 
         return new JsonResponse($this->queries->search($view, $limit, $offset, $status, $context, $term));
+    }
+
+    #[Route(path: '/api/_action/approval-flow/requests/{requestId}/remind', name: 'api.action.approval_flow.request.remind', requirements: ['requestId' => '[0-9a-fA-F]{32}'], defaults: [PlatformRequest::ATTRIBUTE_ACL => ['approval_flow:access']], methods: [Request::METHOD_POST])]
+    public function remind(string $requestId, Context $context): JsonResponse
+    {
+        return new JsonResponse(['status' => $this->reminder->remind($requestId, $context)->value]);
     }
 
     #[Route(path: '/api/_action/approval-flow/requests/{requestId}', name: 'api.action.approval_flow.request.detail', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['approval_flow:access']], methods: [Request::METHOD_GET])]
