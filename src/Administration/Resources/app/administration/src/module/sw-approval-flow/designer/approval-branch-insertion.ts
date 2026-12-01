@@ -7,10 +7,11 @@ import { APPROVAL_NODE_STEP } from './approval-editing.extension';
 const COLUMN_OFFSET = 176;
 
 /** @private */
-export function findApprovalBranchPlacement(
+export function findBranchPlacement(
     document: ApprovalDesignGraph,
     connectionId: string,
     designer: ApprovalDesignerService,
+    kind: string,
 ) {
     const incoming = document.connections.find((connection) => connection.id === connectionId);
     if (!incoming) {
@@ -18,7 +19,7 @@ export function findApprovalBranchPlacement(
     }
 
     const review = document.nodes.find((node) => node.id === incoming.target);
-    if (review?.type !== 'core:approval') {
+    if (!review || review.ports.length !== 2) {
         return;
     }
 
@@ -30,13 +31,53 @@ export function findApprovalBranchPlacement(
 
     const [outgoing] = exits;
     const source = document.nodes.find((node) => node.id === incoming.source);
-    const continuation = document.nodes.find((node) => node.id === outgoing.target);
-    const nextInput = continuation?.ports.find((port) => port.id === outgoing.targetPort);
-    if (!source || !continuation || !nextInput || !designer.canShareBranchInput(continuation, nextInput.id)) {
+    const configure = designer.getNode(`${review.type}@${review.typeVersion}`)?.branchConfiguration?.[kind];
+    if (
+        !source ||
+        !configure ||
+        !review.ports.some((port) => port.direction === 'input' && port.id === incoming.targetPort) ||
+        !review.ports.some((port) => port.direction === 'output' && port.id === outgoing.sourcePort)
+    ) {
         return;
     }
 
-    return { incoming, outgoing, source, review, nextInput };
+    return { incoming, outgoing, source, review, configure };
+}
+
+/** @private */
+export function createBranchNode(
+    { review, configure }: NonNullable<ReturnType<typeof findBranchPlacement>>,
+    position: { x: number; y: number },
+) {
+    return {
+        ...review,
+        id: Shopwell.Utils.createId(),
+        config: configure(structuredClone(review.config)),
+        ports: structuredClone(review.ports),
+        position,
+        extensions: {},
+    };
+}
+
+/** @private */
+export function findApprovalBranchPlacement(
+    document: ApprovalDesignGraph,
+    connectionId: string,
+    designer: ApprovalDesignerService,
+) {
+    const placement = findBranchPlacement(document, connectionId, designer, 'condition');
+    if (!placement) {
+        return;
+    }
+
+    const { outgoing } = placement;
+    const continuation = document.nodes.find((node) => node.id === outgoing.target);
+    const nextInput = continuation?.ports.find((port) => port.id === outgoing.targetPort);
+    if (!continuation || !nextInput || !designer.canShareBranchInput(continuation, nextInput.id)) {
+        return;
+    }
+
+    return { ...placement, nextInput };
 }
 
 /** @private */
@@ -65,13 +106,7 @@ export function insertApprovalBranch(
 
     node.position = { x, y: reviewRow - APPROVAL_NODE_STEP };
     review.position = { x: x - COLUMN_OFFSET, y: reviewRow };
-    const secondReview = {
-        ...review,
-        id: Shopwell.Utils.createId(),
-        config: { ...review.config, assignees: [{ kind: 'core:users' }] },
-        position: { x: x + COLUMN_OFFSET, y: reviewRow },
-        extensions: {},
-    };
+    const secondReview = createBranchNode(placement, { x: x + COLUMN_OFFSET, y: reviewRow });
     document.nodes.push(node, secondReview);
 
     const originalBranch = {

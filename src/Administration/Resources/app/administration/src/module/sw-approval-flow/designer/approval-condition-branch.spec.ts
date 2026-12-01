@@ -6,6 +6,7 @@ import { branchRemovalScope, REMOVE_CONDITION_BRANCH } from './approval-conditio
 import { registerConditionNode, type ConditionBranch } from './approval-condition.extension';
 import { createApprovalDesignGraph } from './approval-design-graph';
 import ApprovalDesignerService from './approval-designer.service';
+import { registerApprovalNode } from './approval-node.extension';
 import { registerApprovalParallelNodes } from './approval-parallel.extension';
 
 function descriptor(type: string, ports: ApprovalNodeDescriptor['ports']): ApprovalNodeDescriptor {
@@ -25,9 +26,12 @@ function descriptor(type: string, ports: ApprovalNodeDescriptor['ports']): Appro
 
 function setup() {
     const designer = new ApprovalDesignerService();
-    for (const key of ['core:approval@1.0.0', 'core:end@1.0.0']) {
-        designer.registerNode(key, { settingsComponent: '', initialConfiguration: () => ({}), sharedBranchInputs: ['in'] });
-    }
+    registerApprovalNode(designer);
+    designer.registerNode('core:end@1.0.0', {
+        settingsComponent: '',
+        initialConfiguration: () => ({}),
+        sharedBranchInputs: ['in'],
+    });
     registerConditionNode(designer);
     registerApprovalParallelNodes(designer);
     const approval = descriptor('core:approval', { in: 'input', out: 'output' });

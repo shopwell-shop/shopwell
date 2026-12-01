@@ -6,6 +6,7 @@ import { canConnect } from './approval-editor-session';
 import { findParallelRegion, PARALLEL_JOIN, PARALLEL_SPLIT } from './approval-parallel-region';
 import type ApprovalDesignerService from './approval-designer.service';
 import type { ApprovalNodeInsertion } from './approval-designer.service';
+import { createBranchNode, findBranchPlacement } from './approval-branch-insertion';
 import { APPROVAL_NODE_STEP } from './approval-editing.extension';
 
 const VERSION = '1.0.0';
@@ -17,30 +18,12 @@ const BRANCH_OFFSET = 176;
 /** @private */
 export const COLLAPSE_PARALLEL_COMMAND = 'approval:collapse-parallel';
 
-function findPlacement(document: ApprovalDesignGraph, connectionId: string) {
-    const incoming = document.connections.find((edge) => edge.id === connectionId);
-    const source = document.nodes.find((node) => node.id === incoming?.source);
-    const review = document.nodes.find((node) => node.id === incoming?.target);
-
-    if (!incoming || !source || review?.type !== 'core:approval') {
-        return;
-    }
-
-    const entries = document.connections.filter((edge) => edge.target === review.id);
-    const exits = document.connections.filter((edge) => edge.source === review.id);
-    if (entries.length !== 1 || exits.length !== 1) {
-        return;
-    }
-
-    return { source, review, incoming, outgoing: exits[0] };
-}
-
 function insertParallelApproval(
     document: ApprovalDesignGraph,
     { connectionId, node: split, nextConnectionId }: ApprovalNodeInsertion,
     designer: ApprovalDesignerService,
 ): ApprovalDesignGraph {
-    const placement = findPlacement(document, connectionId);
+    const placement = findBranchPlacement(document, connectionId, designer, 'parallel');
     if (!placement) {
         return document;
     }
@@ -63,14 +46,7 @@ function insertParallelApproval(
         }
     }
 
-    const approval = designer.getNode(`${review.type}@${review.typeVersion}`);
-    const secondReview = {
-        ...review,
-        id: Shopwell.Utils.createId(),
-        config: approval?.initialConfiguration() ?? {},
-        position: { x: x + BRANCH_OFFSET, y: reviewRow },
-        extensions: {},
-    };
+    const secondReview = createBranchNode(placement, { x: x + BRANCH_OFFSET, y: reviewRow });
     const join: ApprovalDesignNode = {
         id: Shopwell.Utils.createId(),
         type: PARALLEL_JOIN,
@@ -245,7 +221,8 @@ export function registerApprovalParallelNodes(designer: ApprovalDesignerService)
         initialConfiguration: () => ({}),
         removable: false,
         picker: {
-            when: (document, connectionId) => connectionId !== undefined && Boolean(findPlacement(document, connectionId)),
+            when: (document, connectionId) =>
+                connectionId !== undefined && Boolean(findBranchPlacement(document, connectionId, designer, 'parallel')),
         },
         insertCommand: INSERT_COMMAND,
         view: () => ({ tone: 'brand' }),
@@ -273,7 +250,7 @@ export function registerApprovalParallelNodes(designer: ApprovalDesignerService)
                 canExecute: ({ document }, payload) => {
                     const insertion = payload as ApprovalNodeInsertion;
 
-                    return Boolean(findPlacement(document, insertion.connectionId));
+                    return Boolean(findBranchPlacement(document, insertion.connectionId, designer, 'parallel'));
                 },
                 execute: (document, payload) => insertParallelApproval(document, payload as ApprovalNodeInsertion, designer),
             });

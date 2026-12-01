@@ -92,6 +92,7 @@ export async function createWrapper(
     nodeTypes: (ApprovalNodeDescriptor & { presentation?: Partial<ApprovalNodePresentation> })[] = [],
     extension?: CanvasExtension<ApprovalDesignGraph>,
     {
+        designer = new ApprovalDesignerService(),
         diagnostics = [],
         diagnosticPath,
         nodeId,
@@ -99,6 +100,7 @@ export async function createWrapper(
         approvalPolicies = [],
         stubs = {},
     }: {
+        designer?: ApprovalDesignerService;
         diagnostics?: ApprovalGraphDiagnostic[];
         diagnosticPath?: string;
         nodeId?: string;
@@ -108,7 +110,6 @@ export async function createWrapper(
     } = {},
 ) {
     const saveDraft = jest.fn<Promise<ApprovalDesignDraft>, [string, number, string]>();
-    const designer = new ApprovalDesignerService();
     const focusCanvas = jest.fn();
     const getDefinition = jest.fn().mockResolvedValue({
         draft: { revision: 3, graphJson: JSON.stringify(document) },
@@ -117,6 +118,10 @@ export async function createWrapper(
         designer.registerExtension(extension);
     }
     for (const type of nodeTypes) {
+        if (designer.getNode(type.key)) {
+            continue;
+        }
+
         designer.registerNode(type.key, {
             settingsComponent: 'sw-approval-flow-node-settings',
             initialConfiguration: () => ({}),

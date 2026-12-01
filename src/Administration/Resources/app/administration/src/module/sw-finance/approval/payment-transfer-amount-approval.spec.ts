@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import ApprovalDesignerService from 'src/module/sw-approval-flow/designer/approval-designer.service';
+import { registerApprovalNode } from 'src/module/sw-approval-flow/designer/approval-node.extension';
 import type { ApprovalNodeInsertion } from 'src/module/sw-approval-flow/designer/approval-designer.service';
 import type { ApprovalDesignGraph } from 'src/module/sw-approval-flow/service/approval-flow-design.api.service';
 import { registerPaymentTransferAmountApproval } from './payment-transfer-amount-approval';
@@ -26,7 +27,12 @@ function graph(): ApprovalDesignGraph {
                 id: 'review',
                 type: 'core:approval',
                 typeVersion: '1.0.0',
-                config: { assignees: [{ kind: 'core:users', userIds: ['finance'] }] },
+                config: {
+                    assignees: [{ kind: 'core:users', userIds: ['finance'] }],
+                    policy: { kind: 'core:sequential', reject: 'veto' },
+                    fields: [{ field: 'form.amount', access: 'readOnly', required: false }],
+                    emptyAssignees: 'incident',
+                },
                 ports: [input, output],
                 position: { x: 0, y: 152 },
                 extensions: {},
@@ -69,6 +75,7 @@ function graph(): ApprovalDesignGraph {
 describe('payment transfer amount approval editor', () => {
     it('adds one exclusive split, retains the existing reviewer and undoes the entire edit', () => {
         const designer = new ApprovalDesignerService();
+        registerApprovalNode(designer);
         designer.registerNode('core:end@1.0.0', {
             settingsComponent: '',
             initialConfiguration: () => ({}),
@@ -112,7 +119,7 @@ describe('payment transfer amount approval editor', () => {
             },
         });
         expect(document.nodes[1].config).toEqual(original.nodes[1].config);
-        expect(manager.config.assignees).toEqual([{ kind: 'core:users' }]);
+        expect(manager.config).toEqual({ ...original.nodes[1].config, assignees: [{ kind: 'core:users' }] });
         expect(document.connections).toEqual([
             expect.objectContaining({ source: 'start', target: 'amount' }),
             expect.objectContaining({ source: 'review', target: 'end' }),

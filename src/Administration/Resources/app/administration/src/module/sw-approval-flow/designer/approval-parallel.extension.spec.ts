@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import type { ApprovalDesignGraph } from '../approval-flow-design.types';
+import { registerApprovalNode } from './approval-node.extension';
 import { registerApprovalParallelNodes } from './approval-parallel.extension';
 import ApprovalDesignerService from './approval-designer.service';
 
@@ -68,10 +69,7 @@ function graph(): ApprovalDesignGraph {
 describe('approval parallel nodes', () => {
     it('inserts a paired split and join on the high amount branch in one undoable edit', () => {
         const designer = new ApprovalDesignerService();
-        designer.registerNode('core:approval@1.0.0', {
-            settingsComponent: 'sw-approval-flow-node-settings',
-            initialConfiguration: () => ({ assignees: [{ kind: 'core:users' }] }),
-        });
+        registerApprovalNode(designer);
         registerApprovalParallelNodes(designer);
         const original = graph();
         const presentation = designer.getNode('core:parallel-split@1.0.0');
@@ -105,7 +103,7 @@ describe('approval parallel nodes', () => {
         const join = document.nodes.find(({ type }) => type === 'core:parallel-join');
 
         expect(finance?.config).toEqual(original.nodes[1].config);
-        expect(risk?.config.assignees).toEqual([{ kind: 'core:users' }]);
+        expect(risk?.config).toEqual(designer.getNode('core:approval@1.0.0')?.initialConfiguration());
         expect(finance?.position.y).toBe(risk?.position.y);
         expect(join?.ports[0].cardinality).toBe('many');
         expect(document.nodes.find(({ id }) => id === split.id)?.config).toEqual({ joinNodeId: join?.id });
@@ -152,6 +150,7 @@ function parallelGraph(designer: ApprovalDesignerService): ApprovalDesignGraph {
 describe('removing a parallel approval group', () => {
     it('keeps the chosen branch, reconnects both sides, and can restore the complete group', () => {
         const designer = new ApprovalDesignerService();
+        registerApprovalNode(designer);
         registerApprovalParallelNodes(designer);
         const original = parallelGraph(designer);
         const session = designer.createSession(original, {});
@@ -190,6 +189,7 @@ describe('removing a parallel approval group', () => {
 
     it('keeps both routes when the retained branch has an amount condition', () => {
         const designer = new ApprovalDesignerService();
+        registerApprovalNode(designer);
         registerApprovalParallelNodes(designer);
         const original = parallelGraph(designer);
         const rightEntry = original.connections.find(({ sourcePort }) => sourcePort === 'right')!;

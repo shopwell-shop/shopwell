@@ -243,7 +243,7 @@ Register the corresponding tab with `Shopwell.Service('approvalInboxViews').regi
 
 | Capability | Current implementation | Candidate for extraction |
 | --- | --- | --- |
-| Conditional and parallel branches | Versioned nodes register compilers, executors and topology validators. | The designer's branch placement still selects `core:approval` explicitly. A branch template could declare the node to create and how to initialize its settings. |
+| Conditional and parallel branches | Versioned nodes register compilers, executors and topology validators. In the designer, serial steps opt into sibling creation per branch kind through `branchConfiguration`. | The dialog for adding a route to an existing condition still creates a built-in approval step. |
 | Assignees and voting | Versioned sources resolve users, and registered policies evaluate votes. | The compiler recognizes fixed users directly. Single-reviewer cardinality is checked in both the compiler and the assignee resolver. These rules belong to their respective source and policy. |
 | Task deadlines | The runtime schedules deadlines and invokes a tagged timeout policy. | The settings panel defaults to `core:notify`. A policy catalogue could let another registered policy supply its label and settings. |
 | Return, transfer and additional review | Each operation has admission rules, a command receipt and recorded history. | The task menu lists the actions explicitly. Action contributions could supply the menu and dialog while commands continue to enforce ownership and valid targets. |

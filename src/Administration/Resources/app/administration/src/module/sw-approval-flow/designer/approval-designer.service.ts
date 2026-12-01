@@ -3,6 +3,7 @@ import { createConditionRegistry } from './approval-condition-registry';
 import { CanvasEditorSession } from 'src/core/canvas-editor/canvas-editor-session';
 import type { CanvasExtensionContext, CanvasSessionOptions } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalAssigneeNames } from './approval-assignee-sources';
+import type { ApprovalDesignNode } from './approval-editor-session';
 import { configuredNodePorts } from './approval-node-ports';
 import { APPROVAL_EDITING, createApprovalEditing } from './approval-editing.extension';
 import type {
@@ -70,6 +71,8 @@ export interface ApprovalNodePresentation {
     insertCommand?: string;
     /** Allow a serial copy of this single-input, single-output step with its existing configuration. */
     duplicable?: boolean;
+    /** Initialize a sibling from an independent copy of this serial step's settings, keyed by branch kind. */
+    branchConfiguration?: Partial<Record<string, (config: ApprovalDesignNode['config']) => ApprovalDesignNode['config']>>;
     /** Allow this step to swap execution order with an adjacent serial step. */
     reorderable?: boolean;
     /** Set to false when the node provides its own removal action. */

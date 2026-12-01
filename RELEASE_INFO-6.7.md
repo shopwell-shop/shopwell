@@ -947,6 +947,12 @@ When updating an Elasticsearch/OpenSearch mapping references an analyzer/normali
 
 ## Administration
 
+### Custom approval steps in designer branches
+
+A serial node can register `branchConfiguration.condition` or `branchConfiguration.parallel` on its versioned `ApprovalNodePresentation`.
+When a designer inserts the corresponding split before that step, the callback receives a copy of its configuration and returns the settings for the new sibling.
+Both paths use the original node type, version and port IDs.
+
 ### Deprecated `sw-product-detail.loadLanguage()` and `languageCriteria`
 
 The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` are deprecated and will be removed in v6.8.0.

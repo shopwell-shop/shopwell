@@ -1,8 +1,7 @@
 /** @sw-package framework */
 import './acl';
 import './sw-approval-flow-listing.scss';
-import { approvalReviewFields } from './designer/approval-review-fields';
-import { assigneeSummary, reviewerRoleIds, reviewerUserIds } from './designer/approval-assignee-sources';
+import { registerApprovalNode } from './designer/approval-node.extension';
 import { approvalInboxViews, type ApprovalInboxViews } from './approval-inbox-views';
 import ApprovalDesignerService from './designer/approval-designer.service';
 import { registerCopyNode, registerCopyInbox } from './designer/approval-copy.extension';
@@ -67,30 +66,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
             summary: typeof node.config.businessType === 'string' ? translate(node.config.businessType) : undefined,
         }),
     });
-    designer.registerNode('core:approval@1.0.0', {
-        duplicable: true,
-        reorderable: true,
-        reviewFields: approvalReviewFields,
-        directoryIds: (node, entity) => (entity === 'user' ? reviewerUserIds(node) : reviewerRoleIds(node)),
-        sharedBranchInputs: ['in'],
-        icon: 'regular-check-circle',
-        settingsComponent,
-        initialConfiguration: () => ({
-            assignees: [{ kind: 'core:users' }],
-            policy: { kind: 'core:all', reject: 'veto' },
-            fields: [],
-            emptyAssignees: 'incident',
-        }),
-        view: (node, translate, _business, names) => {
-            const summary = assigneeSummary(node, designer.getAssigneeToggles(), translate, names);
-
-            return {
-                title: translate('sw-approval-flow.designer.reviewers'),
-                tone: summary ? 'brand' : 'attention',
-                summary: summary || translate('sw-approval-flow.designer.noReviewers'),
-            };
-        },
-    });
+    registerApprovalNode(designer);
     designer.registerNode('core:subflow@1.0.0', {
         duplicable: true,
         reorderable: true,
