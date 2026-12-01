@@ -191,10 +191,12 @@ describe('approval progress', () => {
         wrapper.unmount();
     });
 
-    it('keeps repeated visits and their reviewers separate and highlights only live work', async () => {
+    /** @characterization */
+    it('opens the exact visit from a task or decision and all visits from the canvas', async () => {
         const review = detail.executions[0];
         const load = jest.fn().mockResolvedValue({
             ...detail,
+            decisions: [{ ...detail.decisions[0], assigneeId: 'author' }],
             executions: [
                 { ...review, id: 'previous', sequence: 1, status: 'completed', outcome: 'approved' },
                 review,
@@ -210,6 +212,17 @@ describe('approval progress', () => {
         expect(canvas.props('progress')).toEqual({ review: 'current' });
         expect(canvas.text()).toContain('Li');
         expect(canvas.text()).not.toContain('Alice');
+        await wrapper.get('.sw-approval-flow-detail__decisions button').trigger('click');
+        expect(wrapper.findAll('.sw-approval-flow-progress__visits li').map((row) => row.text())).toEqual([
+            expect.stringContaining('Alice'),
+        ]);
+        expect(canvas.props('progress')).toEqual({ review: 'current' });
+
+        await wrapper.get('.sw-approval-flow-detail__task-info button').trigger('click');
+        expect(wrapper.findAll('.sw-approval-flow-progress__visits li').map((row) => row.text())).toEqual([
+            expect.stringContaining('Li'),
+        ]);
+
         await canvas.trigger('click');
         const visits = wrapper.findAll('.sw-approval-flow-progress__visits li');
         expect(visits[0].text()).toContain('Alice');

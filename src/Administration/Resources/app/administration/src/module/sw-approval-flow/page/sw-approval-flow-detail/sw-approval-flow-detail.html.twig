@@ -89,7 +89,7 @@
                                 as="button"
                                 :aria-label="$t('sw-approval-flow.detail.locateTask', { name: task.label })"
                                 :title="$t('sw-approval-flow.detail.locateTask', { name: task.label })"
-                                @click="$refs.progress?.focusNode(task.diagramId, task.nodeId)"
+                                @click="$refs.progress?.focusExecution(task.execution)"
                             >
                                 {{ task.label }}
                             </mt-link>
@@ -212,9 +212,12 @@
                                     :action="entry.label"
                                     :node="entry.node"
                                     :target="entry.target"
-                                    @locate="$refs.progress?.focusNode($event.diagramId, $event.nodeId)"
+                                    @locate="$refs.progress?.focusExecution($event)"
                                 />
-                                <time v-if="entry.recordedAt" :datetime="entry.recordedAt">{{ date(entry.recordedAt) }}</time>
+                                <time
+                                    v-if="entry.recordedAt"
+                                    :datetime="entry.recordedAt"
+                                >{{ date(entry.recordedAt) }}</time>
                             </div>
                             <p v-if="entry.reason !== null">
                                 {{ entry.reason || $t('sw-approval-flow.detail.noComment') }}

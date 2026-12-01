@@ -116,8 +116,7 @@ export default Shopwell.Component.wrapComponentConfig({
                     .filter((task) => task.status === 'pending' && task.assigneeId === userId)
                     .map((task) => ({
                         id: task.id,
-                        diagramId: step.diagramId,
-                        nodeId: step.nodeId,
+                        execution: step,
                         label: step.label,
                         sequence: step.sequence,
                         dueAt: task.dueAt,

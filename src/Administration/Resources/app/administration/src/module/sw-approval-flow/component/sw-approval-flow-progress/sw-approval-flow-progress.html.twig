@@ -6,7 +6,10 @@
     position-identifier="sw-approval-flow-detail-progress"
 >
     <template #headerRight>
-        <mt-badge size="s" variant="neutral">
+        <mt-badge
+            size="s"
+            variant="neutral"
+        >
             {{ $t('sw-approval-flow.detail.flowVersion', { revision: diagram.draftRevision }) }}
         </mt-badge>
     </template>
@@ -38,8 +41,8 @@
             :taken-outputs="takenOutputs"
             :taken-connections="diagram.takenConnections"
             :selected-id="selectedNode"
-            @select-node="selectedNode = $event"
-            @select-output="selectedNode = $event"
+            @select-node="selectNode($event)"
+            @select-output="selectNode($event)"
         />
         <div class="sw-approval-flow-progress__controls">
             <mt-button
@@ -75,11 +78,11 @@
         </div>
     </div>
     <ul
-        v-if="selectedNode && visits.get(selectedNode)?.length"
+        v-if="selectedVisits.length"
         class="sw-approval-flow-progress__visits"
     >
         <li
-            v-for="visit in visits.get(selectedNode)"
+            v-for="visit in selectedVisits"
             :key="visit.id"
         >
             <strong>{{ $t('sw-approval-flow.detail.step', { number: visit.sequence }) }} · {{ visit.statusLabel }}</strong>

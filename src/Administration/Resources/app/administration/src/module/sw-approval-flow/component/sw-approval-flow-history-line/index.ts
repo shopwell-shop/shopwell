@@ -1,9 +1,10 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
+import type { ApprovalDetail } from '../../approval-flow.types';
 import template from './sw-approval-flow-history-line.html.twig';
 
 /** @private */
-export type HistoryNode = { diagramId: string; nodeId: string; label: string };
+export type HistoryNode = Pick<ApprovalDetail['executions'][number], 'id' | 'diagramId' | 'nodeId'> & { label: string };
 
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({

@@ -298,6 +298,7 @@ describe('approval detail', () => {
         const diagram = detail.diagrams[0];
         const review = diagram.nodes[0];
         const execution = detail.executions[0];
+        const subflow = { ...execution, diagramId: 'subflow' };
         const { wrapper, focusCanvas } = await createWrapper(
             jest.fn().mockResolvedValue({
                 ...detail,
@@ -314,8 +315,9 @@ describe('approval detail', () => {
                 ],
                 executions: [
                     execution,
-                    { ...execution, id: 'department-review', diagramId: 'subflow', sequence: 3 },
-                    { ...execution, id: 'finance-review', diagramId: 'subflow', nodeId: 'finance', sequence: 4 },
+                    { ...subflow, id: 'department-review', sequence: 3, status: 'completed' },
+                    { ...subflow, id: 'finance-review', nodeId: 'finance', sequence: 4, status: 'cancelled' },
+                    { ...subflow, id: 'department-reopened', sequence: 5 },
                 ],
                 tasks: [...detail.tasks, { ...detail.tasks[0], id: 'returned-task', executionId: 'finance-review' }],
                 returns: [
@@ -341,6 +343,9 @@ describe('approval detail', () => {
         await to.trigger('click');
         expect(canvas.props('selectedId')).toBe('review');
         expect(focusCanvas).toHaveBeenLastCalledWith('node', 'review');
+        expect(wrapper.findAll('.sw-approval-flow-progress__visits li').map((row) => row.text())).toEqual([
+            expect.stringContaining('Step 3'),
+        ]);
         await opinion.get('button').trigger('click');
         expect(wrapper.getComponent({ name: 'sw-approval-flow-canvas' }).props('document')).toMatchObject({
             id: diagram.id,

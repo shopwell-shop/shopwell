@@ -20,20 +20,23 @@ props
 
 data
   diagramId: any  [private]
+  selectedExecutionId: any  [private]
   selectedNode: any  [private]
 
 computed
   diagram: any  [private]
   progress: any  [private]
+  selectedVisits: ProgressStep[]  [private]
   tabs: any  [private]
   takenOutputs: any  [private]
   views: any  [private]
   visits: any  [private]
 
 methods
-  focusNode(diagramId: string, nodeId: string): Promise<void>  [private]
+  focusExecution(execution: Pick<ProgressStep, 'id' | 'diagramId' | 'nodeId'>): Promise<void>  [private]
   nodeTitle(node: ApprovalDiagram['nodes'][number]): string  [private]
   selectDiagram(id: string): void  [private]
+  selectNode(id: string | null): void  [private]
 
 blocks
   sw_approval_flow_progress  [private]

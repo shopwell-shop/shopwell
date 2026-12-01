@@ -21,7 +21,11 @@ export default Shopwell.Component.wrapComponentConfig({
         steps: { type: Array as PropType<ProgressStep[]>, required: true },
     },
     data() {
-        return { diagramId: null as string | null, selectedNode: null as string | null };
+        return {
+            diagramId: null as string | null,
+            selectedNode: null as string | null,
+            selectedExecutionId: null as string | null,
+        };
     },
     computed: {
         diagram() {
@@ -38,6 +42,12 @@ export default Shopwell.Component.wrapComponentConfig({
                 }
             }
             return visits;
+        },
+        selectedVisits(): ProgressStep[] {
+            const visits = this.selectedNode === null ? [] : (this.visits.get(this.selectedNode) ?? []);
+            return this.selectedExecutionId === null
+                ? visits
+                : visits.filter((visit) => visit.id === this.selectedExecutionId);
         },
         progress() {
             const states = new Map<string, string>();
@@ -114,20 +124,25 @@ export default Shopwell.Component.wrapComponentConfig({
                 ? this.$t(node.labelSnippet)
                 : `${node.type}@${node.typeVersion}`;
         },
-        async focusNode(diagramId: string, nodeId: string): Promise<void> {
-            this.diagramId = diagramId;
-            this.selectedNode = nodeId;
+        async focusExecution(execution: Pick<ProgressStep, 'id' | 'diagramId' | 'nodeId'>): Promise<void> {
+            this.diagramId = execution.diagramId;
+            this.selectedNode = execution.nodeId;
+            this.selectedExecutionId = execution.id;
             await this.$nextTick();
 
             const canvas = this.$refs.canvas as ApprovalCanvasControls | undefined;
             const stage = this.$refs.stage as HTMLElement | undefined;
-            canvas?.focus('node', nodeId);
+            canvas?.focus('node', execution.nodeId);
             stage?.focus({ preventScroll: true });
             stage?.scrollIntoView({ block: 'center' });
         },
         selectDiagram(id: string): void {
             this.diagramId = id;
-            this.selectedNode = null;
+            this.selectNode(null);
+        },
+        selectNode(id: string | null): void {
+            this.selectedNode = id;
+            this.selectedExecutionId = null;
         },
     },
 });
