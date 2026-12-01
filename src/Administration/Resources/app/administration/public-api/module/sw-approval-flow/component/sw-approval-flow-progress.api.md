@@ -31,6 +31,7 @@ computed
   visits: any  [private]
 
 methods
+  focusNode(diagramId: string, nodeId: string): Promise<void>  [private]
   nodeTitle(node: ApprovalDiagram['nodes'][number]): string  [private]
   selectDiagram(id: string): void  [private]
 
@@ -39,4 +40,5 @@ blocks
 
 refs
   canvas  -> sw-approval-flow-canvas  block=sw_approval_flow_progress  [private]
+  stage  -> div  block=sw_approval_flow_progress  [private]
 ```

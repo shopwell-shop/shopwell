@@ -13,11 +13,14 @@ describe('approval progress', () => {
                 provide: { approvalDesignerService: { getNode: () => undefined } },
                 mocks: { $t: (key: string, params?: { revision: number }) => params?.revision ?? key, $te: () => false },
                 stubs: {
-                    'mt-card': { template: '<section><header><slot name="headerRight"/></header><slot/></section>' },
+                    'mt-card': {
+                        template:
+                            '<section><header><slot name="headerRight"/></header><nav><slot name="tabs"/></nav><slot/></section>',
+                    },
                     'mt-badge': { template: '<span><slot/></span>' },
                     'mt-tabs': {
                         props: ['items'],
-                        template: `<nav><button v-for="item in items" :key="item.name" :aria-label="item.label" @click="$emit('new-item-active', item.name)">{{ item.label }}</button></nav>`,
+                        template: `<div><button v-for="item in items" :key="item.name" :aria-label="item.label" @click="$emit('new-item-active', item.name)">{{ item.label }}</button></div>`,
                     },
                     'sw-approval-flow-canvas': { name: 'sw-approval-flow-canvas', props: ['document'], template: '<div/>' },
                 },
@@ -25,18 +28,19 @@ describe('approval progress', () => {
         });
 
         expect(wrapper.get('header').text()).toBe(String(root.draftRevision));
-        await wrapper.get('[aria-label="2 · Finance"]').trigger('click');
+        await wrapper.get('nav [aria-label="2 · Finance"]').trigger('click');
 
         expect(wrapper.getComponent({ name: 'sw-approval-flow-canvas' }).props('document')).toEqual(subflow);
         expect(wrapper.get('header').text()).toBe('7');
     });
 
-    it('labels my parallel tasks from their own published diagrams and keeps the step number for unnamed nodes', async () => {
+    /** @characterization */
+    it('locates each pending task in its own published diagram, including unnamed nodes', async () => {
         const diagram = detail.diagrams[0];
         const review = diagram.nodes[0];
         const step = detail.executions[0];
         const task = { ...detail.tasks[0], status: 'pending' };
-        const { wrapper } = await createWrapper(
+        const { wrapper, focusCanvas } = await createWrapper(
             jest.fn().mockResolvedValue({
                 ...detail,
                 diagrams: [
@@ -58,14 +62,31 @@ describe('approval progress', () => {
             }),
         );
 
-        expect(wrapper.findAll('.sw-approval-flow-detail__task-info').map((row) => row.text())).toEqual([
+        const taskLinks = wrapper.findAll('.sw-approval-flow-detail__task-info button');
+        expect(taskLinks.map((link) => link.text())).toEqual([
             'Finance review',
             'Manager review',
             'sw-approval-flow.detail.step',
         ]);
-        expect(wrapper.getComponent({ name: 'sw-approval-flow-canvas' }).props('views')).toMatchObject({
-            review: { title: 'Finance review' },
-        });
+
+        await taskLinks[1].trigger('click');
+        const subflow = wrapper.getComponent({ name: 'sw-approval-flow-canvas' });
+        expect(subflow.props('document')).toMatchObject({ id: 'subflow' });
+        expect(subflow.props('views')).toMatchObject({ review: { title: 'Manager review' } });
+        expect(subflow.props('selectedId')).toBe('review');
+        expect(focusCanvas).toHaveBeenLastCalledWith('node', 'review');
+
+        await taskLinks[2].trigger('click');
+        const root = wrapper.getComponent({ name: 'sw-approval-flow-canvas' });
+        expect(root.props('document')).toMatchObject({ id: diagram.id });
+        expect(root.props('selectedId')).toBe('unnamed');
+        expect(focusCanvas).toHaveBeenLastCalledWith('node', 'unnamed');
+
+        await taskLinks[0].trigger('click');
+        expect(root.props('selectedId')).toBe('review');
+        expect(focusCanvas).toHaveBeenLastCalledWith('node', 'review');
+        expect(wrapper.find('.decision-dialog').exists()).toBe(false);
+
         await wrapper.findAll('[data-testid="decision-approve"]')[1].trigger('click');
         expect(wrapper.get('.decision-dialog').text()).toContain('peer:approved');
     });

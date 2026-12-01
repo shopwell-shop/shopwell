@@ -108,6 +108,13 @@ function focusCanvasCell(canvas: Graph | undefined, kind: 'node' | 'connection',
     }
 }
 
+/** @private */
+export interface ApprovalCanvasControls {
+    focus(kind: 'node' | 'connection', id: string): void;
+    fit(): void;
+    zoom(delta: number): void;
+}
+
 interface CanvasActions {
     insertNode: (id: string, anchor: SVGElement) => void;
     openEdgeActions: (id: string, anchor: SVGElement) => void;
@@ -387,7 +394,7 @@ export default Shopwell.Component.wrapComponentConfig({
             focus: (kind: 'node' | 'connection', id: string) => focusCanvasCell(canvas, kind, id),
             fit: () => canvas?.zoomToFit({ padding: 48, maxScale: 1 }),
             zoom: (delta: number) => canvas?.zoom(delta, { minScale: 0.3, maxScale: 2 }),
-        });
+        } satisfies ApprovalCanvasControls);
 
         return { viewport };
     },

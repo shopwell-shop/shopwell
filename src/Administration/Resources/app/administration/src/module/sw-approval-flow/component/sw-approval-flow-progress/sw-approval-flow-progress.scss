@@ -39,6 +39,16 @@
         stroke: var(--color-border-critical-default);
     }
 
+    [data-progress="current"][aria-pressed="true"] {
+        fill: color-mix(in srgb, var(--color-border-brand-selected) 10%, var(--color-background-brand-default));
+    }
+
+    [data-approval-node][aria-pressed="true"] {
+        stroke: var(--color-border-brand-selected);
+        stroke-width: 2;
+        filter: drop-shadow(0 0 3px color-mix(in srgb, var(--color-border-brand-selected) 35%, transparent));
+    }
+
     &__controls {
         position: absolute;
         inset-inline-end: var(--scale-size-12);

@@ -7,6 +7,7 @@ import { nodeSearchOptions } from '../../designer/approval-node-search';
 import { createApprovalDesignGraph } from '../../designer/approval-design-graph';
 import { configurationDiagnostics, graphDiagnosticTarget } from '../../designer/approval-graph-diagnostic';
 import { APPROVAL_NODE_STEP } from '../../designer/approval-editing.extension';
+import type { ApprovalCanvasControls } from '../../component/sw-approval-flow-canvas';
 import type { ApprovalNodePickerOption } from '../../component/sw-approval-flow-node-picker';
 import type { ApprovalNodeInsertion, ApprovalNodeView } from '../../designer/approval-designer.service';
 import type {
@@ -33,10 +34,6 @@ interface NodeOption extends ApprovalNodePickerOption {
     descriptor: ApprovalNodeDescriptor;
     insertCommand?: string;
     when?: (document: ApprovalDesignGraph, connectionId?: string) => boolean;
-}
-
-interface DesignerCanvas {
-    focus(kind: 'node' | 'connection', id: string): void;
 }
 
 /** @private */
@@ -350,7 +347,7 @@ export default Shopwell.Component.wrapComponentConfig({
             }
 
             void this.$nextTick(() => {
-                (this.$refs.canvas as DesignerCanvas | undefined)?.focus(kind, id);
+                (this.$refs.canvas as ApprovalCanvasControls | undefined)?.focus(kind, id);
             });
         },
 

@@ -10,14 +10,24 @@
             {{ $t('sw-approval-flow.detail.flowVersion', { revision: diagram.draftRevision }) }}
         </mt-badge>
     </template>
-    <mt-tabs
+    <template
         v-if="diagrams.length > 1"
-        :items="tabs"
-        :default-item="diagram.id"
+        #tabs
+    >
+        <mt-tabs
+            :items="tabs"
+            :default-item="diagram.id"
+            :aria-label="$t('sw-approval-flow.detail.progress')"
+            @new-item-active="selectDiagram"
+        />
+    </template>
+    <div
+        ref="stage"
+        class="sw-approval-flow-designer__stage sw-approval-flow-progress__stage"
+        role="group"
         :aria-label="$t('sw-approval-flow.detail.progress')"
-        @new-item-active="selectDiagram"
-    />
-    <div class="sw-approval-flow-designer__stage sw-approval-flow-progress__stage">
+        tabindex="-1"
+    >
         <sw-approval-flow-canvas
             :key="diagram.id"
             ref="canvas"

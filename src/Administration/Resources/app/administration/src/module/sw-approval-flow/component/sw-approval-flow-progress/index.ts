@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import type { PropType } from 'vue';
+import type { ApprovalCanvasControls } from '../sw-approval-flow-canvas';
 import { baseNodeView, type ApprovalNodeView } from '../../designer/approval-designer.service';
 import type { ApprovalDetail, ApprovalDiagram } from '../../approval-flow.types';
 import template from './sw-approval-flow-progress.html.twig';
@@ -112,6 +113,17 @@ export default Shopwell.Component.wrapComponentConfig({
             return node.labelSnippet && this.$te(node.labelSnippet)
                 ? this.$t(node.labelSnippet)
                 : `${node.type}@${node.typeVersion}`;
+        },
+        async focusNode(diagramId: string, nodeId: string): Promise<void> {
+            this.diagramId = diagramId;
+            this.selectedNode = nodeId;
+            await this.$nextTick();
+
+            const canvas = this.$refs.canvas as ApprovalCanvasControls | undefined;
+            const stage = this.$refs.stage as HTMLElement | undefined;
+            canvas?.focus('node', nodeId);
+            stage?.focus({ preventScroll: true });
+            stage?.scrollIntoView({ block: 'center' });
         },
         selectDiagram(id: string): void {
             this.diagramId = id;

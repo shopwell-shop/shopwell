@@ -105,6 +105,8 @@ export default Shopwell.Component.wrapComponentConfig({
                     )
                     .map((task) => ({
                         id: task.id,
+                        diagramId: step.diagramId,
+                        nodeId: step.nodeId,
                         label:
                             namesByDiagram.get(step.diagramId)?.get(step.nodeId) ??
                             this.$t('sw-approval-flow.detail.step', { number: step.sequence }),

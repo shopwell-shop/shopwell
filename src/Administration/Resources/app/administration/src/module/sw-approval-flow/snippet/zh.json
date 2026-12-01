@@ -153,6 +153,7 @@
             "back": "返回审批列表",
             "summary": "申请信息",
             "form": "申请内容",
+            "locateTask": "在流程图中查看{name}",
             "flowVersion": "流程版本 v{revision}",
             "progress": "流程进度",
             "decisions": "审批记录",

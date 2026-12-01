@@ -85,7 +85,14 @@
                         class="sw-approval-flow-detail__task-actions"
                     >
                         <div class="sw-approval-flow-detail__task-info">
-                            <span>{{ task.label }}</span>
+                            <mt-link
+                                as="button"
+                                :aria-label="$t('sw-approval-flow.detail.locateTask', { name: task.label })"
+                                :title="$t('sw-approval-flow.detail.locateTask', { name: task.label })"
+                                @click="$refs.progress?.focusNode(task.diagramId, task.nodeId)"
+                            >
+                                {{ task.label }}
+                            </mt-link>
                             <sw-approval-flow-task-deadline
                                 v-if="task.dueAt"
                                 :due-at="task.dueAt"
@@ -218,6 +225,7 @@
                 {% endblock %}
                 {% block sw_approval_flow_detail_progress %}
                 <sw-approval-flow-progress
+                    ref="progress"
                     :diagrams="detail.diagrams"
                     :steps="steps"
                 />

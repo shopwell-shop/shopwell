@@ -61,4 +61,7 @@ blocks
     sw_approval_flow_detail_progress  [private]
     sw_approval_flow_detail_summary  [after v-if] [private]
     sw_approval_flow_detail_task_actions  [private]
+
+refs
+  progress  -> sw-approval-flow-progress  block=sw_approval_flow_detail_progress  [private]
 ```

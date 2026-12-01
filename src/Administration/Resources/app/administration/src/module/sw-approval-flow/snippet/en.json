@@ -153,6 +153,7 @@
             "back": "Back to approvals",
             "summary": "Request information",
             "form": "Submitted form",
+            "locateTask": "Show {name} in the flow diagram",
             "flowVersion": "Flow version v{revision}",
             "progress": "Process progress",
             "decisions": "Review history",

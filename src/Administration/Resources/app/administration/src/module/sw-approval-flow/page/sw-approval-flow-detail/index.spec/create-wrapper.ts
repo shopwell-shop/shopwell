@@ -95,6 +95,7 @@ export async function createWrapper(
     controls = new FormControlRegistry(),
 ) {
     Shopwell.Store.get('session').currentUser = { id: 'reviewer' } as Entity<'user'>;
+    const focusCanvas = jest.fn();
     const remind = jest.fn().mockResolvedValue({ status: 'sent', nextReminderAt: null });
     const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-detail', { sync: true }), {
         props: { requestId: 'request-one' },
@@ -113,6 +114,7 @@ export async function createWrapper(
                 },
                 'sw-card-view': { template: '<div><slot/></div>' },
                 'mt-card': { props: ['title'], template: '<section><h3>{{ title }}</h3><slot/></section>' },
+                'mt-link': { template: '<button><slot/></button>' },
                 'router-link': { props: ['to'], template: '<a :data-route="to.name"><slot/></a>' },
                 'sw-approval-flow-progress': await wrapTestComponent('sw-approval-flow-progress', { sync: true }),
                 'sw-approval-flow-canvas': {
@@ -120,12 +122,14 @@ export async function createWrapper(
                     inheritAttrs: false,
                     props: [
                         'document',
+                        'selectedId',
                         'views',
                         'progress',
                         'readOnly',
                         'takenConnections',
                         'takenOutputs',
                     ],
+                    methods: { focus: focusCanvas },
                     template: `<button class="canvas" @click="$emit('select-node', 'review')">{{ views.review?.summary }}</button>`,
                 },
                 'mt-dropdown-menu-root': { template: '<div><slot/></div>' },
@@ -156,6 +160,7 @@ export async function createWrapper(
     });
     await flushPromises();
     return {
+        focusCanvas,
         wrapper: wrapper as unknown as VueWrapper<ComponentPublicInstance<{ requestId: string; taskId?: string }>>,
         load,
         remind,
