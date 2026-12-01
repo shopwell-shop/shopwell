@@ -123,7 +123,7 @@ describe('component/rule/sw-condition-date-range', () => {
             document.querySelector('[data-test-id="month-toggle-overlay-0"]').dispatchEvent(new Event('click'));
             await flushPromises();
 
-            document.querySelector('[data-test-id="Jan"]').dispatchEvent(new Event('click'));
+            document.querySelector('[data-test-id="1月"]').dispatchEvent(new Event('click'));
             await flushPromises();
 
             document.querySelector('[data-test-id="dp-1900-01-01"]').dispatchEvent(new Event('click'));
@@ -153,7 +153,7 @@ describe('component/rule/sw-condition-date-range', () => {
             document.querySelector('[data-test-id="month-toggle-overlay-0"]').dispatchEvent(new Event('click'));
             await flushPromises();
 
-            document.querySelector('[data-test-id="Jan"]').dispatchEvent(new Event('click'));
+            document.querySelector('[data-test-id="1月"]').dispatchEvent(new Event('click'));
             await flushPromises();
 
             document.querySelector('[data-test-id="hours-toggle-overlay-btn-0"]').dispatchEvent(new Event('click'));
@@ -195,7 +195,7 @@ describe('component/rule/sw-condition-date-range', () => {
             document.querySelector('[data-test-id="month-toggle-overlay-0"]').dispatchEvent(new Event('click'));
             await flushPromises();
 
-            document.querySelector('[data-test-id="Jan"]').dispatchEvent(new Event('click'));
+            document.querySelector('[data-test-id="1月"]').dispatchEvent(new Event('click'));
             await flushPromises();
 
             document.querySelector('[data-test-id="dp-1900-01-01"]').dispatchEvent(new Event('click'));
@@ -225,7 +225,7 @@ describe('component/rule/sw-condition-date-range', () => {
             document.querySelector('[data-test-id="month-toggle-overlay-0"]').dispatchEvent(new Event('click'));
             await flushPromises();
 
-            document.querySelector('[data-test-id="Jan"]').dispatchEvent(new Event('click'));
+            document.querySelector('[data-test-id="1月"]').dispatchEvent(new Event('click'));
             await flushPromises();
 
             document.querySelector('[data-test-id="hours-toggle-overlay-btn-0"]').dispatchEvent(new Event('click'));
