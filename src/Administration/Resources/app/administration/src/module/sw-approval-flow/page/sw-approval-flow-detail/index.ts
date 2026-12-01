@@ -3,6 +3,7 @@ import { approvalInboxViews } from '../../approval-inbox-views';
 import useNotification from 'src/app/composables/use-notification';
 import type { HttpError } from 'src/core/factory/http-client.types';
 import type { ApprovalDetail, ApprovalTaskAction, FormValue } from '../../approval-flow.types';
+import type { ApprovalTaskMenuAction } from '../../approval-task-actions';
 import type { HistoryNode } from '../../component/sw-approval-flow-history-line';
 import template from './sw-approval-flow-detail.html.twig';
 import './sw-approval-flow-detail.scss';
@@ -10,12 +11,16 @@ import './sw-approval-flow-detail.scss';
 type DecisionTask = { id: string; label: string; isAdditionalReview: boolean };
 
 type TaskActionTarget = {
-    instanceId: string;
-    taskId: string;
-    nodeLabel: string;
-    expectedVersion: number;
-    action: ApprovalTaskAction;
-    allowPostApproval: boolean;
+    component: string;
+    props: {
+        instanceId: string;
+        taskId: string;
+        nodeLabel: string;
+        expectedVersion: number;
+        action: string;
+        steps?: HistoryNode[];
+        allowPostApproval?: boolean;
+    };
 };
 
 type FormRow = { path: string; value: FormValue; component?: string };
@@ -394,18 +399,22 @@ export default Shopwell.Component.wrapComponentConfig({
                 }
             }
         },
-        openDecision(task: DecisionTask, action: ApprovalTaskAction): void {
+        openDecision(task: DecisionTask, action: ApprovalTaskAction | ApprovalTaskMenuAction): void {
             if (!this.detail) {
                 return;
             }
             this.decisionSaved = false;
             this.decisionTarget = {
-                instanceId: this.detail.request.instanceId,
-                taskId: task.id,
-                nodeLabel: task.label,
-                expectedVersion: this.detail.request.aggregateVersion,
-                action,
-                allowPostApproval: action === 'approved' && !task.isAdditionalReview,
+                component: typeof action === 'string' ? 'sw-approval-flow-decision-modal' : action.modalComponent,
+                props: {
+                    instanceId: this.detail.request.instanceId,
+                    taskId: task.id,
+                    nodeLabel: task.label,
+                    expectedVersion: this.detail.request.aggregateVersion,
+                    action: typeof action === 'string' ? action : action.id,
+                    ...(action === 'return' ? { steps: this.steps } : {}),
+                    ...(action === 'approved' ? { allowPostApproval: !task.isAdditionalReview } : {}),
+                },
             };
         },
         onDecisionCompleted(): void {

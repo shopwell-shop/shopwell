@@ -100,7 +100,11 @@
                         </div>
                         <div class="sw-approval-flow-detail__task-buttons">
                             <sw-approval-flow-task-menu
-                                :additional-review="task.isAdditionalReview"
+                                :context="{
+                                    businessType: detail.request.businessType,
+                                    nodeId: task.execution.nodeId,
+                                    isAdditionalReview: task.isAdditionalReview,
+                                }"
                                 @select="openDecision(task, $event)"
                             />
                             <mt-button
@@ -243,15 +247,10 @@
             @refresh="reloadAfterWithdrawal"
         />
     {% block sw_approval_flow_detail_decision %}
-        <sw-approval-flow-decision-modal
+        <component
+            :is="decisionTarget.component"
             v-if="decisionTarget"
-            :instance-id="decisionTarget.instanceId"
-            :task-id="decisionTarget.taskId"
-            :node-label="decisionTarget.nodeLabel"
-            :expected-version="decisionTarget.expectedVersion"
-            :action="decisionTarget.action"
-            :steps="steps"
-            :allow-post-approval="decisionTarget.allowPostApproval"
+            v-bind="decisionTarget.props"
             @close="decisionTarget = null"
             @completed="onDecisionCompleted"
             @refresh="refreshAfterDecision"

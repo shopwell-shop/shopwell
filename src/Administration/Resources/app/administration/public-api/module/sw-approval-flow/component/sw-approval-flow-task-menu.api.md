@@ -11,11 +11,17 @@ component sw-approval-flow-task-menu  private  ts  [private]
   template src/module/sw-approval-flow/component/sw-approval-flow-task-menu/sw-approval-flow-task-menu.html.twig  [private]
   visibility-source export  [private]
 
+inject
+  approvalTaskActions  [private]
+
 props
-  additionalReview: boolean  [private]
+  context: ApprovalTaskActionContext  [private]
 
 emits
   select(...args: any[])  [private]
+
+computed
+  actions: any  [private]
 
 blocks
   sw_approval_flow_task_menu  [private]

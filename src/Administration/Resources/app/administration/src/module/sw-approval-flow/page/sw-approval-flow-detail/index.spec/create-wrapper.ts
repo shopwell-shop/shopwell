@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import { shallowMount, flushPromises, type VueWrapper } from '@vue/test-utils';
+import { createApprovalTaskActions, type ApprovalTaskActions } from '../../../approval-task-actions';
 import FormControlRegistry from 'src/app/service/form-control-registry';
 import type { ComponentPublicInstance } from 'vue';
 import type { ApprovalDetail } from '../../../approval-flow.types';
@@ -94,6 +95,10 @@ export async function createWrapper(
     load = jest.fn().mockResolvedValue(detail),
     canDecide = true,
     controls = new FormControlRegistry(),
+    {
+        taskActions = createApprovalTaskActions(),
+        stubs = {},
+    }: { taskActions?: ApprovalTaskActions; stubs?: Record<string, object> } = {},
 ) {
     Shopwell.Store.get('session').currentUser = { id: 'reviewer' } as Entity<'user'>;
     const focusCanvas = jest.fn();
@@ -102,6 +107,7 @@ export async function createWrapper(
         props: { requestId: 'request-one' },
         global: {
             provide: {
+                approvalTaskActions: taskActions,
                 approvalDesignerService: { getNode: () => undefined },
                 formControlRegistry: controls,
                 approvalFlowApiService: { detail: load, remind },
@@ -176,6 +182,7 @@ export async function createWrapper(
                     ],
                     template: `<div class="decision-dialog"><span>{{ taskId }}:{{ action }}</span><button class="commit-decision" @click="$emit('completed')">Confirm</button></div>`,
                 },
+                ...stubs,
             },
         },
     });

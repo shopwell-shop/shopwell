@@ -3,6 +3,7 @@ import './acl';
 import './sw-approval-flow-listing.scss';
 import { roleAssigneeEditor } from './designer/approval-role-assignee.extension';
 import { registerApprovalNode } from './designer/approval-node.extension';
+import { createApprovalTaskActions, type ApprovalTaskActions } from './approval-task-actions';
 import { approvalInboxViews, type ApprovalInboxViews } from './approval-inbox-views';
 import ApprovalDesignerService from './designer/approval-designer.service';
 import { registerCopyNode, registerCopyInbox } from './designer/approval-copy.extension';
@@ -20,6 +21,7 @@ declare global {
     interface ServiceContainer extends SubContainer<'service'> {
         approvalDesignerService: ApprovalDesignerService;
         approvalInboxViews: ApprovalInboxViews;
+        approvalTaskActions: ApprovalTaskActions;
         approvalFlowApiService: ApprovalFlowApiService;
         approvalFlowDesignApiService: ApprovalFlowDesignApiService;
     }
@@ -224,6 +226,9 @@ Shopwell.Component.register('sw-approval-flow-decision-modal', () => import('./c
 
 /** @public */
 Shopwell.Service().register('approvalInboxViews', () => approvalInboxViews);
+
+/** @public */
+Shopwell.Service().register('approvalTaskActions', createApprovalTaskActions);
 registerCopyInbox();
 
 /** @private */
