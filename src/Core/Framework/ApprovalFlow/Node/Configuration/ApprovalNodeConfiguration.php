@@ -4,6 +4,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Node\Configuration;
 
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\ApprovalAssigneeSourceConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\UserAssigneeSource;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
@@ -65,6 +66,20 @@ final readonly class ApprovalNodeConfiguration implements NodeConfiguration
         $this->userIds = array_map(static fn (string $userId): string => $userId, $userIds);
         $this->sources = array_map(static fn (ApprovalAssigneeSourceConfiguration $source): ApprovalAssigneeSourceConfiguration => $source, $sources);
         $this->fields = array_map(static fn (ApprovalFieldConfiguration $field): ApprovalFieldConfiguration => $field, $fields);
+    }
+
+    /**
+     * Fixed reviewers precede resolved groups, including for sequential approval.
+     *
+     * @return iterable<ApprovalAssigneeSourceConfiguration>
+     */
+    public function assigneeSources(): iterable
+    {
+        if ($this->userIds !== []) {
+            yield UserAssigneeSource::configuration($this->userIds);
+        }
+
+        yield from $this->sources;
     }
 
     /**

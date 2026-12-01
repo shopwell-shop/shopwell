@@ -32,8 +32,8 @@ class ApprovalAssigneeResolver
      */
     public function resolveAssignees(ApprovalNodeConfiguration $configuration, NodeExecutionContext $context): array
     {
-        $userIds = $configuration->userIds;
-        foreach ($configuration->sources as $source) {
+        $userIds = [];
+        foreach ($configuration->assigneeSources() as $source) {
             $handler = $this->sources->get($source->identity);
             $options = json_decode($source->optionsJson, flags: \JSON_THROW_ON_ERROR);
             array_push($userIds, ...$handler->resolve($options, $context));

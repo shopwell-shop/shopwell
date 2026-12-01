@@ -8,6 +8,7 @@ use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\EndExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\NodeExecutionContext;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\ApprovalAssigneeSource;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\UserAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeSourceDirectory;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\YamlNodeTypeLoader;
@@ -83,6 +84,7 @@ class ApprovalReleaseCompilerTest extends TestCase
         $release = $compiler->compile(new DraftGraph(GraphFixture::json()));
 
         $dependencies = json_decode($release->dependenciesJson, associative: true, flags: \JSON_THROW_ON_ERROR);
+        static::assertContains(UserAssigneeSource::class, array_column($dependencies['services'], 'class'));
         static::assertContains(EndExecutor::class, array_column($dependencies['services'], 'class'));
         static::assertSame(hash('sha256', $this->filesystem->readFile($this->directory . '/core.artifact')), $dependencies['artifacts'][0]['sha256']);
         static::assertSame($release->hash, $compiler->compile(new DraftGraph(str_replace('    ', '', GraphFixture::json())))->hash);
@@ -127,6 +129,7 @@ class ApprovalReleaseCompilerTest extends TestCase
         $release = $compiler->compile(new DraftGraph(json_encode($graph, \JSON_THROW_ON_ERROR)));
 
         $dependencies = json_decode($release->dependenciesJson, associative: true, flags: \JSON_THROW_ON_ERROR);
+        static::assertNotContains(UserAssigneeSource::class, array_column($dependencies['services'], 'class'));
         static::assertContains(FinanceReviewerSource::class, array_column($dependencies['services'], 'class'));
         $plan = json_decode($release->nodePlanJson, associative: true, flags: \JSON_THROW_ON_ERROR);
         static::assertSame([['identity' => 'finance:reviewer@2.0.0', 'optionsJson' => '{"team":"treasury"}']], $plan['nodes'][1]['configuration']['sources']);

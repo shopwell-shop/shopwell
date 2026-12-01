@@ -16,6 +16,11 @@ final readonly class ApprovalAssigneeSourceConfiguration implements \JsonSeriali
     ) {
     }
 
+    public static function fromOptions(string $identity, \stdClass $options): self
+    {
+        return new self($identity, json_encode($options, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION));
+    }
+
     /**
      * @return array{identity: string, optionsJson: string}
      */

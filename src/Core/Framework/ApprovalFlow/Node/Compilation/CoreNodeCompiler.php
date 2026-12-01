@@ -24,8 +24,9 @@ use Shopwell\Core\Framework\Log\Package;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
 /**
+ * @phpstan-type AssigneeDeclaration object{kind: string, userIds: non-empty-list<string>}|object{kind: string, version: string, options: \stdClass}
  * @phpstan-type ApprovalConfiguration object{
- *     assignees: non-empty-list<object{kind: string, userIds?: non-empty-list<string>, version?: string, options?: \stdClass}>,
+ *     assignees: non-empty-list<AssigneeDeclaration>,
  *     policy: object{kind: string, version?: string, reject: 'veto'},
  *     fields: list<object{field: string, access: 'hidden'|'readOnly'|'editable', required: bool, when?: object}>,
  *     emptyAssignees: 'incident'|'skip',
@@ -118,17 +119,23 @@ class CoreNodeCompiler implements NodeCompiler
         $userIds = [];
         $sources = [];
         foreach ($configuration->assignees as $index => $source) {
-            if ($source->kind !== 'core:users') {
-                \assert(isset($source->version, $source->options));
-                $sources[] = $this->compileAssigneeSource($source->kind . '@' . $source->version, $source->options, '/assignees/' . $index);
-
-                continue;
+            $identity = $source->kind . '@' . ($source->version ?? self::VERSION);
+            $path = '/assignees/' . $index;
+            if (!$this->assigneeSources->has($identity)) {
+                throw $this->invalidApproval($path . '/kind', 'Assignee source "' . $identity . '" is not registered.');
             }
-            \assert(isset($source->userIds));
-            foreach ($source->userIds as $userId) {
-                $userIds[$userId] = $userId;
+
+            $fixedUsers = $source->userIds ?? [];
+            $options = $source->options ?? (object) ['userIds' => $fixedUsers];
+            $this->validateAssigneeOptions($identity, $options, $fixedUsers === [] ? $path . '/options' : $path);
+
+            if ($fixedUsers !== []) {
+                array_push($userIds, ...$fixedUsers);
+            } else {
+                $sources[] = ApprovalAssigneeSourceConfiguration::fromOptions($identity, $options);
             }
         }
+        $userIds = array_values(array_unique($userIds));
         if ($configuration->policy->kind === ApprovalNodeConfiguration::SINGLE && \count($userIds) > 1) {
             throw $this->invalidApproval('/policy/kind', 'Single approval requires exactly one distinct user.');
         }
@@ -158,7 +165,7 @@ class CoreNodeCompiler implements NodeCompiler
             : null;
 
         return new ApprovalNodeConfiguration(
-            array_values($userIds),
+            $userIds,
             $configuration->policy->kind,
             $fields,
             $configuration->emptyAssignees,
@@ -168,19 +175,13 @@ class CoreNodeCompiler implements NodeCompiler
         );
     }
 
-    private function compileAssigneeSource(string $identity, \stdClass $options, string $path): ApprovalAssigneeSourceConfiguration
+    private function validateAssigneeOptions(string $identity, \stdClass $options, string $path): void
     {
-        if (!$this->assigneeSources->has($identity)) {
-            throw $this->invalidApproval($path . '/kind', 'Assignee source "' . $identity . '" is not registered.');
-        }
-
         $source = $this->assigneeSources->get($identity);
-        $violations = $this->schemas->validate($options, $source->getConfigurationSchema(), $path . '/options');
+        $violations = $this->schemas->validate($options, $source->getConfigurationSchema(), $path);
         if ($violations !== []) {
             throw $this->invalidApproval($violations[0]->path, $violations[0]->message);
         }
-
-        return new ApprovalAssigneeSourceConfiguration($identity, json_encode($options, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION));
     }
 
     private function invalidApproval(string $path, string $reason): ApprovalFlowException

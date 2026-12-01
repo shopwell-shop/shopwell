@@ -244,7 +244,7 @@ Register the corresponding tab with `Shopwell.Service('approvalInboxViews').regi
 | Capability | Current implementation | Candidate for extraction |
 | --- | --- | --- |
 | Conditional and parallel branches | Versioned nodes register compilers, executors and topology validators. In the designer, serial steps opt into sibling creation per branch kind through `branchConfiguration`. The add-route dialog creates a fresh step of a selected eligible type. | — |
-| Assignees and voting | Versioned sources resolve users, and registered policies evaluate votes. | The compiler recognizes fixed users directly. Single-reviewer cardinality is checked in both the compiler and the assignee resolver. These rules belong to their respective source and policy. |
+| Assignees and voting | Fixed users and dynamic sources resolve through the same versioned registry. Fixed users retain their declared order before runtime groups. | Single-reviewer cardinality is checked both on known users at publication and on distinct resolved users at entry. The cardinality rule could be owned by the voting policy. |
 | Task deadlines | The runtime schedules deadlines and invokes a tagged timeout policy. | The settings panel defaults to `core:notify`. A policy catalogue could let another registered policy supply its label and settings. |
 | Return, transfer and additional review | Each operation has admission rules, a command receipt and recorded history. | The task menu lists the actions explicitly. Action contributions could supply the menu and dialog while commands continue to enforce ownership and valid targets. |
 | Publication | The compiler freezes versions and artifacts. | `NodePlanCompiler` recognizes approval and subflow configuration classes to collect their dependencies. A new kind of dependency would benefit from an explicit configuration contract. |
@@ -265,6 +265,7 @@ Start entry verifies the instance's bound release and records the start as compl
 Approval entry takes an execution identity, verifies that the execution belongs to the running instance, and requires a frozen approval effect.
 It creates one pending task per distinct active assignee and moves the execution to awaiting approval.
 Versioned services tagged with `approval_flow.assignee_source` can contribute users from the published source options and the request snapshot.
+The compact `core:users` declaration freezes its ordered IDs at publication and resolves them through the registered `core:users@1.0.0` source.
 The built-in `core:initiator@1.0.0` source reads the original requester.
 Its policy type and exact version are frozen on that execution and resolve through `ApprovalPolicyRegistry`.
 Single approval requires exactly one distinct user after all sources have resolved.

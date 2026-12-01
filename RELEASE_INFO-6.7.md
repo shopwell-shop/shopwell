@@ -2,6 +2,13 @@
 
 ## Core
 
+### Fixed approval reviewers use a registered source
+
+Include `UserAssigneeSource` in the deployment artifact manifest for approval flows with fixed reviewers.
+New publications pin this service as `core:users@1.0.0`.
+The added dependency changes the release fingerprint, so flows published with fixed reviewers under the previous development baseline must be republished and rebound before starting new requests.
+Instances already running on those releases still require their original deployment for release verification.
+
 ### Copy recipients in approval flows
 
 The `core:copy@1.0.0` node delivers a read-only copy to each selected active user and continues automatically.

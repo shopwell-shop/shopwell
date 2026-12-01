@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\InitiatorAssigneeSource;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\UserAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphSchemaValidator;
@@ -36,7 +37,10 @@ class CoreNodeCompilerTest extends TestCase
     {
         $loader = new YamlNodeTypeLoader(new Filesystem(), [new NodeTypeSourceDirectory('core', \dirname(__DIR__, 7) . '/src/Core/Framework/ApprovalFlow/Resources/node-types')]);
         $policies = new ServiceLocator(['core:notify' => fn () => static::createStub(ApprovalTimeoutPolicy::class)]);
-        $sources = new ServiceLocator(['core:initiator@1.0.0' => static fn () => new InitiatorAssigneeSource()]);
+        $sources = new ServiceLocator([
+            UserAssigneeSource::IDENTITY => static fn () => new UserAssigneeSource(),
+            'core:initiator@1.0.0' => static fn () => new InitiatorAssigneeSource(),
+        ]);
         $this->compiler = new CoreNodeCompiler(new NodeTypeRegistry([$loader]), new GraphJsonDecoder(), new GraphSchemaValidator(), $policies, $sources);
     }
 

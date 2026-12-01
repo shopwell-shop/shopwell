@@ -369,6 +369,45 @@ class PaymentTransferParallelApprovalTest extends TestCase
         $requests->submit($transfer->id, $context);
     }
 
+    public function testSingleApprovalCountsDistinctFixedUsersAndDepartmentLeadersAtEntry(): void
+    {
+        $container = static::getContainer();
+        $system = Context::createDefaultContext();
+        $department = Uuid::randomHex();
+        $container->get('organization_unit.repository')->create([
+            ['id' => $department, 'organizationId' => OrganizationDefaults::ORGANIZATION, 'name' => 'Legal', 'active' => true],
+        ], $system);
+        $requester = $this->departmentMember($department);
+        $leader = $this->departmentMember($department, leader: true);
+        $graph = $this->graph($leader, $leader);
+        $graph['nodes'][2]['config']['assignees'][] = [
+            'kind' => 'organization:department-leaders', 'version' => '1.0.0', 'options' => new \stdClass(),
+        ];
+        $graph['nodes'][2]['config']['policy']['kind'] = 'core:single';
+        $release = $this->publish($graph);
+        $container->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $release, 0, 0, $system);
+
+        $source = new AdminApiSource($requester);
+        $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create']);
+        $context = Context::createDefaultContext($source);
+        $requests = $container->get(PaymentTransferApprovalRequestService::class);
+        $first = PaymentTransferApprovalFixture::create($container, amount: self::THRESHOLD - 1);
+        $request = $requests->submit($first->id, $context);
+        $tasks = $this->tasks($request->getInstanceId(), $system);
+        static::assertCount(1, $tasks);
+        static::assertSame($leader, $tasks[0]->getAssigneeId());
+
+        $this->departmentMember($department, leader: true);
+        $second = PaymentTransferApprovalFixture::create($container, amount: self::THRESHOLD - 1);
+        try {
+            $requests->submit($second->id, $context);
+            static::fail('A single approval must reject two distinct reviewers.');
+        } catch (ApprovalFlowException $exception) {
+            static::assertSame(ApprovalFlowException::singleApprovalAssigneeRequired()->getErrorCode(), $exception->getErrorCode());
+        }
+        static::assertNull($container->get(ApprovalRequestService::class)->find('payment:transfer', $second->id, 1, $context));
+    }
+
     /**
      * @param 'removed'|'inactive user'|'inactive department' $unavailable
      */

@@ -62,6 +62,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDecisionStor
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskNotifier;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\InitiatorAssigneeSource;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\UserAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTaskTimeoutRunner;
 use Shopwell\Core\Framework\ApprovalFlow\Form\ApprovalFormResubmission;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphCodec;
@@ -241,6 +242,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     ]);
     $services->set(ApprovalResultOutbox::class)->args([service(Connection::class), service(ClockInterface::class)]);
     $services->set(ApprovalInstanceWriteGuard::class)->tag('kernel.event_subscriber');
+    $services->set(UserAssigneeSource::class)->tag('approval_flow.assignee_source', ['identity' => UserAssigneeSource::IDENTITY]);
     $services->set(InitiatorAssigneeSource::class)->tag('approval_flow.assignee_source', ['identity' => 'core:initiator@1.0.0']);
     $assigneeSources = tagged_locator('approval_flow.assignee_source', 'identity');
     $services->set(ApprovalAssigneeResolver::class)->args([service(Connection::class), $assigneeSources]);
