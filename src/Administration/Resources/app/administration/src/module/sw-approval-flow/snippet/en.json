@@ -231,6 +231,7 @@
             "publicationConflict": "The draft or its publication preview changed. Refresh and try again.",
             "publicationError": "The version could not be published.",
             "activate": "Activate",
+            "activeRelease": "Currently active",
             "activated": "Version activated for new requests.",
             "alreadyActive": "This version is already active.",
             "confirmActivation": "Use revision {revision} for new requests of this business type? Requests already submitted keep their original version.",

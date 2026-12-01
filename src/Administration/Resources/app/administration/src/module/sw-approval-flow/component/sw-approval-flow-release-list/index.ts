@@ -7,6 +7,7 @@ import type {
     ApprovalDesignGraph,
 } from '../../approval-flow-design.types';
 import template from './sw-approval-flow-release-list.html.twig';
+import './sw-approval-flow-release-list.scss';
 
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
@@ -127,6 +128,7 @@ export default Shopwell.Component.wrapComponentConfig({
                         'draftRevision',
                         'createdAt',
                         'contentHash',
+                        'active',
                         ...(this.allowActivation ? ['graphJson'] : []),
                     ],
                 });
@@ -154,6 +156,7 @@ export default Shopwell.Component.wrapComponentConfig({
         onActivated(releaseId: string): void {
             this.activatedReleaseId = releaseId;
             this.selectedRelease = null;
+            void this.loadReleases();
         },
         onPageChange({ page, limit }: { page: number; limit: number }): void {
             this.page = Number.isSafeInteger(page) && page > 0 ? page : 1;

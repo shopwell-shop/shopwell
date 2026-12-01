@@ -32,6 +32,8 @@ class ApprovalReleaseEntity extends Entity
 
     protected string $contentHash;
 
+    protected bool $active = false;
+
     protected ?string $createdById = null;
 
     protected ?ApprovalFlowEntity $definition = null;
@@ -116,6 +118,16 @@ class ApprovalReleaseEntity extends Entity
     public function setContentHash(string $contentHash): void
     {
         $this->contentHash = $contentHash;
+    }
+
+    public function getActive(): bool
+    {
+        return $this->active;
+    }
+
+    public function setActive(bool $active): void
+    {
+        $this->active = $active;
     }
 
     public function getCreatedById(): ?string

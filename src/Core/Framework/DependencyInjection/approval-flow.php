@@ -99,6 +99,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDiagramReader;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalFormReader;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseDefinition;
+use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseLoadedSubscriber;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseStore;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseWriteGuard;
@@ -312,6 +313,7 @@ return static function (ContainerConfigurator $container): void {
         ->args([service(ApprovalInstanceStore::class)]);
 
     $services->set(ApprovalReleaseDefinition::class)->tag('shopwell.entity.definition');
+    $services->set(ApprovalReleaseLoadedSubscriber::class)->args([service(ApprovalBindingStore::class)])->tag('kernel.event_subscriber');
     $services->set(ApprovalReleaseWriteGuard::class)->tag('kernel.event_subscriber');
     $services->set(ApprovalReleaseStore::class)
         ->args([service(Connection::class), service('approval_flow_release.repository')]);

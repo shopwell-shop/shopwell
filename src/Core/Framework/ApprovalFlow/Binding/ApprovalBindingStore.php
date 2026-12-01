@@ -2,6 +2,7 @@
 
 namespace Shopwell\Core\Framework\ApprovalFlow\Binding;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Shopwell\Core\Defaults;
@@ -145,6 +146,25 @@ class ApprovalBindingStore
         }
 
         return $this->read($type, $revision, $context);
+    }
+
+    /**
+     * @param list<string> $releaseIds
+     *
+     * @return list<string>
+     */
+    public function activeReleaseIds(array $releaseIds): array
+    {
+        $ids = $this->connection->fetchFirstColumn(
+            'SELECT DISTINCT b.release_id
+             FROM approval_flow_binding b
+             INNER JOIN approval_flow_binding_head h ON h.business_type = b.business_type AND h.active_revision = b.revision
+             WHERE b.release_id IN (:ids)',
+            ['ids' => Uuid::fromHexToBytesList($releaseIds)],
+            ['ids' => ArrayParameterType::BINARY],
+        );
+
+        return array_map(Uuid::fromBytesToHex(...), $ids);
     }
 
     /**

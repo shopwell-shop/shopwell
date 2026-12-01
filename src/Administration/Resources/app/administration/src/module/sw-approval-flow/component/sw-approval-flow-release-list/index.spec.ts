@@ -5,28 +5,53 @@ import MtPagination from '@shopwell-ag/meteor-component-library/dist/esm/MtPagin
 import type { VueWrapper } from '@vue/test-utils';
 import type Criteria from 'src/core/data/criteria.data';
 
-const release = { id: 'release', draftRevision: 2, createdAt: '2026-11-25T00:00:00Z', contentHash: 'hash' };
+const release = {
+    id: 'release',
+    draftRevision: 2,
+    createdAt: '2026-11-25T00:00:00Z',
+    contentHash: 'hash',
+    active: false,
+    graphJson: JSON.stringify({ nodes: [], meta: {} }),
+};
+
 function page(items = [release], total = 11) {
     return Object.assign(items, { total });
 }
 async function createWrapper(
     releases = jest.fn<Promise<ReturnType<typeof page>>, [Criteria, apiContext]>().mockResolvedValue(page()),
+    allowActivation = false,
 ) {
     const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-release-list', { sync: true }), {
-        props: { definitionId: 'first' },
+        props: { definitionId: 'first', allowActivation },
         global: {
             provide: { repositoryFactory: { create: () => ({ search: releases }) } },
             stubs: {
                 'mt-data-table': {
                     props: [
                         'dataSource',
+                        'columns',
                         'currentPage',
                         'paginationLimit',
                         'paginationTotalItems',
                     ],
-                    template: `<section class="meteor-table"><span v-for="item in dataSource" :key="item.id">{{ item.contentHash }}</span><slot v-if="!dataSource.length" name="empty-state"/><mt-pagination :current-page="currentPage" :limit="paginationLimit" :total-items="paginationTotalItems" @change-current-page="$emit('pagination-current-page-change', $event)"/><button class="next" @click="$emit('pagination-current-page-change', 2)">Next</button></section>`,
+                    template: `<section class="meteor-table">
+                        <div v-for="item in dataSource" :key="item.id" :data-release="item.id">
+                            <slot name="column-draftRevision" :data="item"/>
+                            {{ item.contentHash }}
+                            <slot v-if="columns.some(column => column.property === 'actions')" name="column-actions" :data="item"/>
+                        </div>
+                        <slot v-if="!dataSource.length" name="empty-state"/>
+                        <mt-pagination :current-page="currentPage" :limit="paginationLimit" :total-items="paginationTotalItems" @change-current-page="$emit('pagination-current-page-change', $event)"/>
+                        <button class="next" @click="$emit('pagination-current-page-change', 2)">Next</button>
+                        <button class="reload" @click="$emit('reload')">Reload</button>
+                    </section>`,
                 },
                 'mt-banner': { template: '<div role="alert"><slot/></div>' },
+                'sw-approval-flow-release-activation': {
+                    props: ['release'],
+                    template: `<button class="confirm" @click="$emit('activated', release.id)"/>`,
+                },
+                'mt-badge': { template: '<span class="badge"><slot/></span>' },
                 'mt-button': { template: '<button><slot/></button>' },
                 'sw-loader': true,
                 'mt-pagination': MtPagination,
@@ -47,6 +72,40 @@ describe('approval release history', () => {
         await flushPromises();
         expect(releases.mock.lastCall?.[0].getPage()).toBe(2);
         expect(releases.mock.lastCall?.[0].getLimit()).toBe(10);
+    });
+
+    /** @characterization */
+    it('shows the active release to a viewer and clears the badge when it moves off the current page', async () => {
+        const newer = { ...release, id: 'newer', draftRevision: 4 };
+        const releases = jest
+            .fn<Promise<ReturnType<typeof page>>, [Criteria, apiContext]>()
+            .mockResolvedValueOnce(page([newer, { ...release, active: true }]))
+            .mockResolvedValueOnce(page([newer, release]));
+        const { wrapper } = await createWrapper(releases);
+
+        expect(wrapper.get('[data-release="release"] .badge').text()).toBe('sw-approval-flow.design.activeRelease');
+        expect(wrapper.find('[data-release="newer"] .badge').exists()).toBe(false);
+        expect(wrapper.find('[data-release] button').exists()).toBe(false);
+        await wrapper.get('.reload').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('.badge').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('reloads the binding status after confirming activation', async () => {
+        const newer = { ...release, id: 'newer', draftRevision: 4 };
+        const releases = jest
+            .fn<Promise<ReturnType<typeof page>>, [Criteria, apiContext]>()
+            .mockResolvedValueOnce(page([newer, { ...release, active: true }]))
+            .mockResolvedValueOnce(page([{ ...newer, active: true }, release]));
+        const { wrapper } = await createWrapper(releases, true);
+
+        await wrapper.get('[data-release="newer"] button').trigger('click');
+        expect(wrapper.find('[data-release="release"] .badge').exists()).toBe(true);
+        await wrapper.get('.confirm').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-release="release"] .badge').exists()).toBe(false);
+        expect(wrapper.find('[data-release="newer"] .badge').exists()).toBe(true);
     });
 
     it('keeps a valid page when Meteor pagination emits zero from its page input', async () => {

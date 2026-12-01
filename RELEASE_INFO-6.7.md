@@ -2,6 +2,10 @@
 
 ## Core
 
+### Active approval flow releases
+
+The Admin API exposes the read-only `active` field on `approval_flow_release` so clients can identify the version currently used for new requests.
+
 ### Payout reconciliation after a lost submission response
 
 Providers that can query payouts by merchant transfer number can declare `supportsQueryByOutNo: true` in their `PaymentTransferRules`.

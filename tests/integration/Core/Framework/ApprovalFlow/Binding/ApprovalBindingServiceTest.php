@@ -16,9 +16,12 @@ use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBusinessTypeSpecificati
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalReleaseLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
+use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\Context;
+use Shopwell\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopwell\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
+use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -150,6 +153,30 @@ class ApprovalBindingServiceTest extends TestCase
         $head = $this->bindings->activate('payment:transfer', 1, 2, $context);
         static::assertSame(3, $head->getVersion());
         static::assertSame($first->getId(), $this->store->active('payment:transfer', $context)->getId());
+    }
+
+    public function testReleaseHistoryReflectsTheActiveBindingForFullAndPartialReads(): void
+    {
+        $context = Context::createDefaultContext();
+        $first = $this->publish();
+        $second = $this->publish('Updated transfer process');
+        $releases = static::getContainer()->get(DefinitionInstanceRegistry::class)->getRepository(ApprovalReleaseDefinition::ENTITY_NAME);
+        $criteria = new Criteria([$first, $second]);
+
+        $this->bindings->save('payment:transfer', '1.0.0', $first, 0, $context);
+        $this->bindings->save('payment:transfer', '1.0.0', $second, 1, $context);
+        $history = $releases->search($criteria, $context)->getEntities();
+        static::assertCount(2, $history);
+        static::assertCount(0, $history->filterByProperty('active', true));
+
+        $this->bindings->activate('payment:transfer', 1, 0, $context);
+        $history = $releases->search($criteria, $context)->getEntities();
+        static::assertSame([$first], array_values($history->filterByProperty('active', true)->getIds()));
+
+        $this->bindings->activate('payment:transfer', 2, 1, $context);
+        $criteria->addFields(['id', 'active']);
+        $history = $releases->search($criteria, $context)->getEntities();
+        static::assertSame([$second], array_values($history->filterByProperty('active', true)->getIds()));
     }
 
     public function testStaleEditorCannotAppendARevision(): void

@@ -37,6 +37,14 @@
         @pagination-limit-change="onPageChange({ page: 1, limit: $event })"
     >
         {% block sw_approval_flow_release_list_columns %}
+        <template #column-draftRevision="{ data }">
+            <span class="sw-approval-flow-release-list__revision">
+                {{ data.draftRevision }}
+                <mt-badge v-if="data.active" size="s" variant="positive">
+                    {{ $t('sw-approval-flow.design.activeRelease') }}
+                </mt-badge>
+            </span>
+        </template>
         <template #column-createdAt="{ data }">
             {{ date(data.createdAt) }}
         </template>
