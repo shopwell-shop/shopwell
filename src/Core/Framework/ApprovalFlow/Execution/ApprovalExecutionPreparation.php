@@ -13,6 +13,8 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlan;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CreateApprovalTasks;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenSubflow;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ReturnToApproval;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\BatchedApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalAssigneeResolver;
 use Shopwell\Core\Framework\Log\Package;
 
@@ -36,6 +38,7 @@ class ApprovalExecutionPreparation
         private readonly ApprovalNodeEntry $nodes,
         private readonly ApprovalTransitionPlanner $planner,
         private readonly ApprovalAssigneeResolver $assignees,
+        private readonly ApprovalPolicyRegistry $policies,
         private readonly ApprovalReleaseLoader $releases,
     ) {
     }
@@ -91,7 +94,9 @@ class ApprovalExecutionPreparation
     {
         $configuration = $effect->configuration;
         $assignees = $this->assignees->resolveAssignees($configuration, $facts);
+        $policy = $this->policies->get($configuration->policy, $configuration->policyVersion);
+        $batchSize = $policy instanceof BatchedApprovalPolicy ? $policy->getBatchSize() : null;
 
-        return new CreateApprovalTasks($assignees, $configuration->policy, $configuration->policyVersion, $configuration->timeout);
+        return new CreateApprovalTasks($assignees, $configuration->policy, $configuration->policyVersion, $configuration->timeout, $batchSize);
     }
 }

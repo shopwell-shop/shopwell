@@ -313,6 +313,7 @@
                             :approval-policies="catalog?.approvalPolicies ?? []"
                             :business-type="businessType"
                             :form-schema-ref="graph?.meta.formSchemaRef"
+                            :reviewer-names="selectedNode.type === 'core:approval' ? assigneeNames.users : undefined"
                             v-bind="settingsFocus ? { settingsFocus } : {}"
                             :read-only="readOnly"
                             @update:configuration="updateConfiguration"

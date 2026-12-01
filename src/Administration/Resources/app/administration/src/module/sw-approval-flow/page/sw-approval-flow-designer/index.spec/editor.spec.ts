@@ -62,6 +62,7 @@ describe('approval flow designer', () => {
             type,
             version,
             labelSnippet: 'sw-approval-flow.designer.policy.example.majority',
+            ordered: false,
         }));
         const document = connectedGraph();
         document.nodes[1].config.policy = { kind: type, version: '0.9.0', reject: 'veto' };

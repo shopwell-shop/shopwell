@@ -23,6 +23,7 @@ props
   formSchemaRef?: string  default=undefined  [private]
   node: ApprovalDesignNode  [private]
   readOnly?: boolean  default=false  [private]
+  reviewerNames?: Record<string, string>  default=factory  [private]
 
 emits
   select-business(...args: any[])  [private]
@@ -34,6 +35,7 @@ computed
   canReadUsers: boolean  [private]
   fieldPermissions: any  [private]
   fieldRules: FieldRule[]  [private]
+  orderedReviewers: boolean  [private]
   policyKey: string  [private]
   policyOptions: any  [private]
   reviewerCriteria: any  [private]
@@ -47,18 +49,20 @@ computed
 
 methods
   hasAssigneeSource(arg0: ApprovalAssigneeToggle): boolean  [private]
+  moveReviewer(index: number, offset: number): void  [private]
   selectBusinessVersion(key: string): any  [private]
   setFieldAccess(path: string, access: 'default' | 'readOnly' | 'hidden'): void  [private]
+  setReviewerOrder(userIds: string[]): void  [private]
   toggleAssigneeSource(arg0: ApprovalAssigneeToggle, enabled: boolean): void  [private]
   update(key: string, value: ApprovalJsonValue): void  [private]
   updatePolicy(key: string): void  [private]
   updateReviewerRoles(ids: string[]): void  [private]
-  updateReviewers(userIds: string[]): void  [private]
+  updateReviewers(selected: string[]): void  [private]
   updateTimeout(minutes: number | null): void  [private]
 
 blocks
   sw_approval_flow_node_settings  [private]
-    sw_approval_flow_node_settings_field_access  [private]
+    sw_approval_flow_node_settings_field_access  [after v-if] [private]
     sw_approval_flow_node_settings_reviewer_roles  [after v-if] [private]
     sw_approval_flow_node_settings_timeout  [after v-if] [private]
 ```

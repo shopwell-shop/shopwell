@@ -57,6 +57,7 @@ export default Shopwell.Component.wrapComponentConfig({
         businessType: { type: String, default: undefined },
         formSchemaRef: { type: String, default: undefined },
         businessTypes: { type: Array as PropType<ApprovalBusinessDescriptor[]>, required: true },
+        reviewerNames: { type: Object as PropType<Record<string, string>>, default: () => ({}) },
         approvalPolicies: { type: Array as PropType<ApprovalPolicyDescriptor[]>, default: () => [] },
         readOnly: { type: Boolean, default: false },
     },
@@ -121,6 +122,9 @@ export default Shopwell.Component.wrapComponentConfig({
             const policy = this.node.config.policy as { kind: string; version?: string } | undefined;
 
             return `${policy?.kind ?? 'core:all'}@${policy?.version ?? '1.0.0'}`;
+        },
+        orderedReviewers(): boolean {
+            return this.approvalPolicies.some((policy) => policy.key === this.policyKey && policy.ordered);
         },
         policyOptions() {
             const options = this.approvalPolicies.map(({ key, type, version, labelSnippet }) => {
@@ -191,7 +195,19 @@ export default Shopwell.Component.wrapComponentConfig({
                 this.update('policy', { kind: policy.type, version: policy.version, reject: 'veto' });
             }
         },
-        updateReviewers(userIds: string[]): void {
+        updateReviewers(selected: string[]): void {
+            const current = this.reviewerIds;
+            const retained = current.filter((id) => selected.includes(id));
+            const additions = selected.filter((id) => !current.includes(id));
+            this.setReviewerOrder([...retained, ...additions]);
+        },
+        moveReviewer(index: number, offset: number): void {
+            const ids = [...this.reviewerIds];
+            const target = index + offset;
+            [ids[index], ids[target]] = [ids[target], ids[index]];
+            this.setReviewerOrder(ids);
+        },
+        setReviewerOrder(userIds: string[]): void {
             const sources = assigneeSources(this.node).filter((source) => source.kind !== 'core:users');
             if (userIds.length) {
                 sources.unshift({ kind: 'core:users', userIds });

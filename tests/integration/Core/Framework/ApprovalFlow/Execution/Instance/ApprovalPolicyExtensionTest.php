@@ -3,6 +3,7 @@
 namespace Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Execution\Instance;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
@@ -10,6 +11,7 @@ use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyHandler;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\BatchedApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDesignCatalog;
@@ -45,10 +47,11 @@ class ApprovalPolicyExtensionTest extends TestCase
     {
         $this->filesystem = new Filesystem();
         $this->directory = sys_get_temp_dir() . '/approval-policy-' . Uuid::randomHex();
-        $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [MajorityPolicy::class, IgnoringVetoPolicy::class]);
+        $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [MajorityPolicy::class, OrderedMajorityPolicy::class, IgnoringVetoPolicy::class]);
         $this->runtime = ApprovalRuntimeFixture::container(static::getContainer(), $manifest, static function (ContainerBuilder $container): void {
             $container->getDefinition(ApprovalDesignCatalog::class)->setPublic(true);
             $container->register(MajorityPolicy::class)->addTag('approval_flow.approval_policy');
+            $container->register(OrderedMajorityPolicy::class)->addTag('approval_flow.approval_policy');
             $container->register(IgnoringVetoPolicy::class)->addTag('approval_flow.approval_policy');
         });
     }
@@ -72,10 +75,17 @@ class ApprovalPolicyExtensionTest extends TestCase
         static::assertContains(MajorityPolicy::class, array_column($dependencies['services'], 'class'));
     }
 
-    public function testTaggedPolicyControlsRealVotesAndKeepsTheDecisionIdempotent(): void
+    public static function majorityPolicies(): iterable
+    {
+        yield 'all tasks opened together' => ['example:majority', 1];
+        yield 'stop opening tasks once a majority has approved' => ['example:ordered-majority', 0];
+    }
+
+    #[DataProvider('majorityPolicies')]
+    public function testTaggedPolicyControlsRealVotesAndKeepsTheDecisionIdempotent(string $policy, int $cancelledTasks): void
     {
         $connection = static::getContainer()->get(Connection::class);
-        [$instanceId, $executionId, $reviewers] = $this->openApproval();
+        [$instanceId, $executionId, $reviewers] = $this->openApproval($policy);
         $service = $this->runtime->get(ApprovalInstanceService::class);
 
         foreach ([$reviewers[0], $reviewers[1]] as $index => $reviewerId) {
@@ -89,8 +99,8 @@ class ApprovalPolicyExtensionTest extends TestCase
             static::assertSame($index === 0 ? null : 'approved', $connection->fetchOne('SELECT outcome FROM approval_flow_execution WHERE id = :id', ['id' => Uuid::fromHexToBytes($executionId)]));
         }
 
-        static::assertSame(1, (int) $connection->fetchOne('SELECT COUNT(*) FROM approval_flow_task WHERE status = :status', ['status' => 'cancelled']));
-        static::assertSame('example:majority', $connection->fetchOne('SELECT approval_policy FROM approval_flow_execution WHERE id = :id', ['id' => Uuid::fromHexToBytes($executionId)]));
+        static::assertSame($cancelledTasks, (int) $connection->fetchOne('SELECT COUNT(*) FROM approval_flow_task WHERE status = :status', ['status' => 'cancelled']));
+        static::assertSame($policy, $connection->fetchOne('SELECT approval_policy FROM approval_flow_execution WHERE id = :id', ['id' => Uuid::fromHexToBytes($executionId)]));
         static::assertSame('1.0.0', $connection->fetchOne('SELECT approval_policy_version FROM approval_flow_execution WHERE id = :id', ['id' => Uuid::fromHexToBytes($executionId)]));
 
         $result = $service->progress($instanceId, $executionId, Uuid::randomHex(), 5, Context::createDefaultContext());
@@ -222,5 +232,21 @@ class IgnoringVetoPolicy extends MajorityPolicy
     public function evaluate(array $statuses): ?ApprovalOutcome
     {
         return ApprovalOutcome::Approved;
+    }
+}
+
+/**
+ * @internal
+ */
+class OrderedMajorityPolicy extends MajorityPolicy implements BatchedApprovalPolicy
+{
+    public function getType(): string
+    {
+        return 'example:ordered-majority';
+    }
+
+    public function getBatchSize(): int
+    {
+        return 1;
     }
 }

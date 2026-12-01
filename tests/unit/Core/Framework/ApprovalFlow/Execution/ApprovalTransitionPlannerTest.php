@@ -34,6 +34,7 @@ use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Graph\_fixtures\GraphFixture
  */
 #[Package('framework')]
 #[CoversClass(ApprovalTransitionPlanner::class)]
+#[CoversClass(CreateApprovalTasks::class)]
 class ApprovalTransitionPlannerTest extends TestCase
 {
     public function testAnArrivalProducesOneOrderedPlanForScopeClosureAndContinuation(): void
@@ -109,14 +110,17 @@ class ApprovalTransitionPlannerTest extends TestCase
     public function testApprovalPlanningUsesAlreadyResolvedMembersAndTheFrozenPolicy(): void
     {
         $member = 'reviewer';
-        $intent = new CreateApprovalTasks([&$member], 'example:quorum', '1.2.0');
+        $nextMember = 'next-reviewer';
+        $intent = new CreateApprovalTasks([&$member, &$nextMember], 'example:quorum', '1.2.0', batchSize: 1);
         $state = new ApprovalExecutionState('execution', 'review', ApprovalNodeExecutionStatus::Waiting);
 
         $plan = (new ApprovalTransitionPlanner())->enter($this->graph(), $state, $intent);
         $member = 'changed';
+        $nextMember = 'changed';
 
         static::assertSame([$intent], $plan->steps);
-        static::assertSame(['reviewer'], $intent->assigneeIds);
+        static::assertSame(['reviewer'], $intent->initialAssigneeIds);
+        static::assertSame([['next-reviewer']], $intent->remainingAssigneeBatches);
         static::assertSame('example:quorum', $intent->policy);
         static::assertSame('1.2.0', $intent->policyVersion);
     }

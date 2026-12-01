@@ -406,6 +406,10 @@
             "includeInitiator": "Include the requester",
             "initiator": "Requester",
             "dynamicReviewers": "Rule-based approvers",
+            "unnamedReviewer": "Unnamed reviewer",
+            "reviewerOrder": "Reviewer order",
+            "moveReviewerUp": "Move reviewer {position} up",
+            "moveReviewerDown": "Move reviewer {position} down",
             "reviewers": "Reviewers",
             "settings": "Node settings",
             "noReviewers": "No approvers selected",
@@ -430,6 +434,7 @@
                 "core": {
                     "all": "All reviewers",
                     "any": "Any reviewer",
+                    "sequential": "Sequential approval",
                     "single": "Single reviewer"
                 }
             }

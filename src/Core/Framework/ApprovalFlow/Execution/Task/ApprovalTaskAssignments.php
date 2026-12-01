@@ -28,6 +28,7 @@ class ApprovalTaskAssignments
 {
     private const ELIGIBLE_USERS = <<<'SQL'
         FROM `user` u
+        INNER JOIN approval_flow_execution execution ON execution.id = :execution
         WHERE u.active = 1
           AND (u.admin = 1 OR EXISTS (
               SELECT 1
@@ -38,9 +39,10 @@ class ApprovalTaskAssignments
               HAVING MAX(JSON_CONTAINS(acl.privileges, JSON_QUOTE(:view))) = 1
                  AND MAX(JSON_CONTAINS(acl.privileges, JSON_QUOTE(:decide))) = 1
           ))
+          AND JSON_SEARCH(execution.remaining_assignee_batches, 'one', LOWER(HEX(u.id))) IS NULL
           AND NOT EXISTS (
               SELECT 1 FROM approval_flow_task task
-              WHERE task.execution_id = :execution AND task.assignee_id = u.id
+              WHERE task.execution_id = execution.id AND task.assignee_id = u.id
                 AND NOT (task.completion_reason <=> :transferred)
           )
         SQL;

@@ -54,6 +54,28 @@
             :disabled="readOnly"
             @update:model-value="updatePolicy"
         />
+        <ol v-if="orderedReviewers && canReadUsers && reviewerIds.length" class="sw-approval-flow-designer__reviewer-order" :aria-label="$t('sw-approval-flow.designer.reviewerOrder')">
+            <li v-for="(id, index) in reviewerIds" :key="id">
+                <small aria-hidden="true">{{ index + 1 }}</small>
+                <span>{{ reviewerNames[id] || $t('sw-approval-flow.designer.unnamedReviewer') }}</span>
+                <mt-button
+                    square size="small" variant="tertiary"
+                    :aria-label="$t('sw-approval-flow.designer.moveReviewerUp', { position: index + 1 })"
+                    :disabled="readOnly || index === 0"
+                    @click="moveReviewer(index, -1)"
+                >
+                    <mt-icon name="regular-chevron-up-s" size="14px" decorative />
+                </mt-button>
+                <mt-button
+                    square size="small" variant="tertiary"
+                    :aria-label="$t('sw-approval-flow.designer.moveReviewerDown', { position: index + 1 })"
+                    :disabled="readOnly || index === reviewerIds.length - 1"
+                    @click="moveReviewer(index, 1)"
+                >
+                    <mt-icon name="regular-chevron-down-s" size="14px" decorative />
+                </mt-button>
+            </li>
+        </ol>
         {% block sw_approval_flow_node_settings_field_access %}
         <mt-collapsible v-if="fieldPermissions.length" v-slot="{ open }">
             <mt-collapsible-trigger as-child>

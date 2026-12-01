@@ -16,6 +16,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\IntField;
+use Shopwell\Core\Framework\DataAbstractionLayer\Field\ListField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\LongTextField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
@@ -75,6 +76,7 @@ class ApprovalNodeExecutionDefinition extends EntityDefinition
             new ManyToOneAssociationField('waitingScope', 'waiting_scope_id', ApprovalExecutionScopeDefinition::class, 'id', false),
             new StringField('approval_policy', 'approvalPolicy'),
             new StringField('approval_policy_version', 'approvalPolicyVersion'),
+            new ListField('remaining_assignee_batches', 'remainingAssigneeBatches'),
             new IntField('timeout_minutes', 'timeoutMinutes', 1),
             new StringField('timeout_policy', 'timeoutPolicy', 64),
             new EnumField('outcome', 'outcome', ApprovalOutcome::Approved),

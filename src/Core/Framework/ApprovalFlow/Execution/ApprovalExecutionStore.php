@@ -31,6 +31,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalScopeSnapshot;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCompletionReason;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalTimeout;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\Log\Package;
@@ -297,6 +298,7 @@ class ApprovalExecutionStore
             approvalPolicyVersion: $row['approval_policy_version'],
             timeoutMinutes: $row['timeout_minutes'] === null ? null : (int) $row['timeout_minutes'],
             timeoutPolicy: $row['timeout_policy'],
+            remainingAssigneeBatches: $row['remaining_assignee_batches'] === null ? [] : json_decode($row['remaining_assignee_batches'], true, flags: \JSON_THROW_ON_ERROR),
         );
     }
 
@@ -354,6 +356,17 @@ class ApprovalExecutionStore
     public function withdraw(string $instanceId, string $commandId, Context $context): void
     {
         $this->cancelWork($instanceId, null, $commandId, ApprovalTaskCompletionReason::REQUEST_WITHDRAWN, $context);
+    }
+
+    public function activateNextApprovalBatch(ApprovalExecutionState $execution, Context $context): void
+    {
+        $remaining = $execution->remainingAssigneeBatches;
+        $assignees = array_shift($remaining);
+        if ($assignees === null) {
+            return;
+        }
+        $this->createTasks($execution->id, $assignees, $execution->timeout(), $context);
+        $this->updateExecution($execution->id, ['remainingAssigneeBatches' => $remaining], $context);
     }
 
     private function returnToApproval(string $instanceId, ApprovalExecutionState $source, ReturnToApproval $return, string $commandId, Context $context): void
@@ -515,9 +528,25 @@ class ApprovalExecutionStore
 
     private function requestApproval(string $executionId, CreateApprovalTasks $plan, Context $context): void
     {
+        $this->createTasks($executionId, $plan->initialAssigneeIds, $plan->timeout, $context);
+        $this->updateExecution($executionId, [
+            'status' => ApprovalNodeExecutionStatus::AwaitingApproval->value,
+            'approvalPolicy' => $plan->policy,
+            'approvalPolicyVersion' => $plan->policyVersion,
+            'remainingAssigneeBatches' => $plan->remainingAssigneeBatches,
+            'timeoutMinutes' => $plan->timeout?->minutes,
+            'timeoutPolicy' => $plan->timeout?->policy,
+        ], $context);
+    }
+
+    /**
+     * @param non-empty-list<string> $assigneeIds
+     */
+    private function createTasks(string $executionId, array $assigneeIds, ?ApprovalTimeout $timeout, Context $context): void
+    {
         $tasks = [];
-        $dueAt = $plan->timeout?->dueAt($this->clock->now());
-        foreach ($plan->assigneeIds as $assigneeId) {
+        $dueAt = $timeout?->dueAt($this->clock->now());
+        foreach ($assigneeIds as $assigneeId) {
             $tasks[] = [
                 'id' => Uuid::randomHex(),
                 'executionId' => $executionId,
@@ -529,13 +558,6 @@ class ApprovalExecutionStore
         $this->writeGuard->write($context, function (Context $writeContext) use ($tasks): void {
             $this->tasks->create($tasks, $writeContext);
         });
-        $this->updateExecution($executionId, [
-            'status' => ApprovalNodeExecutionStatus::AwaitingApproval->value,
-            'approvalPolicy' => $plan->policy,
-            'approvalPolicyVersion' => $plan->policyVersion,
-            'timeoutMinutes' => $plan->timeout?->minutes,
-            'timeoutPolicy' => $plan->timeout?->policy,
-        ], $context);
     }
 
     /**

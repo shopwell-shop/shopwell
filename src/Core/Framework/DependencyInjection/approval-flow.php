@@ -52,6 +52,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Operation\ApprovalOperationDe
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AllApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AnyApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\SequentialApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\SingleApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalAssigneeResolver;
@@ -233,6 +234,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $services->set(SingleApprovalPolicy::class)->tag('approval_flow.approval_policy');
     $services->set(AllApprovalPolicy::class)->tag('approval_flow.approval_policy');
     $services->set(AnyApprovalPolicy::class)->tag('approval_flow.approval_policy');
+    $services->set(SequentialApprovalPolicy::class)->tag('approval_flow.approval_policy');
     $services->set(ApprovalPolicyRegistry::class)->args([tagged_iterator('approval_flow.approval_policy')]);
     $services->set(ApprovalDecisionEvaluator::class)->lazy()->args([service(ApprovalPolicyRegistry::class), service(ApprovalReleaseLoader::class)]);
     $services->set(ApprovalTaskDecisionStore::class)->args([
@@ -255,6 +257,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
         service(ApprovalNodeEntry::class),
         service(ApprovalTransitionPlanner::class),
         service(ApprovalAssigneeResolver::class),
+        service(ApprovalPolicyRegistry::class),
         service(ApprovalReleaseLoader::class),
     ]);
     $services->set(ApprovalFlowExecutor::class)->args([

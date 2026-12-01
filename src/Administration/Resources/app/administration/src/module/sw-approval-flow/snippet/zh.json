@@ -406,6 +406,10 @@
             "includeInitiator": "发起人参与审批",
             "initiator": "流程发起人",
             "dynamicReviewers": "按规则确定审批人",
+            "unnamedReviewer": "未命名审批人",
+            "reviewerOrder": "审批顺序",
+            "moveReviewerUp": "上移第 {position} 位审批人",
+            "moveReviewerDown": "下移第 {position} 位审批人",
             "reviewers": "审批人",
             "settings": "节点配置",
             "noReviewers": "未设置审批人",
@@ -430,6 +434,7 @@
                 "core": {
                     "all": "会签",
                     "any": "或签",
+                    "sequential": "依次审批",
                     "single": "单人审批"
                 }
             }

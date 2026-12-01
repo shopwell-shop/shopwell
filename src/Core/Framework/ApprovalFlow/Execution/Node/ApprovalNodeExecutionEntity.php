@@ -31,6 +31,11 @@ class ApprovalNodeExecutionEntity extends Entity
 
     protected ?string $approvalPolicy = null;
 
+    /**
+     * @var list<non-empty-list<string>>|null
+     */
+    protected ?array $remainingAssigneeBatches = null;
+
     protected ?int $timeoutMinutes = null;
 
     protected ?string $timeoutPolicy = null;
@@ -158,6 +163,22 @@ class ApprovalNodeExecutionEntity extends Entity
     public function setTimeoutPolicy(?string $timeoutPolicy): void
     {
         $this->timeoutPolicy = $timeoutPolicy;
+    }
+
+    /**
+     * @return list<non-empty-list<string>>|null
+     */
+    public function getRemainingAssigneeBatches(): ?array
+    {
+        return $this->remainingAssigneeBatches;
+    }
+
+    /**
+     * @param list<non-empty-list<string>>|null $remainingAssigneeBatches
+     */
+    public function setRemainingAssigneeBatches(?array $remainingAssigneeBatches): void
+    {
+        $this->remainingAssigneeBatches = $remainingAssigneeBatches;
     }
 
     public function getApprovalPolicyVersion(): ?string

@@ -1,5 +1,5 @@
 /** @sw-package framework */
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount, type VueWrapper } from '@vue/test-utils';
 import { nextTick, reactive } from 'vue';
 
 jest.mock('../../acl', () => ({}));
@@ -98,6 +98,61 @@ describe('approval node settings', () => {
         await nextTick();
         await leaders.setValue(false);
         expect(wrapper.emitted('update:configuration')?.[4]).toEqual([{ assignees: [older, initiator] }]);
+        wrapper.unmount();
+    });
+
+    /** @characterization */
+    it('restores the saved reviewer order and keeps it when the directory returns users alphabetically', async () => {
+        const plugin = { kind: 'example:team', version: '1.0.0', options: {} };
+        const node = (ids: string[]) => ({
+            type: 'core:approval',
+            config: {
+                policy: { kind: 'example:ordered' },
+                assignees: [{ kind: 'core:users', userIds: ids }, plugin],
+            },
+        });
+        const wrapper: VueWrapper = shallowMount(await wrapTestComponent('sw-approval-flow-node-settings', { sync: true }), {
+            props: {
+                node: node(['zoe', 'anna']),
+                reviewerNames: { zoe: 'Zoe', anna: 'Anna' },
+                businessTypes: [],
+                approvalPolicies: [
+                    {
+                        key: 'example:ordered@1.0.0',
+                        type: 'example:ordered',
+                        version: '1.0.0',
+                        labelSnippet: 'ordered',
+                        ordered: true,
+                    },
+                ],
+            },
+            global: {
+                provide: {
+                    approvalDesignerService: Shopwell.Service('approvalDesignerService'),
+                    acl: { can: () => true },
+                    repositoryFactory: { create: () => ({}) },
+                },
+                stubs: {
+                    'sw-entity-multi-id-select': {
+                        template: `<button @click="$emit('update:value', ['anna', 'zoe', 'jane'])" />`,
+                    },
+                    'mt-button': { props: ['disabled'], template: '<button :disabled="disabled"><slot /></button>' },
+                    'mt-icon': true,
+                    'mt-select': true,
+                    'mt-switch': true,
+                    'mt-number-field': true,
+                },
+            },
+        });
+
+        expect(wrapper.findAll('ol li span').map((label) => label.text())).toEqual(['Zoe', 'Anna']);
+        await wrapper.get('.sw-approval-flow-designer__reviewers').trigger('click');
+        expect(wrapper.emitted('update:configuration')?.[0]).toEqual([node(['zoe', 'anna', 'jane']).config]);
+        await wrapper.get('li:last-child button:first-of-type').trigger('click');
+        expect(wrapper.emitted('update:configuration')?.[1]).toEqual([node(['anna', 'zoe']).config]);
+        await wrapper.setProps({ node: node(['anna', 'zoe']), readOnly: true });
+        expect(wrapper.findAll('ol li span').map((label) => label.text())).toEqual(['Anna', 'Zoe']);
+        expect(wrapper.findAll('ol button').every((button) => button.attributes('disabled') !== undefined)).toBe(true);
         wrapper.unmount();
     });
 

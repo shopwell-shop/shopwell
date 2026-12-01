@@ -73,6 +73,7 @@ class Migration1795086729CreateApprovalFlowExecutionTable extends MigrationStep
                 `status` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
                 `approval_policy` VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NULL,
                 `approval_policy_version` VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NULL,
+                `remaining_assignee_batches` JSON NULL,
                 `timeout_minutes` INT UNSIGNED NULL,
                 `timeout_policy` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
                 `outcome` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,

@@ -137,6 +137,81 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         static::assertSame(1, static::getContainer()->get(PaymentTransferService::class)->getById($this->transfer->id)->submitAttempts);
     }
 
+    #[DataProvider('sequentialDecisions')]
+    public function testSequentialReviewAssignsOnlyTheNextReviewer(ApprovalOutcome $secondDecision): void
+    {
+        $first = TestUser::createNewTestUser($this->connection)->getUserId();
+        $secondReviewer = TestUser::createNewTestUser($this->connection, ['approval_flow:access', ApprovalInstanceService::DECIDE_PRIVILEGE]);
+        $second = $secondReviewer->getUserId();
+        $third = TestUser::createNewTestUser($this->connection)->getUserId();
+        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(GraphFixture::json()));
+        $graph->nodes[1]->config->assignees = [(object) ['kind' => 'core:users', 'userIds' => [$first, $second, $third]]];
+        $graph->nodes[1]->config->timeout = ['minutes' => 5, 'policy' => 'core:notify'];
+        $graph->nodes[1]->config->policy = (object) ['kind' => 'core:sequential', 'reject' => 'veto'];
+        $this->submitTransfer(json_encode($graph, \JSON_THROW_ON_ERROR), 1);
+
+        $instances = $this->runtime->get(ApprovalInstanceService::class);
+        $instanceId = $this->request->getInstanceId();
+        $requestId = $this->request->getId();
+        $system = Context::createDefaultContext();
+        static::assertSame([$requestId], $this->pendingRequestIds($this->reviewerContext($first)));
+        static::assertSame([], $this->pendingRequestIds($this->reviewerContext($second)));
+        static::assertSame([], $this->pendingRequestIds($this->reviewerContext($third)));
+
+        $review = $this->pendingReview();
+        static::assertSame([], $instances->transferCandidates($instanceId, $review['taskId'], $secondReviewer->getName(), $this->reviewerContext($first)));
+        $clock = static::getContainer()->get(ClockInterface::class);
+        $earliestDeadline = $clock->now()->getTimestamp() + 300;
+        $command = Uuid::randomHex();
+        $decision = $instances->decide($instanceId, $review['taskId'], $command, 2, ApprovalOutcome::Approved, '', $this->reviewerContext($first));
+        $replay = $instances->decide($instanceId, $review['taskId'], $command, 2, ApprovalOutcome::Approved, '', $this->reviewerContext($first));
+        static::assertSame($decision->aggregateVersion, $replay->aggregateVersion);
+        static::assertSame([], $this->pendingRequestIds($this->reviewerContext($first)));
+        static::assertSame([$requestId], $this->pendingRequestIds($this->reviewerContext($second)));
+        static::assertSame([], $this->pendingRequestIds($this->reviewerContext($third)));
+        $this->assertClaimBlocked('pending');
+        $assigned = $this->connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(recipient_user_id)) FROM notification WHERE recipient_user_id IN (:second, :third) AND message = :message',
+            ['second' => Uuid::fromHexToBytes($second), 'third' => Uuid::fromHexToBytes($third), 'message' => 'sw-approval-flow.notification.assigned'],
+        );
+        static::assertSame([$second], $assigned);
+
+        $review = $this->pendingReview();
+        $dueAt = $this->connection->fetchOne('SELECT due_at FROM approval_flow_task WHERE id = :id', ['id' => Uuid::fromHexToBytes($review['taskId'])]);
+        static::assertIsString($dueAt);
+        $deadline = new \DateTimeImmutable($dueAt, new \DateTimeZone('UTC'));
+        static::assertGreaterThanOrEqual($earliestDeadline, $deadline->getTimestamp());
+        static::assertLessThanOrEqual($clock->now()->getTimestamp() + 300, $deadline->getTimestamp());
+
+        $decision = $instances->decide($instanceId, $review['taskId'], Uuid::randomHex(), $decision->aggregateVersion, $secondDecision, '', $this->reviewerContext($second));
+        if ($secondDecision === ApprovalOutcome::Approved) {
+            static::assertSame([$requestId], $this->pendingRequestIds($this->reviewerContext($third)));
+            $review = $this->pendingReview();
+            $decision = $instances->decide($instanceId, $review['taskId'], Uuid::randomHex(), $decision->aggregateVersion, ApprovalOutcome::Approved, '', $this->reviewerContext($third));
+        }
+        $instances->progress($instanceId, $review['executionId'], Uuid::randomHex(), $decision->aggregateVersion, $system);
+        $detail = static::getContainer()->get(ApprovalRequestQuery::class)->detail($requestId, $this->reviewerContext($first));
+        $reviewers = $secondDecision === ApprovalOutcome::Approved ? [$first, $second, $third] : [$first, $second];
+        static::assertSame($reviewers, array_column($detail['decisions'], 'assigneeId'));
+        static::assertCount(\count($reviewers), $detail['tasks']);
+        static::assertSame([], $this->pendingRequestIds($this->reviewerContext($third)));
+
+        $result = $this->approvalResult();
+        static::assertSame($secondDecision, $result->outcome);
+        static::getContainer()->get(PaymentTransferApprovalResultHandler::class)->handle($result, $this->request, $system);
+        if ($secondDecision === ApprovalOutcome::Rejected) {
+            $this->assertClaimBlocked('rejected');
+        } else {
+            static::assertSame($this->transfer->recipientId, static::getContainer()->get(PaymentTransferApprovalService::class)->assertApproved($this->transfer)->id);
+        }
+    }
+
+    public static function sequentialDecisions(): iterable
+    {
+        yield 'all three reviewers approve' => [ApprovalOutcome::Approved];
+        yield 'the second reviewer rejects' => [ApprovalOutcome::Rejected];
+    }
+
     public function testActivatingAReleaseWithFinanceReviewOnlyChangesNewTransferRequests(): void
     {
         $kernel = static::getContainer();

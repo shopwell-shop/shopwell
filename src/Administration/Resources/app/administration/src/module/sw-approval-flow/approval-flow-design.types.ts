@@ -28,6 +28,7 @@ export interface ApprovalBusinessDescriptor {
 
 /** @private */
 export interface ApprovalPolicyDescriptor {
+    ordered: boolean;
     key: string;
     type: string;
     version: string;

@@ -95,6 +95,34 @@
         padding: var(--scale-size-20);
     }
 
+    &__reviewer-order {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: var(--font-size-xs);
+
+        li {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto auto;
+            gap: var(--scale-size-4);
+            align-items: center;
+            padding-block: var(--scale-size-4);
+        }
+
+        small {
+            min-width: var(--scale-size-20);
+            text-align: center;
+            color: var(--color-text-secondary-default);
+            font-variant-numeric: tabular-nums;
+        }
+
+        li > span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+
     &__field-access {
         padding-block: var(--scale-size-12);
 

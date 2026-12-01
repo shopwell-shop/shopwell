@@ -2,6 +2,15 @@
 
 ## Core
 
+### Sequential approval in one node
+
+Select `core:sequential@1.0.0` to assign one reviewer at a time in the order resolved at node entry.
+Include `SequentialApprovalPolicy` in the deployment artifact manifest when publishing flows with this policy.
+Each reviewer's deadline starts when their task opens.
+A rejection ends the review before later reviewers receive tasks.
+Extensions can implement `BatchedApprovalPolicy::getBatchSize()` to activate reviewers in ordered groups while retaining their own voting rule.
+The design catalogue marks these policies with `ordered: true`.
+
 ### Active approval flow releases
 
 The Admin API exposes the read-only `active` field on `approval_flow_release` so clients can identify the version currently used for new requests.

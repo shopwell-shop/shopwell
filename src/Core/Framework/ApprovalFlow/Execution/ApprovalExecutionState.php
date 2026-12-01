@@ -19,6 +19,9 @@ use Shopwell\Core\Framework\Log\Package;
 #[Package('framework')]
 final readonly class ApprovalExecutionState
 {
+    /**
+     * @param list<non-empty-list<string>> $remainingAssigneeBatches
+     */
     public function __construct(
         public string $id,
         public string $nodeId,
@@ -35,6 +38,7 @@ final readonly class ApprovalExecutionState
         public ?string $approvalPolicyVersion = null,
         public ?int $timeoutMinutes = null,
         public ?string $timeoutPolicy = null,
+        public array $remainingAssigneeBatches = [],
     ) {
     }
 

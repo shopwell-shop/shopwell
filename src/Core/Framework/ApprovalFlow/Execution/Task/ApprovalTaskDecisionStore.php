@@ -128,20 +128,25 @@ class ApprovalTaskDecisionStore
             );
         }
 
-        if ($outcome !== null) {
-            $updates = [...$updates, ...$this->closeGroupTasks($group, $taskId, $commandId)];
-        }
-        $this->saveTasks($updates, $context);
+        if ($outcome === null) {
+            $this->saveTasks($updates, $context);
+            $hasOpenTask = array_any($group, static fn (array $member): bool => $member['id'] !== $taskId && $member['status']->isOpen());
+            if (!$hasOpenTask) {
+                $this->executionStore->activateNextApprovalBatch($execution, $context);
+            }
 
-        if ($outcome !== null) {
-            $this->writeGuard->write($context, function (Context $writeContext) use ($execution, $outcome): void {
-                $this->executions->update([[
-                    'id' => $execution->id,
-                    'status' => ApprovalNodeExecutionStatus::Completed->value,
-                    'outcome' => $outcome->value,
-                ]], $writeContext);
-            });
+            return;
         }
+
+        $this->saveTasks([...$updates, ...$this->closeGroupTasks($group, $taskId, $commandId)], $context);
+        $this->writeGuard->write($context, function (Context $writeContext) use ($execution, $outcome): void {
+            $this->executions->update([[
+                'id' => $execution->id,
+                'status' => ApprovalNodeExecutionStatus::Completed->value,
+                'outcome' => $outcome->value,
+                'remainingAssigneeBatches' => null,
+            ]], $writeContext);
+        });
     }
 
     /**
@@ -188,6 +193,9 @@ class ApprovalTaskDecisionStore
             }
 
             $statuses[] = $status === ApprovalTaskStatus::Blocked ? ApprovalTaskStatus::Pending : $status;
+        }
+        foreach ($execution->remainingAssigneeBatches as $batch) {
+            array_push($statuses, ...array_fill(0, \count($batch), ApprovalTaskStatus::Pending));
         }
         // A follow-up task has an approved primary task, so the original vote set is nonempty.
         \assert($statuses !== []);
