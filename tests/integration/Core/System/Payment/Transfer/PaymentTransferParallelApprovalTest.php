@@ -205,6 +205,31 @@ class PaymentTransferParallelApprovalTest extends TestCase
         static::assertSame('Confirmed after refresh', $history[1]['reason']);
         static::assertSame([], $query->search(ApprovalRequestView::Todo, 25, 0, null, $manager)['data']);
         static::assertSame([$request->getId()], array_column($query->search(ApprovalRequestView::Todo, 25, 0, null, $finance)['data'], 'id'));
+
+        $approved = $instances->decide($instanceId, $byAssignee[$financeId]['id'], Uuid::randomHex(), $waiting->aggregateVersion, ApprovalOutcome::Approved, '', $finance);
+        $progress = $instances->progress($instanceId, $reopenedId, Uuid::randomHex(), $approved->aggregateVersion, $system);
+        static::assertSame(ApprovalInstanceStatus::Running, $progress->status);
+
+        $detail = $query->detail($request->getId(), $finance);
+        $pending = array_values(array_filter($detail['tasks'], static fn (array $task): bool => $task['status'] === 'pending'));
+        static::assertCount(1, $pending);
+        [$finalReview] = $pending;
+        $steps = array_column($detail['executions'], null, 'id');
+        static::assertSame('finance-recheck', $steps[$finalReview['executionId']]['nodeId']);
+        static::assertNotSame($recheckId, $finalReview['id']);
+        static::assertSame('awaiting_signal', $steps[$executionIds['join']]['status']);
+
+        $approved = $instances->decide($instanceId, $finalReview['id'], Uuid::randomHex(), $progress->aggregateVersion, ApprovalOutcome::Approved, '', $finance);
+        $completed = $instances->progress($instanceId, $finalReview['executionId'], Uuid::randomHex(), $approved->aggregateVersion, $system);
+        static::assertSame(ApprovalInstanceStatus::Completed, $completed->status);
+        static::assertSame(ApprovalOutcome::Approved, $completed->outcome);
+        $detail = $query->detail($request->getId(), $finance);
+        $steps = array_column($detail['executions'], null, 'id');
+        static::assertSame('completed', $steps[$executionIds['join']]['status']);
+        static::assertSame([$firstReview->getId(), $managerTask->getId(), $byAssignee[$financeId]['id'], $finalReview['id']], array_column($detail['decisions'], 'taskId'));
+        static::assertSame([], $query->search(ApprovalRequestView::Todo, 25, 0, null, $manager)['data']);
+        static::assertSame([], $query->search(ApprovalRequestView::Todo, 25, 0, null, $finance)['data']);
+        static::assertSame(['approved'], $connection->fetchFirstColumn('SELECT outcome FROM approval_flow_result WHERE instance_id = :id', ['id' => Uuid::fromHexToBytes($instanceId)]));
     }
 
     public function testOnePublishedReleaseAssignsEachTransferToItsOwnRequester(): void
