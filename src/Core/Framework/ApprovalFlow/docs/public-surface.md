@@ -246,7 +246,7 @@ Register the corresponding tab with `Shopwell.Service('approvalInboxViews').regi
 | Conditional and parallel branches | Versioned nodes register compilers, executors and topology validators. In the designer, serial steps opt into sibling creation per branch kind through `branchConfiguration`. The add-route dialog creates a fresh step of a selected eligible type. | — |
 | Assignees and voting | Fixed users and dynamic sources resolve through the same versioned registry. Versioned voting policies can declare an upper bound on distinct primary assignees through `AssigneeLimitedApprovalPolicy`. | — |
 | Task deadlines | The runtime schedules deadlines and invokes a tagged timeout policy. | The settings panel lists registered timeout policies and defaults to `core:notify`. |
-| Return, transfer and additional review | Each operation has admission rules, a command receipt and recorded history. Transfer contributes its menu item and dialog through the task action registry. | Return and additional review are declared in the task menu. |
+| Return, transfer and additional review | Each operation has admission rules, a command receipt and recorded history. Return, transfer and preliminary review contribute their menu items and dialog through the task action registry. | — |
 | Publication | The compiler freezes versions and artifacts. | `NodePlanCompiler` recognizes approval and subflow configuration classes to collect their dependencies. A new kind of dependency would benefit from an explicit configuration contract. |
 
 The engine owns command locking, replay, version checks and the accounting of arrivals within a scope.
@@ -258,6 +258,8 @@ Register an action with `Shopwell.Service('approvalTaskActions').register({ id, 
 Use a namespaced ID for an extension action and register its dialog as a Shopwell component.
 The optional `when` predicate receives the business type, node ID and whether the task is an additional review.
 The menu is available on pending tasks the current reviewer can act on.
+Primary reviews offer return, transfer and preliminary review in registration order.
+Of these built-in actions, only transfer applies to an additional review.
 The dialog receives `action`, `instanceId`, `taskId`, `nodeLabel` and the instance’s `expectedVersion` at the time of selection.
 Emit `close` to dismiss, `completed` after successful submission or `refresh` to reload the detail after an uncertain result.
 The backend command enforces task ownership, version checks and replay handling.

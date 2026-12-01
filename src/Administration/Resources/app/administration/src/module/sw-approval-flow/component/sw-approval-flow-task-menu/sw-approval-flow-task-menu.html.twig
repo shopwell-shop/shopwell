@@ -18,14 +18,6 @@
     <mt-dropdown-menu-portal>
         <mt-action-menu align="end">
             <mt-action-menu-item
-                v-if="!context.isAdditionalReview"
-                data-testid="decision-return"
-                icon="regular-reply"
-                @select="$emit('select', 'return')"
-            >
-                {{ $t('sw-approval-flow.decision.return') }}
-            </mt-action-menu-item>
-            <mt-action-menu-item
                 v-for="action in actions"
                 :key="action.id"
                 :data-testid="`decision-${action.id}`"
@@ -33,14 +25,6 @@
                 @select="$emit('select', action)"
             >
                 {{ $t(action.labelSnippet) }}
-            </mt-action-menu-item>
-            <mt-action-menu-item
-                v-if="!context.isAdditionalReview"
-                data-testid="decision-add-sign"
-                icon="regular-user-plus"
-                @select="$emit('select', 'addSign')"
-            >
-                {{ $t('sw-approval-flow.decision.addSign') }}
             </mt-action-menu-item>
         </mt-action-menu>
     </mt-dropdown-menu-portal>

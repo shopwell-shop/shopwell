@@ -157,7 +157,7 @@ export async function createWrapper(
                 'mt-dropdown-menu-trigger': { template: '<span><slot/></span>' },
                 'mt-dropdown-menu-portal': { template: '<div><slot/></div>' },
                 'mt-action-menu': { template: '<div><slot/></div>' },
-                'mt-action-menu-item': { template: `<button @click="$emit('select')"><slot/></button>` },
+                'mt-action-menu-item': { template: `<button role="menuitem" @click="$emit('select')"><slot/></button>` },
                 'mt-tabs': true,
                 'mt-icon': true,
                 'mt-button': { template: '<button><slot/></button>' },

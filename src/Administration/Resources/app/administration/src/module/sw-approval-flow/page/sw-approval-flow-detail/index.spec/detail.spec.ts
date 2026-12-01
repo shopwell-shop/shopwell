@@ -427,7 +427,7 @@ describe('approval detail', () => {
 
         expect(wrapper.find('[data-testid="decision-approve"]').exists()).toBe(role === 'signer');
         expect(wrapper.find('[data-testid="decision-transfer"]').exists()).toBe(role === 'signer');
-        expect(wrapper.find('[data-testid="decision-add-sign"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="decision-addSign"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="decision-return"]').exists()).toBe(false);
     });
 

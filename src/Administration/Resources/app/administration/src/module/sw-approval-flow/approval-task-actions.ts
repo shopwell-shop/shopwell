@@ -34,13 +34,31 @@ export class ApprovalTaskActions {
 }
 
 /** @private */
+export const approvalDecisionModal = 'sw-approval-flow-decision-modal';
+
+/** @private */
 export function createApprovalTaskActions(): ApprovalTaskActions {
     const actions = new ApprovalTaskActions();
+    const primaryReview = (context: ApprovalTaskActionContext) => !context.isAdditionalReview;
+    actions.register({
+        id: 'return',
+        labelSnippet: 'sw-approval-flow.decision.return',
+        icon: 'regular-reply',
+        modalComponent: approvalDecisionModal,
+        when: primaryReview,
+    });
     actions.register({
         id: 'transfer',
         labelSnippet: 'sw-approval-flow.decision.transfer',
         icon: 'regular-exchange-s',
-        modalComponent: 'sw-approval-flow-decision-modal',
+        modalComponent: approvalDecisionModal,
+    });
+    actions.register({
+        id: 'addSign',
+        labelSnippet: 'sw-approval-flow.decision.addSign',
+        icon: 'regular-user-plus',
+        modalComponent: approvalDecisionModal,
+        when: primaryReview,
     });
 
     return actions;

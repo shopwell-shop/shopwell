@@ -7,6 +7,32 @@ describe('registered approval task actions', () => {
     /**
      * @behavior
      * @see src/Core/Framework/ApprovalFlow/docs/public-surface.md
+     * @seeException The task action contract specifies the built-in menu for primary and additional reviews.
+     */
+    it('keeps the primary menu order and opens the preliminary review dialog for the selected task', async () => {
+        const primary = { ...detail.tasks[0], status: 'pending' };
+        const added = { ...primary, id: 'post-review', afterTaskId: 'completed-task' };
+        const { wrapper } = await createWrapper(jest.fn().mockResolvedValue({ ...detail, tasks: [primary, added] }));
+        const [primaryRow, additionalRow] = wrapper.findAll('.sw-approval-flow-detail__task-actions');
+        const menuItems = '[role="menuitem"]';
+        expect(primaryRow.findAll(menuItems).map((item) => item.text())).toEqual([
+            'sw-approval-flow.decision.return',
+            'sw-approval-flow.decision.transfer',
+            'sw-approval-flow.decision.addSign',
+        ]);
+        expect(additionalRow.findAll(menuItems).map((item) => item.text())).toEqual(['sw-approval-flow.decision.transfer']);
+
+        await primaryRow.get('[data-testid="decision-addSign"]').trigger('click');
+        expect(wrapper.getComponent({ name: 'sw-approval-flow-decision-modal' }).props()).toMatchObject({
+            action: 'addSign',
+            taskId: primary.id,
+        });
+        wrapper.unmount();
+    });
+
+    /**
+     * @behavior
+     * @see src/Core/Framework/ApprovalFlow/docs/public-surface.md
      * @seeException The task action contract defines visibility, modal inputs and the completion event.
      */
     it('opens the contributed dialog only on a matching task and reloads the detail on completion', async () => {

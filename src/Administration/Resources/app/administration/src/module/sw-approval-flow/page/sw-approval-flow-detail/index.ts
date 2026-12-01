@@ -2,8 +2,8 @@
 import { approvalInboxViews } from '../../approval-inbox-views';
 import useNotification from 'src/app/composables/use-notification';
 import type { HttpError } from 'src/core/factory/http-client.types';
-import type { ApprovalDetail, ApprovalTaskAction, FormValue } from '../../approval-flow.types';
-import type { ApprovalTaskMenuAction } from '../../approval-task-actions';
+import type { ApprovalDetail, ApprovalOutcome, FormValue } from '../../approval-flow.types';
+import { approvalDecisionModal, type ApprovalTaskMenuAction } from '../../approval-task-actions';
 import type { HistoryNode } from '../../component/sw-approval-flow-history-line';
 import template from './sw-approval-flow-detail.html.twig';
 import './sw-approval-flow-detail.scss';
@@ -399,20 +399,21 @@ export default Shopwell.Component.wrapComponentConfig({
                 }
             }
         },
-        openDecision(task: DecisionTask, action: ApprovalTaskAction | ApprovalTaskMenuAction): void {
+        openDecision(task: DecisionTask, action: ApprovalOutcome | ApprovalTaskMenuAction): void {
             if (!this.detail) {
                 return;
             }
+            const component = typeof action === 'string' ? approvalDecisionModal : action.modalComponent;
             this.decisionSaved = false;
             this.decisionTarget = {
-                component: typeof action === 'string' ? 'sw-approval-flow-decision-modal' : action.modalComponent,
+                component,
                 props: {
                     instanceId: this.detail.request.instanceId,
                     taskId: task.id,
                     nodeLabel: task.label,
                     expectedVersion: this.detail.request.aggregateVersion,
                     action: typeof action === 'string' ? action : action.id,
-                    ...(action === 'return' ? { steps: this.steps } : {}),
+                    ...(component === approvalDecisionModal ? { steps: this.steps } : {}),
                     ...(action === 'approved' ? { allowPostApproval: !task.isAdditionalReview } : {}),
                 },
             };

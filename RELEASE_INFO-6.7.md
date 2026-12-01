@@ -5,7 +5,7 @@
 ### Registered actions on approval tasks
 
 Administration modules can use `Shopwell.Service('approvalTaskActions').register()` to add a task-specific menu item that opens their own dialog.
-The built-in transfer action uses the same registration.
+The built-in return, transfer and preliminary review actions use the same registration.
 
 ### Configurable assignee sources in the approval designer
 
