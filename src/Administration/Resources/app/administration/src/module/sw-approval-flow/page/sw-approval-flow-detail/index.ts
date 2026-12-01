@@ -5,9 +5,12 @@ import type { ApprovalDetail, ApprovalTaskAction, FormValue } from '../../approv
 import template from './sw-approval-flow-detail.html.twig';
 import './sw-approval-flow-detail.scss';
 
+type DecisionTask = { id: string; label: string; isAdditionalReview: boolean };
+
 type TaskActionTarget = {
     instanceId: string;
     taskId: string;
+    nodeLabel: string;
     expectedVersion: number;
     action: ApprovalTaskAction;
     allowPostApproval: boolean;
@@ -102,23 +105,31 @@ export default Shopwell.Component.wrapComponentConfig({
             if (!this.detail || this.detail.request.status !== 'running' || !this.acl.can('approval_flow.editor')) {
                 return [];
             }
-            return this.steps.flatMap((step) =>
+            const tasks = this.steps.flatMap((step) =>
                 step.tasks
-                    .filter(
-                        (task) =>
-                            task.status === 'pending' &&
-                            task.assigneeId === userId &&
-                            (!this.taskId || task.id === this.taskId),
-                    )
+                    .filter((task) => task.status === 'pending' && task.assigneeId === userId)
                     .map((task) => ({
                         id: task.id,
                         diagramId: step.diagramId,
                         nodeId: step.nodeId,
                         label: step.label,
+                        sequence: step.sequence,
                         dueAt: task.dueAt,
                         isAdditionalReview: task.blockedTaskId !== null || task.afterTaskId !== null,
                     })),
             );
+
+            return tasks
+                .filter((task) => !this.taskId || task.id === this.taskId)
+                .map((task) => {
+                    const sameName = tasks.some((other) => other.sequence !== task.sequence && other.label === task.label);
+                    if (!sameName) {
+                        return task;
+                    }
+
+                    const step = this.$t('sw-approval-flow.detail.step', { number: task.sequence });
+                    return task.label === step ? task : { ...task, label: `${task.label} · ${step}` };
+                });
         },
         backRoute() {
             const { view, ...query } = this.$route.query;
@@ -374,17 +385,18 @@ export default Shopwell.Component.wrapComponentConfig({
                 }
             }
         },
-        openDecision(taskId: string, action: ApprovalTaskAction, allowPostApproval = false): void {
+        openDecision(task: DecisionTask, action: ApprovalTaskAction): void {
             if (!this.detail) {
                 return;
             }
             this.decisionSaved = false;
             this.decisionTarget = {
                 instanceId: this.detail.request.instanceId,
-                taskId,
+                taskId: task.id,
+                nodeLabel: task.label,
                 expectedVersion: this.detail.request.aggregateVersion,
                 action,
-                allowPostApproval,
+                allowPostApproval: action === 'approved' && !task.isAdditionalReview,
             };
         },
         onDecisionCompleted(): void {

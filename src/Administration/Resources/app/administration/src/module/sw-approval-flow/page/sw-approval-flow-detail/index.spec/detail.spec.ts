@@ -320,7 +320,7 @@ describe('approval detail', () => {
         );
 
         const [opinion, returned] = wrapper.findAll('.sw-approval-flow-detail__decisions li');
-        expect(opinion.get('button').text()).toBe('sw-approval-flow.detail.step');
+        expect(opinion.get('button').text()).toBe('Step 2');
         const [from, to] = returned.findAll('button');
         expect([from.text(), to.text()]).toEqual(['Finance review', 'Department approval']);
         await from.trigger('click');

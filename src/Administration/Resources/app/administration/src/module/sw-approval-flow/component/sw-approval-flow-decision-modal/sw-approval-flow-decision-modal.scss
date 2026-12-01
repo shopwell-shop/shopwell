@@ -1,0 +1,14 @@
+.sw-approval-flow-decision-modal {
+    .sw-modal__header {
+        column-gap: var(--scale-size-12);
+    }
+
+    .sw-modal__close {
+        position: static;
+    }
+
+    .sw-modal__subtitle {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}

@@ -1,7 +1,9 @@
 {% block sw_approval_flow_decision_modal %}
 <sw-modal
+    class="sw-approval-flow-decision-modal"
     variant="small"
     :title="$t(`sw-approval-flow.decision.${action}`)"
+    :subtitle="nodeLabel"
     :closable="!isSubmitting"
     @modal-close="close"
 >

@@ -19,6 +19,7 @@ props
   allowPostApproval?: boolean  default=false  [private]
   expectedVersion: number  [private]
   instanceId: string  [private]
+  nodeLabel: string  [private]
   steps?: ReturnStep[]  default=factory  [private]
   taskId: string  [private]
 

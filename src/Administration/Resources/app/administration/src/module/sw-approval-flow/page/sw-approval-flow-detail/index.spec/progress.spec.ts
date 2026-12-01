@@ -66,7 +66,7 @@ describe('approval progress', () => {
         expect(taskLinks.map((link) => link.text())).toEqual([
             'Finance review',
             'Manager review',
-            'sw-approval-flow.detail.step',
+            'Step 4',
         ]);
 
         await taskLinks[1].trigger('click');
@@ -88,7 +88,35 @@ describe('approval progress', () => {
         expect(wrapper.find('.decision-dialog').exists()).toBe(false);
 
         await wrapper.findAll('[data-testid="decision-approve"]')[1].trigger('click');
-        expect(wrapper.get('.decision-dialog').text()).toContain('peer:approved');
+        expect(wrapper.getComponent({ name: 'sw-approval-flow-decision-modal' }).props()).toMatchObject({
+            taskId: 'peer',
+            action: 'approved',
+            nodeLabel: 'Manager review',
+        });
+    });
+
+    /** @characterization */
+    it('keeps identically named pending reviews distinguishable in the list and confirmation', async () => {
+        const diagram = detail.diagrams[0];
+        const review = { ...diagram.nodes[0], name: 'Finance review' };
+        const step = detail.executions[0];
+        const task = { ...detail.tasks[0], status: 'pending' };
+        const { wrapper } = await createWrapper(
+            jest.fn().mockResolvedValue({
+                ...detail,
+                diagrams: [{ ...diagram, nodes: [review, { ...review, id: 'final' }] }],
+                executions: [step, { ...step, id: 'second', nodeId: 'final', sequence: 3 }],
+                tasks: [task, { ...task, id: 'peer', executionId: 'second' }],
+            }),
+        );
+
+        const links = wrapper.findAll('.sw-approval-flow-detail__task-info button');
+        expect(links.map((link) => link.text())).toEqual(['Finance review · Step 2', 'Finance review · Step 3']);
+        await wrapper.findAll('[data-testid="decision-reject"]')[1].trigger('click');
+        expect(wrapper.getComponent({ name: 'sw-approval-flow-decision-modal' }).props()).toMatchObject({
+            taskId: 'peer',
+            nodeLabel: 'Finance review · Step 3',
+        });
     });
 
     it('draws published extension branch names and highlights the recorded connection', async () => {

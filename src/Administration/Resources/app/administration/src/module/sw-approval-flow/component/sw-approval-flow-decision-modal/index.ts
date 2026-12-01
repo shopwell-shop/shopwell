@@ -9,6 +9,7 @@ import type {
     ApprovalTaskAssignment,
 } from '../../approval-flow.types';
 import template from './sw-approval-flow-decision-modal.html.twig';
+import './sw-approval-flow-decision-modal.scss';
 
 type TaskCommand = ApprovalDecision | ApprovalReturn | ApprovalTaskAssignment;
 type TaskActionInput =
@@ -37,6 +38,7 @@ export default Shopwell.Component.wrapComponentConfig({
     props: {
         instanceId: { type: String, required: true },
         taskId: { type: String, required: true },
+        nodeLabel: { type: String, required: true },
         expectedVersion: { type: Number, required: true },
         action: { type: String as PropType<ApprovalTaskAction>, required: true },
         steps: { type: Array as PropType<ReturnStep[]>, default: () => [] },

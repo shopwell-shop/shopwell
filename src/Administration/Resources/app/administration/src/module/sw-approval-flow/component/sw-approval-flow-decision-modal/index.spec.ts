@@ -11,12 +11,15 @@ async function createWrapper(
     } = {},
 ) {
     const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-decision-modal', { sync: true }), {
-        props: { instanceId: 'instance', taskId: 'task', expectedVersion: 3, action, ...props },
+        props: { instanceId: 'instance', taskId: 'task', nodeLabel: 'Payment review', expectedVersion: 3, action, ...props },
         global: {
             provide: { approvalFlowApiService: { decide, ...actions } },
             mocks: { $t: (key: string, params?: { number: number }) => (params ? `Step ${params.number}` : key) },
             stubs: {
-                'sw-modal': { template: '<section><slot/><slot name="modal-footer"/></section>' },
+                'sw-modal': {
+                    props: ['subtitle'],
+                    template: '<section><header>{{ subtitle }}</header><slot/><slot name="modal-footer"/></section>',
+                },
                 'mt-button': { props: ['disabled'], template: '<button :disabled="disabled"><slot/></button>' },
                 'mt-banner': { template: '<div role="alert"><slot/></div>' },
                 'mt-select': {
@@ -89,6 +92,7 @@ describe('personal approval decision confirmation', () => {
         ]);
 
         await wrapper.get('select').setValue('seller');
+        expect(wrapper.get('header').text()).toBe('Payment review');
         await wrapper.get('textarea').setValue('Please review again.');
         await wrapper.get('[data-testid="decision-submit"]').trigger('click');
         expect(returnTask).toHaveBeenCalledWith(

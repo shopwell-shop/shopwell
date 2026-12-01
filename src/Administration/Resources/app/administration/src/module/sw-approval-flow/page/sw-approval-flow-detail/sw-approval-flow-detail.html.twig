@@ -118,14 +118,14 @@
                                             v-if="!task.isAdditionalReview"
                                             data-testid="decision-return"
                                             icon="regular-reply"
-                                            @select="openDecision(task.id, 'return')"
+                                            @select="openDecision(task, 'return')"
                                         >
                                             {{ $t('sw-approval-flow.decision.return') }}
                                         </mt-action-menu-item>
                                         <mt-action-menu-item
                                             data-testid="decision-transfer"
                                             icon="regular-exchange-s"
-                                            @select="openDecision(task.id, 'transfer')"
+                                            @select="openDecision(task, 'transfer')"
                                         >
                                             {{ $t('sw-approval-flow.decision.transfer') }}
                                         </mt-action-menu-item>
@@ -133,7 +133,7 @@
                                             v-if="!task.isAdditionalReview"
                                             data-testid="decision-add-sign"
                                             icon="regular-user-plus"
-                                            @select="openDecision(task.id, 'addSign')"
+                                            @select="openDecision(task, 'addSign')"
                                         >
                                             {{ $t('sw-approval-flow.decision.addSign') }}
                                         </mt-action-menu-item>
@@ -144,7 +144,7 @@
                                 data-testid="decision-reject"
                                 variant="secondary"
                                 size="small"
-                                @click="openDecision(task.id, 'rejected')"
+                                @click="openDecision(task, 'rejected')"
                             >
                                 {{ $t('sw-approval-flow.decision.rejected') }}
                             </mt-button>
@@ -152,7 +152,7 @@
                                 data-testid="decision-approve"
                                 variant="primary"
                                 size="small"
-                                @click="openDecision(task.id, 'approved', !task.isAdditionalReview)"
+                                @click="openDecision(task, 'approved')"
                             >
                                 {{ $t('sw-approval-flow.decision.approved') }}
                             </mt-button>
@@ -304,6 +304,7 @@
             v-if="decisionTarget"
             :instance-id="decisionTarget.instanceId"
             :task-id="decisionTarget.taskId"
+            :node-label="decisionTarget.nodeLabel"
             :expected-version="decisionTarget.expectedVersion"
             :action="decisionTarget.action"
             :steps="steps"

@@ -106,7 +106,12 @@ export async function createWrapper(
                 approvalFlowApiService: { detail: load, remind },
                 acl: { can: (privilege: string) => privilege !== 'approval_flow.editor' || canDecide },
             },
-            mocks: { $route: { query: { view: 'done', page: '2' } }, $te: () => false },
+            mocks: {
+                $route: { query: { view: 'done', page: '2' } },
+                $te: () => false,
+                $t: (key: string, params?: { number: number }) =>
+                    key === 'sw-approval-flow.detail.step' && params ? `Step ${params.number}` : key,
+            },
             stubs: {
                 'sw-page': {
                     template:
@@ -156,7 +161,12 @@ export async function createWrapper(
                 },
                 'sw-approval-flow-decision-modal': {
                     name: 'sw-approval-flow-decision-modal',
-                    props: ['taskId', 'action', 'steps'],
+                    props: [
+                        'taskId',
+                        'action',
+                        'steps',
+                        'nodeLabel',
+                    ],
                     template: `<div class="decision-dialog"><span>{{ taskId }}:{{ action }}</span><button class="commit-decision" @click="$emit('completed')">Confirm</button></div>`,
                 },
             },

@@ -47,7 +47,7 @@ methods
   formValue(value: FormValue): string  [private]
   loadDetail(): Promise<void>  [private]
   onDecisionCompleted(): void  [private]
-  openDecision(taskId: string, action: ApprovalTaskAction, allowPostApproval?: any = false): void  [private]
+  openDecision(task: DecisionTask, action: ApprovalTaskAction): void  [private]
   personName(id?: string): string  [private]
   refreshAfterDecision(): void  [private]
   reloadAfterWithdrawal(): void  [private]
