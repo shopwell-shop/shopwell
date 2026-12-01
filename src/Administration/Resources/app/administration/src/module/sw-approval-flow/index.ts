@@ -1,6 +1,7 @@
 /** @sw-package framework */
 import './acl';
 import './sw-approval-flow-listing.scss';
+import { approvalReviewFields } from './designer/approval-review-fields';
 import { assigneeSummary } from './designer/approval-assignee-sources';
 import ApprovalDesignerService from './designer/approval-designer.service';
 import { registerConditionNode } from './designer/approval-condition.extension';
@@ -66,6 +67,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
     designer.registerNode('core:approval@1.0.0', {
         duplicable: true,
         reorderable: true,
+        reviewFields: approvalReviewFields,
         sharedBranchInputs: ['in'],
         icon: 'regular-check-circle',
         settingsComponent,
@@ -122,6 +124,11 @@ Shopwell.Service().register('approvalDesignerService', () => {
     return designer;
 });
 
+/** @private */
+Shopwell.Component.register(
+    'sw-approval-flow-publication-review',
+    () => import('./component/sw-approval-flow-publication-review'),
+);
 /** @private */
 Shopwell.Component.register('sw-approval-flow-designer', () => import('./page/sw-approval-flow-designer'));
 /** @private */

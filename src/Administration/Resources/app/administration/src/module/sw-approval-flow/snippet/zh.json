@@ -308,6 +308,26 @@
             "parallelJoin": "并行汇聚",
             "end": "结束"
         },
+        "review": {
+            "previousSettings": "查看原配置",
+            "title": "查看变更",
+            "first": "首次发布 · 草稿 {revision}",
+            "versions": "上次发布的草稿 {before} → 当前草稿 {after}",
+            "noChanges": "流程规则和连线均无变更。",
+            "loadError": "上次发布的版本加载失败。",
+            "added": "新增",
+            "removed": "删除",
+            "changed": "修改",
+            "flowName": "流程名称",
+            "form": "关联表单",
+            "extensions": "扩展设置",
+            "name": "节点名称",
+            "type": "节点类型",
+            "ports": "节点端口",
+            "condition": "连线条件",
+            "connection": "流程连线",
+            "order": "步骤顺序"
+        },
         "designer": {
             "nodeName": "节点名称",
             "timeoutMinutes": "审批时限（分钟）",

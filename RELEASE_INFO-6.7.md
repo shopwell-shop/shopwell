@@ -177,6 +177,7 @@ The action receives its `connectionId` through the canvas session.
 Editors can choose a permitted next step from the connection menu and undo the change.
 Set `duplicable: true` on a versioned node presentation to allow editors to copy a configured single-input, single-output step onto its outgoing connection.
 Set `reorderable: true` to let editors swap adjacent serial steps that permit each other’s placement and have unconditional outgoing connections without extension data.
+Node presentations can implement `reviewFields(node, view, translate)` to supply labels and optional display values for changed configuration keys in publication reviews.
 Node presentations can return `outputOrder` to display ordered branches with their `outputLabels` and `outputDescriptions`.
 Selecting a branch passes its port ID as `settingsFocus.output` to the settings component.
 Approval designer extensions receive the session's node type catalog as the second argument to `setup`.

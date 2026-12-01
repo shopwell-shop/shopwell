@@ -93,12 +93,14 @@ export async function createWrapper(
     {
         diagnostics = [],
         diagnosticPath,
+        nodeId,
         businessTypes = [],
         approvalPolicies = [],
         stubs = {},
     }: {
         diagnostics?: ApprovalGraphDiagnostic[];
         diagnosticPath?: string;
+        nodeId?: string;
         businessTypes?: ApprovalBusinessDescriptor[];
         approvalPolicies?: ApprovalPolicyDescriptor[];
         stubs?: Record<string, object | boolean>;
@@ -137,7 +139,7 @@ export async function createWrapper(
                 },
                 acl: { can: () => canEdit },
             },
-            mocks: { $route: { query: { diagnostic: diagnosticPath } } },
+            mocks: { $route: { query: { diagnostic: diagnosticPath, node: nodeId } } },
             stubs: {
                 'sw-page': {
                     template: '<div><slot name="smart-bar-actions"/><slot name="content"/></div>',

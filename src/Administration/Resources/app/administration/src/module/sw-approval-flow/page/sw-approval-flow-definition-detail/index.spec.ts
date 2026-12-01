@@ -63,6 +63,7 @@ async function createWrapper(
                 'router-link': { template: '<a><slot/></a>' },
                 'sw-loader': true,
                 'sw-approval-flow-release-list': true,
+                'sw-approval-flow-publication-review': true,
                 'mt-badge': { template: '<span><slot/></span>' },
             },
         },
@@ -83,6 +84,16 @@ describe('approval definition overview', () => {
         await flushPromises();
         expect(publish).toHaveBeenCalledWith('flow', 3, 'compiled-content');
         expect(wrapper.text()).toContain('sw-approval-flow.design.published');
+    });
+
+    it('reviews the saved draft without starting a publication', async () => {
+        const { wrapper, previewPublication, publish } = await createWrapper();
+        await wrapper.get('[data-testid="approval-review-changes"]').trigger('click');
+        expect(wrapper.find('sw-approval-flow-publication-review-stub').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="approval-publish"]').exists()).toBe(false);
+        expect(previewPublication).not.toHaveBeenCalled();
+        expect(publish).not.toHaveBeenCalled();
+        wrapper.unmount();
     });
 
     it('reports a missing definition or draft through the normal not-found state', async () => {

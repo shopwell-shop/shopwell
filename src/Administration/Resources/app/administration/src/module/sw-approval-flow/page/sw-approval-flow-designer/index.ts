@@ -310,7 +310,10 @@ export default Shopwell.Component.wrapComponentConfig({
 
                 this.setDiagnostics(diagnostics);
                 const diagnostic = this.diagnostics.find(({ path }) => path === this.$route.query.diagnostic);
-                if (diagnostic) {
+                const nodeId = this.$route.query.node;
+                if (typeof nodeId === 'string' && this.graph?.nodes.some((node) => node.id === nodeId)) {
+                    this.focusTarget('node', nodeId);
+                } else if (diagnostic) {
                     this.focusDiagnostic(diagnostic.path);
                 }
             });

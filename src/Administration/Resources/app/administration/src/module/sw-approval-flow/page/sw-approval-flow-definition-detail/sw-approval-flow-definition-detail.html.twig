@@ -19,6 +19,9 @@
         >
             {{ $t('sw-approval-flow.general.refresh') }}
         </mt-button>
+        <mt-button v-if="detail" data-testid="approval-review-changes" variant="secondary" :disabled="isPublishing" @click="reviewOpen = true">
+            {{ $t('sw-approval-flow.review.title') }}
+        </mt-button>
         <mt-button
             v-if="detail && acl.can('approval_flow_definition.publisher')"
             data-testid="approval-publication-preview"
@@ -152,16 +155,22 @@
             </template>
         </sw-card-view>
         <mt-modal-root
-            v-if="publicationPreview"
+            v-if="detail && graph && (reviewOpen || publicationPreview)"
             :is-open="true"
             :closable="!isPublishing"
             @change="!$event && closePublication()"
         >
             <mt-modal
-                width="s"
-                :title="$t('sw-approval-flow.design.publish')"
+                width="m"
+                :title="publicationPreview ? $t('sw-approval-flow.design.publish') : $t('sw-approval-flow.review.title')"
             >
-                <p>{{ $t('sw-approval-flow.design.confirmPublication', { revision: publicationPreview.revision }) }}</p>
+                <sw-approval-flow-publication-review
+                    :key="definitionId + ':' + detail.draft.revision"
+                    :definition-id="definitionId"
+                    :graph="graph"
+                    :revision="detail.draft.revision"
+                    :catalog="catalog"
+                />
                 <template #footer>
                     <div class="sw-approval-flow-definition-detail__modal-footer">
                         <mt-button
@@ -169,9 +178,10 @@
                             :disabled="isPublishing"
                             @click="closePublication"
                         >
-                            {{ $t('global.default.cancel') }}
+                            {{ publicationPreview ? $t('global.default.cancel') : $t('global.default.close') }}
                         </mt-button>
                         <mt-button
+                            v-if="publicationPreview"
                             data-testid="approval-publish"
                             variant="primary"
                             :disabled="isPublishing"

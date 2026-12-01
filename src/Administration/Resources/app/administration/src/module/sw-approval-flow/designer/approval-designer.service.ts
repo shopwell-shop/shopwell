@@ -54,6 +54,12 @@ export interface ApprovalNodePresentation {
         business?: ApprovalBusinessDescriptor,
         assigneeNames?: ApprovalAssigneeNames,
     ) => Partial<ApprovalNodeView>;
+    /** Localized labels and optional display values for configuration keys in a publication review. */
+    reviewFields?: (
+        node: ApprovalDesignGraph['nodes'][number],
+        view: ApprovalNodeView,
+        translate: (key: string) => string,
+    ) => Record<string, { label: string; value?: string }>;
     picker?: {
         icon?: string;
         groupSnippet?: string;

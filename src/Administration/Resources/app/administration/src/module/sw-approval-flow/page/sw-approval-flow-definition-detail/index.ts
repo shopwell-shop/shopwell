@@ -27,6 +27,7 @@ export default Shopwell.Component.wrapComponentConfig({
         publicationPreview: { revision: number; contentHash: string } | null;
         isPublishing: boolean;
         publicationError: string | null;
+        reviewOpen: boolean;
         releaseListVersion: number;
     } {
         return {
@@ -39,6 +40,7 @@ export default Shopwell.Component.wrapComponentConfig({
             publicationPreview: null,
             isPublishing: false,
             publicationError: null,
+            reviewOpen: false,
             releaseListVersion: 0,
         };
     },
@@ -127,6 +129,7 @@ export default Shopwell.Component.wrapComponentConfig({
             this.publicationPreview = null;
             this.publicationError = null;
             this.isPublishing = false;
+            this.reviewOpen = false;
             this.releaseListVersion = 0;
             const [definition, catalog] = await Promise.allSettled([
                 this.loadDocument(),
@@ -209,6 +212,7 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         closePublication(): void {
             if (!this.isPublishing) {
+                this.reviewOpen = false;
                 this.publicationPreview = null;
             }
         },

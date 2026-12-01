@@ -30,6 +30,7 @@ data
   publicationError: any  [private]
   publicationPreview: any  [private]
   releaseListVersion: any  [private]
+  reviewOpen: any  [private]
 
 computed
   backRoute: any  [private]

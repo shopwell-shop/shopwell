@@ -308,6 +308,26 @@
             "parallelJoin": "Parallel join",
             "end": "End"
         },
+        "review": {
+            "previousSettings": "Previous settings",
+            "title": "Review changes",
+            "first": "First publication · Draft {revision}",
+            "versions": "Published draft {before} → Draft {after}",
+            "noChanges": "No changes to the flow rules or connections.",
+            "loadError": "Could not load the last published version.",
+            "added": "Added",
+            "removed": "Removed",
+            "changed": "Changed",
+            "flowName": "Flow name",
+            "form": "Form",
+            "extensions": "Extension settings",
+            "name": "Node name",
+            "type": "Node type",
+            "ports": "Ports",
+            "condition": "Condition",
+            "connection": "Route",
+            "order": "Step order"
+        },
         "designer": {
             "nodeName": "Node name",
             "timeoutMinutes": "Approval time limit (minutes)",

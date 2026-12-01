@@ -2,6 +2,12 @@
 import { connectedGraph, createWrapper, subflow } from './fixtures';
 
 describe('finding a node on the approval canvas', () => {
+    it('opens a reviewed node by its stable ID in a read-only draft', async () => {
+        const { wrapper, focusCanvas } = await createWrapper(false, connectedGraph(), [], undefined, { nodeId: 'approval' });
+        expect(focusCanvas).toHaveBeenCalledWith('node', 'approval');
+        wrapper.unmount();
+    });
+
     it.each([true, false])('locates a registered node by its rendered name with edit access %s', async (canEdit) => {
         const graph = connectedGraph();
         const type = { ...subflow, key: 'example:review@1.0.0', type: 'example:review' };

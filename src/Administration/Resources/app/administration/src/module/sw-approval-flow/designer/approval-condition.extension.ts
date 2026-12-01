@@ -117,6 +117,19 @@ export function registerConditionNode(designer: ApprovalDesignerService): void {
     designer.registerNode('core:condition@1.0.0', {
         icon: 'regular-filter',
         exclusiveOutputs: true,
+        reviewFields(_node, view, translate) {
+            const branches = view.outputOrder?.filter((port) => port !== 'fallback') ?? [];
+            return {
+                branches: {
+                    label: translate('sw-approval-flow.node.condition'),
+                    value: branches
+                        .map((port) =>
+                            [view.outputLabels?.[port], view.outputDescriptions?.[port]].filter(Boolean).join(' · '),
+                        )
+                        .join('\n'),
+                },
+            };
+        },
         settingsComponent: 'sw-approval-flow-condition-settings',
         initialConfiguration: () => ({ branches: [createConditionBranch()] }),
         insertCommand,
