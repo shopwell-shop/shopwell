@@ -662,6 +662,7 @@
                     "decisions",
                     "formLabels",
                     "participantNames",
+                    "participantUsernames",
                     "returns",
                     "transfers",
                     "addSigns",
@@ -757,6 +758,13 @@
                                     "description": "Titles of the selected values from the frozen field schema, in submission order."
                                 }
                             }
+                        }
+                    },
+                    "participantUsernames": {
+                        "type": "object",
+                        "description": "Usernames keyed by user ID for participants whose display name is shared by another participant in this request.",
+                        "additionalProperties": {
+                            "type": "string"
                         }
                     },
                     "participantNames": {

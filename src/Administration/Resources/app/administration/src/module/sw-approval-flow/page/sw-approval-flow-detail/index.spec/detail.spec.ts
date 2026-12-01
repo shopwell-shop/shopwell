@@ -139,7 +139,7 @@ describe('approval detail', () => {
     it('orders visible fields by their frozen section and groups nested values with their parent field', async () => {
         const load = jest.fn().mockResolvedValue({
             ...detail,
-            form: { manager: { name: 'Alice' }, amount: 100 },
+            form: { manager: { name: 'Alice', delegates: ['Bob'], metadata: {}, missing: null }, amount: 100 },
             formSections: [
                 { id: 'payment', title: 'Payment', fields: ['amount'] },
                 { id: 'staff', title: 'Staff', fields: ['manager'] },
@@ -149,7 +149,18 @@ describe('approval detail', () => {
         const sections = wrapper.findAll('.sw-approval-flow-detail__section');
         expect(sections.map((section) => section.get('h3').text())).toEqual(['Payment', 'Staff']);
         expect(sections[0].text()).toContain('100');
-        expect(sections[1].text()).toContain('Alice');
+        expect(sections[1].findAll('dt').map((label) => label.text())).toEqual([
+            'form.manager.name',
+            'form.manager.delegates',
+            'form.manager.metadata',
+            'form.manager.missing',
+        ]);
+        expect(sections[1].findAll('dd').map((field) => field.text())).toEqual([
+            'Alice',
+            JSON.stringify(['Bob'], null, 2),
+            '{}',
+            'sw-approval-flow.detail.notFilled',
+        ]);
     });
 
     it('displays frozen choice labels in submission order', async () => {
@@ -343,6 +354,8 @@ describe('approval detail', () => {
         const { wrapper } = await createWrapper(
             jest.fn().mockResolvedValue({
                 ...detail,
+                participantNames: { author: 'Lin', reviewer: 'Lin' },
+                participantUsernames: { author: 'lin.sales', reviewer: 'lin.finance' },
                 diagrams: [{ ...diagram, nodes: [{ ...diagram.nodes[0], name: 'Finance review' }] }],
                 tasks: [...detail.tasks, { ...detail.tasks[0], id: 'assigned', assigneeId: 'author' }],
                 decisions: [],
@@ -353,10 +366,14 @@ describe('approval detail', () => {
         );
 
         const row = wrapper.get('.sw-approval-flow-detail__decisions li');
-        expect(row.get('strong').text()).toBe('Li');
+        expect(row.get('strong').text()).toBe('Lin · lin.finance');
+        expect(row.text()).toContain('Lin · lin.sales');
         expect(row.get('button').text()).toBe('Finance review');
         await row.get('button').trigger('click');
         expect(wrapper.getComponent({ name: 'sw-approval-flow-canvas' }).props('selectedId')).toBe('review');
+        const visits = wrapper.get('.sw-approval-flow-progress__visits');
+        expect(visits.text()).toContain('Lin · lin.finance');
+        expect(visits.text()).toContain('Lin · lin.sales');
     });
 
     it('shows the approval opinion and the follow-up assignment from the same command', async () => {

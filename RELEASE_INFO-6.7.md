@@ -454,6 +454,7 @@ An unavailable exact node declaration keeps an existing draft readable and block
 The Administration now groups My pending approvals, My completed reviews and My requests under the top-level Approvals menu, with a shared request detail page.
 Assign `approval_flow.viewer` to grant personal query access without generic approval or user entity read privileges.
 Query summaries include `title` and nullable `initiatorName`; details include `formLabels` for visible fields and `participantNames` for the initiator and assigned reviewers.
+For participants who share a display name within the same request, `participantUsernames` provides their usernames keyed by user ID.
 Business form schemas may provide `title` and `x-shopwell-label-snippet` annotations for display labels.
 
 ### User organization assignments

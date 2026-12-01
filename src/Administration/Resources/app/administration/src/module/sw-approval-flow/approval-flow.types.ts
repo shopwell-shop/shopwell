@@ -105,6 +105,7 @@ export interface ApprovalDetail {
         }
     >;
     participantNames: Record<string, string>;
+    participantUsernames: Record<string, string>;
     diagrams: ApprovalDiagram[];
     executions: (Pick<Entity<'approval_flow_execution'>, 'id' | 'nodeId' | 'sequence'> & {
         diagramId: string;

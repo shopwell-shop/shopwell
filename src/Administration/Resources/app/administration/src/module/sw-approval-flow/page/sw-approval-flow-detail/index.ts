@@ -31,22 +31,29 @@ type HistoryEntry = {
     aggregateVersion: number;
 };
 
-function visibleFormRows(
-    form: Record<string, FormValue>,
-    readerFor: (path: string) => string | undefined,
-    prefix = 'form',
-): FormRow[] {
-    return Object.entries(form).flatMap(([key, value]) => {
-        const path = `${prefix}.${key}`;
-        const component = readerFor(path);
-        if (component) {
-            return [{ path, value, component }];
+function hasNestedFields(value: FormValue): value is Record<string, FormValue> {
+    const { isPlainObject, isEmpty } = Shopwell.Utils.types;
+    return isPlainObject(value) && !isEmpty(value);
+}
+
+function collectFormRows(form: Record<string, FormValue>, readerFor: (path: string) => string | undefined): FormRow[] {
+    const rows: FormRow[] = [];
+
+    function visit(fields: Record<string, FormValue>, prefix: string): void {
+        for (const [key, value] of Object.entries(fields)) {
+            const path = `${prefix}.${key}`;
+            const component = readerFor(path);
+
+            if (!component && hasNestedFields(value)) {
+                visit(value, path);
+            } else {
+                rows.push({ path, value, component });
+            }
         }
-        if (value !== null && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0) {
-            return visibleFormRows(value, readerFor, path);
-        }
-        return [{ path, value }];
-    });
+    }
+
+    visit(form, 'form');
+    return rows;
 }
 
 /** @private */
@@ -141,7 +148,7 @@ export default Shopwell.Component.wrapComponentConfig({
                 return [];
             }
             const labels = this.detail.formLabels;
-            const rows = visibleFormRows(this.detail.form, (path) => {
+            const rows = collectFormRows(this.detail.form, (path) => {
                 const control = labels[path]?.control;
                 return control ? this.formControlRegistry.getReader(control) : undefined;
             });
@@ -435,7 +442,13 @@ export default Shopwell.Component.wrapComponentConfig({
             }
         },
         personName(id?: string): string {
-            return (id ? this.detail?.participantNames[id] : null) ?? this.$t('sw-approval-flow.general.deletedUser');
+            if (!id || !this.detail || this.detail.participantNames[id] === undefined) {
+                return this.$t('sw-approval-flow.general.deletedUser');
+            }
+
+            const name = this.detail.participantNames[id];
+            const username = this.detail.participantUsernames[id];
+            return username ? `${name} · ${username}` : name;
         },
         date(value: string | null): string {
             return value

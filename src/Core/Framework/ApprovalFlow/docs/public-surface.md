@@ -35,6 +35,7 @@ The response schema is maintained in `AdminApi/paths/approval-flow-query.json`.
 The `executions` instance association and `tasks` execution association use the normal DAL collection model and do not add tables or write authority.
 Summary responses also include the frozen publication name as `title` and the current nullable `initiatorName`.
 Details include `formLabels` keyed by visible field path and `participantNames` for the initiator and assigned reviewers.
+For participants who share a display name within the same request, `participantUsernames` provides their usernames keyed by user ID.
 Field labels use the binding's frozen JSON Schema `title` and optional `x-shopwell-label-snippet`; hidden fields have no label entry.
 Names are display data and grant no generic user read access.
 

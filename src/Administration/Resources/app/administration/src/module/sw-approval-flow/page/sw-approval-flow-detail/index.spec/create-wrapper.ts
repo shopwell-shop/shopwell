@@ -29,6 +29,7 @@ export const detail: ApprovalDetail = {
         'form.amount': { title: 'Amount (minor units)', labelSnippet: null },
         'form.note': { title: 'Note', labelSnippet: null },
     },
+    participantUsernames: {},
     participantNames: { author: 'Alice', reviewer: 'Li' },
     diagrams: [
         {
@@ -109,8 +110,12 @@ export async function createWrapper(
             mocks: {
                 $route: { query: { view: 'done', page: '2' } },
                 $te: () => false,
-                $t: (key: string, params?: { number: number }) =>
-                    key === 'sw-approval-flow.detail.step' && params ? `Step ${params.number}` : key,
+                $t: (key: string, params?: { number?: number; name?: string }) => {
+                    if (key === 'sw-approval-flow.detail.step' && params) {
+                        return `Step ${params.number}`;
+                    }
+                    return params?.name ? `${key} ${params.name}` : key;
+                },
             },
             stubs: {
                 'sw-page': {

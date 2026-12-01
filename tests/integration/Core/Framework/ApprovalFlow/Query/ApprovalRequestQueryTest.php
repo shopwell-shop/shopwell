@@ -142,7 +142,9 @@ class ApprovalRequestQueryTest extends TestCase
         static::assertSame(1, $todo['meta']['total']);
         static::assertSame('2026-12-02T10:00:00.123+00:00', $todo['data'][0]['dueAt'] ?? null);
 
-        $deadlines = array_column($query->detail($this->request->getId(), $context)['tasks'], 'dueAt', 'id');
+        $detail = $query->detail($this->request->getId(), $context);
+        static::assertEquals((object) [], $detail['participantUsernames']);
+        $deadlines = array_column($detail['tasks'], 'dueAt', 'id');
         static::assertSame('2026-12-02T10:00:00.123+00:00', $deadlines[Uuid::fromBytesToHex($parallelTask)]);
         static::assertSame('2026-12-03T10:00:00.000+00:00', $deadlines[$tasks[$this->reviewerId]]);
         static::assertSame('2026-12-01T10:00:00.000+00:00', $deadlines[$tasks[$this->otherReviewerId]]);
@@ -187,6 +189,22 @@ class ApprovalRequestQueryTest extends TestCase
         static::assertSame(0, $query->search(ApprovalRequestView::Todo, 25, 0, null, $this->context($this->reviewerId))['meta']['total']);
         static::assertSame(1, $query->search(ApprovalRequestView::Started, 25, 0, ApprovalInstanceStatus::Suspended, $this->context($this->authorId))['meta']['total']);
         static::assertSame(0, $query->search(ApprovalRequestView::Started, 25, 0, ApprovalInstanceStatus::Running, $this->context($this->authorId))['meta']['total']);
+    }
+
+    public function testDetailIncludesUsernamesOnlyForParticipantsWhoShareAName(): void
+    {
+        $this->connection->update('user', ['name' => 'Alice', 'username' => 'alice.finance'], ['id' => Uuid::fromHexToBytes($this->reviewerId)]);
+        $this->connection->update('user', ['username' => 'alice.sales'], ['id' => Uuid::fromHexToBytes($this->authorId)]);
+
+        $query = static::getContainer()->get(ApprovalRequestQuery::class);
+        $detail = $query->detail($this->request->getId(), $this->context($this->reviewerId));
+
+        static::assertEquals((object) [
+            $this->authorId => 'alice.sales',
+            $this->reviewerId => 'alice.finance',
+        ], $detail['participantUsernames']);
+        static::assertSame('Alice', $detail['participantNames']->{$this->reviewerId});
+        static::assertSame('Alice', $detail['request']['initiatorName']);
     }
 
     public function testReviewerDetailHidesUnassignedFieldsAndRetainsPersonalOpinions(): void

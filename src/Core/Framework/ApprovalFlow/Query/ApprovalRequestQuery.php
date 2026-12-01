@@ -136,7 +136,7 @@ class ApprovalRequestQuery
     }
 
     /**
-     * @return array{request: RequestSummary, nextReminderAt: string|null, canResubmitForm: bool, withdrawalAction: array{path: string, confirmationSnippet: string}|null, withdrawal: WithdrawalSummary|null, form: \stdClass, formLabels: \stdClass, formSections: list<array{id: string, title: string, fields: list<string>}>, participantNames: \stdClass, diagrams: list<InstanceDiagram>, executions: list<ExecutionSummary>, tasks: list<TaskSummary>, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
+     * @return array{request: RequestSummary, nextReminderAt: string|null, canResubmitForm: bool, withdrawalAction: array{path: string, confirmationSnippet: string}|null, withdrawal: WithdrawalSummary|null, form: \stdClass, formLabels: \stdClass, formSections: list<array{id: string, title: string, fields: list<string>}>, participantNames: \stdClass, participantUsernames: \stdClass, diagrams: list<InstanceDiagram>, executions: list<ExecutionSummary>, tasks: list<TaskSummary>, decisions: list<DecisionSummary>, returns: list<ReturnSummary>, transfers: list<TransferSummary>, addSigns: list<AddSignSummary>}
      */
     public function detail(string $requestId, Context $context): array
     {
@@ -241,6 +241,7 @@ class ApprovalRequestQuery
             'formLabels' => $this->forms->labels($form, $binding->getFormSchema()),
             'formSections' => $this->forms->sections($form, $binding->getFormSchema()),
             'participantNames' => (object) $names,
+            'participantUsernames' => (object) $this->usernamesForSharedNames($names, $context),
             'diagrams' => $this->diagrams->read($releases, $takenConnections),
             'executions' => $steps,
             'tasks' => $tasks,
@@ -503,6 +504,30 @@ class ApprovalRequestQuery
         }
 
         return $names;
+    }
+
+    /**
+     * @param array<string, string> $names Participant names keyed by user ID.
+     *
+     * @return array<string, string>
+     */
+    private function usernamesForSharedNames(array $names, Context $context): array
+    {
+        $counts = array_count_values($names);
+        $ids = array_keys(array_filter($names, static fn (string $name): bool => $counts[$name] > 1));
+        if ($ids === []) {
+            return [];
+        }
+
+        $criteria = (new Criteria($ids))->addFields(['id', 'username']);
+        $usernames = [];
+        foreach ($this->users->search($criteria, $context)->getEntities() as $user) {
+            $username = $user->get('username');
+            \assert(\is_string($username));
+            $usernames[$user->getId()] = $username;
+        }
+
+        return $usernames;
     }
 
     private function userId(Context $context): string
