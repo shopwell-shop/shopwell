@@ -21,6 +21,8 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\InitiatorAssign
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelJoinExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelSplitExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
+use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestView;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\Context;
@@ -125,6 +127,70 @@ class PaymentTransferParallelApprovalTest extends TestCase
         }
         static::assertSame(ApprovalInstanceStatus::Completed, $progress->status);
         static::assertSame($financeDecision, $progress->outcome);
+    }
+
+    public function testReturningTheFinanceReviewKeepsTheManagersPendingTask(): void
+    {
+        $container = static::getContainer();
+        $connection = $container->get(Connection::class);
+        $financeId = TestUser::createNewTestUser($connection)->getUserId();
+        $managerId = TestUser::createNewTestUser($connection)->getUserId();
+        $finance = $this->reviewer($financeId);
+        $manager = $this->reviewer($managerId);
+        $system = Context::createDefaultContext();
+
+        $graph = $this->graph($financeId, $managerId);
+        $recheck = $graph['nodes'][4];
+        $recheck['id'] = 'finance-recheck';
+        $graph['nodes'][] = $recheck;
+        $graph['connections']['finance'] = self::edge('finance', 'finance-recheck');
+        $graph['connections'][] = self::edge('finance-recheck', 'join');
+        $container->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $this->publish($graph), 0, 0, $system);
+
+        $source = new AdminApiSource($financeId);
+        $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create']);
+        $transfer = PaymentTransferApprovalFixture::create($container, amount: self::THRESHOLD);
+        $request = $container->get(PaymentTransferApprovalRequestService::class)->submit($transfer->id, Context::createDefaultContext($source));
+        $instanceId = $request->getInstanceId();
+        [$firstReview, $managerTask] = $this->tasks($instanceId, $system);
+        $instances = $container->get(ApprovalInstanceService::class);
+        $approved = $instances->decide($instanceId, $firstReview->getId(), Uuid::randomHex(), 2, ApprovalOutcome::Approved, '', $finance);
+        $progress = $instances->progress($instanceId, $firstReview->getExecutionId(), Uuid::randomHex(), $approved->aggregateVersion, $system);
+
+        $query = $container->get(ApprovalRequestQuery::class);
+        $detail = $query->detail($request->getId(), $finance);
+        $executionIds = array_column($detail['executions'], 'id', 'nodeId');
+        $taskIds = array_column($detail['tasks'], 'id', 'executionId');
+        $recheckId = $taskIds[$executionIds['finance-recheck']];
+        $targets = $instances->returnTargets($instanceId, $recheckId, $finance);
+        static::assertSame([$firstReview->getExecutionId()], array_column($targets, 'executionId'));
+        static::assertSame(['finance'], array_column($targets, 'nodeId'));
+        $instances->returnApproval($instanceId, $recheckId, Uuid::randomHex(), $progress->aggregateVersion, $targets[0]['executionId'], 'Check the amount again.', $finance);
+
+        $detail = $query->detail($request->getId(), $manager);
+        static::assertSame([$recheckId], array_column($detail['returns'], 'taskId'));
+        static::assertSame([$firstReview->getExecutionId()], array_column($detail['returns'], 'targetExecutionId'));
+        $steps = array_column($detail['executions'], null, 'id');
+        static::assertSame('completed', $steps[$firstReview->getExecutionId()]['status']);
+        static::assertSame('cancelled', $steps[$executionIds['finance-recheck']]['status']);
+        static::assertSame('awaiting_approval', $steps[$managerTask->getExecutionId()]['status']);
+
+        $pending = array_filter($detail['tasks'], static fn (array $task): bool => $task['status'] === 'pending');
+        static::assertCount(2, $pending);
+        $byAssignee = array_column($pending, null, 'assigneeId');
+        $reopenedId = $byAssignee[$financeId]['executionId'];
+        static::assertNotSame($firstReview->getExecutionId(), $reopenedId);
+        static::assertSame('finance', $steps[$reopenedId]['nodeId']);
+        static::assertSame('awaiting_approval', $steps[$reopenedId]['status']);
+        static::assertSame($detail['diagrams'][0]['id'], $steps[$reopenedId]['diagramId']);
+        static::assertSame($managerTask->getId(), $byAssignee[$managerId]['id']);
+        static::assertSame($managerTask->getExecutionId(), $byAssignee[$managerId]['executionId']);
+
+        $approved = $instances->decide($instanceId, $managerTask->getId(), Uuid::randomHex(), $detail['request']['aggregateVersion'], ApprovalOutcome::Approved, '', $manager);
+        $waiting = $instances->progress($instanceId, $managerTask->getExecutionId(), Uuid::randomHex(), $approved->aggregateVersion, $system);
+        static::assertSame(ApprovalInstanceStatus::Running, $waiting->status);
+        static::assertSame([], $query->search(ApprovalRequestView::Todo, 25, 0, null, $manager)['data']);
+        static::assertSame([$request->getId()], array_column($query->search(ApprovalRequestView::Todo, 25, 0, null, $finance)['data'], 'id'));
     }
 
     public function testOnePublishedReleaseAssignsEachTransferToItsOwnRequester(): void
@@ -415,7 +481,7 @@ class PaymentTransferParallelApprovalTest extends TestCase
     }
 
     /**
-     * @return array{connections: array<array-key, array<string, mixed>>, ...}
+     * @return array{nodes: list<array<string, mixed>>, connections: array<array-key, array<string, mixed>>, ...}
      */
     private function graph(string $finance, string $risk): array
     {
@@ -447,7 +513,7 @@ class PaymentTransferParallelApprovalTest extends TestCase
                 'standard' => self::edge('standard', 'end'),
                 self::edge('split', 'finance', 'left'),
                 self::edge('split', 'risk', 'right'),
-                self::edge('finance', 'join'),
+                'finance' => self::edge('finance', 'join'),
                 'risk' => self::edge('risk', 'join'),
                 self::edge('join', 'end'),
             ],
