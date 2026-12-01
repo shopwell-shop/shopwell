@@ -461,6 +461,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
             service(ArtifactManifestLoader::class),
             service(ApprovalPolicyRegistry::class),
             $assigneeSources,
+            $timeoutPolicies,
         ]);
     $services->set(GraphMutator::class)
         ->args([service(GraphCodec::class), service(GraphJsonDecoder::class)]);

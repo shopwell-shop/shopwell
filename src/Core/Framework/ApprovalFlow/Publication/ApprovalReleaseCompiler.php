@@ -5,6 +5,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Publication;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\NodeExecutorRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\ApprovalAssigneeSource;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompilerRegistry;
@@ -22,6 +23,7 @@ class ApprovalReleaseCompiler
 {
     /**
      * @param ServiceLocator<ApprovalAssigneeSource> $assigneeSources
+     * @param ServiceLocator<ApprovalTimeoutPolicy> $timeoutPolicies
      */
     public function __construct(
         private readonly NodePlanCompiler $nodePlanCompiler,
@@ -31,6 +33,7 @@ class ApprovalReleaseCompiler
         private readonly ArtifactManifestLoader $artifacts,
         private readonly ApprovalPolicyRegistry $policies,
         private readonly ServiceLocator $assigneeSources,
+        private readonly ServiceLocator $timeoutPolicies,
     ) {
     }
 
@@ -53,6 +56,11 @@ class ApprovalReleaseCompiler
             $classes[] = $this->assigneeSources->get($identity)::class;
         }
 
-        return new CompiledApprovalRelease($nodePlan, $this->artifacts->load($classes));
+        $bindings = [];
+        foreach ($nodePlan->timeoutPolicyTypes as $type) {
+            $bindings['approval_flow.timeout_policy/' . $type] = $this->timeoutPolicies->get($type)::class;
+        }
+
+        return new CompiledApprovalRelease($nodePlan, $this->artifacts->load($classes, $bindings));
     }
 }

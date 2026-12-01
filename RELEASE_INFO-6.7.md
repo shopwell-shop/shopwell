@@ -2,6 +2,13 @@
 
 ## Core
 
+### Timeout handlers in approval release manifests
+
+Include the selected timeout handler in the deployment artifact manifest for approval flows with deadlines.
+For the built-in `core:notify` policy, include `ApprovalTaskNotifier`.
+Republish and rebind flows with deadlines from the previous development baseline before starting new requests.
+Running instances that use those releases still require the original deployment for release verification.
+
 ### Approval node publication dependencies
 
 Implement `ReleaseDependentNodeConfiguration::collectDependencies()` on a compiled node configuration to declare the policy versions, assignee source identities and published subflow IDs it uses.

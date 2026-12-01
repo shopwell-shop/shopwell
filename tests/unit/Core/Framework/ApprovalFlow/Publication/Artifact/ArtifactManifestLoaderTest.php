@@ -54,6 +54,20 @@ class ArtifactManifestLoaderTest extends TestCase
         static::assertSame($json, $this->loader()->load([EndExecutor::class, EndExecutor::class]));
     }
 
+    public function testSwappingTwoServiceBindingsChangesTheFrozenDependencies(): void
+    {
+        $manifest = $this->manifest();
+        $manifest['services'][] = ['class' => ApprovalExecutor::class, 'artifact' => 'finance:review@1.0.0'];
+        $this->writeManifest($manifest);
+        $loader = $this->loader();
+        $bindings = ['first' => EndExecutor::class, 'second' => ApprovalExecutor::class];
+
+        $original = $loader->load([EndExecutor::class], $bindings);
+
+        static::assertSame($original, $loader->load([EndExecutor::class], array_reverse($bindings, true)));
+        static::assertNotSame($original, $loader->load([EndExecutor::class], ['first' => ApprovalExecutor::class, 'second' => EndExecutor::class]));
+    }
+
     public function testUnreadableManifestPreservesTheFilesystemCause(): void
     {
         try {

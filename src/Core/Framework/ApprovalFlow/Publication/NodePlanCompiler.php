@@ -75,6 +75,7 @@ class NodePlanCompiler
             $dependencies->getSubflowReleaseIds(),
             $dependencies->getAssigneeSourceIds(),
             array_values(array_unique($serviceClasses)),
+            $dependencies->getTimeoutPolicyTypes(),
         );
     }
 }

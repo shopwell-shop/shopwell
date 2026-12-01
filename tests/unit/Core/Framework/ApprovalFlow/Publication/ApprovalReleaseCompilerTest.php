@@ -10,9 +10,12 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\NodeExecutionContext;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AllApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\ApprovalAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\UserAssigneeSource;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\OverdueApprovalTask;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\Artifact\ArtifactManifestLoader;
+use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Graph\_fixtures\GraphFixture;
@@ -127,6 +130,33 @@ class ApprovalReleaseCompilerTest extends TestCase
         static::assertSame([['identity' => 'finance:reviewer@2.0.0', 'optionsJson' => '{"team":"treasury"}']], $plan['nodes'][1]['configuration']['sources']);
     }
 
+    public function testPublicationRequiresOnlyTheSelectedTimeoutHandlerArtifact(): void
+    {
+        $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory);
+        $container = PublicationFixture::container($manifest);
+        $container->register(FinanceTimeoutReminder::class)->addTag('approval_flow.timeout_policy', ['type' => 'finance:remind']);
+        $container->compile();
+        $compiler = $container->get(ApprovalReleaseCompiler::class);
+        static::assertInstanceOf(ApprovalReleaseCompiler::class, $compiler);
+
+        $draft = new DraftGraph(GraphFixture::json());
+        $withoutTimeout = $compiler->compile($draft);
+        $graph = GraphFixture::codec()->decodeWritable($draft);
+        $graph->nodes[1]->config->timeout = ['minutes' => 5, 'policy' => 'finance:remind'];
+        $withTimeout = new DraftGraph(json_encode($graph, \JSON_THROW_ON_ERROR));
+
+        PublicationFixture::writeManifest($this->filesystem, $this->directory, [FinanceTimeoutReminder::class]);
+        $release = $compiler->compile($withTimeout);
+        $dependencies = json_decode($release->dependenciesJson, associative: true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame(['approval_flow.timeout_policy/finance:remind' => FinanceTimeoutReminder::class], $dependencies['bindings']);
+        static::assertContains(FinanceTimeoutReminder::class, array_column($dependencies['services'], 'class'));
+        static::assertSame($withoutTimeout->hash, $compiler->compile($draft)->hash);
+
+        PublicationFixture::writeManifest($this->filesystem, $this->directory);
+        $this->expectExceptionObject(ApprovalFlowException::artifactServiceNotFound(FinanceTimeoutReminder::class));
+        $compiler->compile($withTimeout);
+    }
+
     public function testMissingExactExecutorArtifactPreventsPublicationPreparation(): void
     {
         $compiler = $this->compiler();
@@ -191,5 +221,17 @@ final class FinanceReviewerSource implements ApprovalAssigneeSource
     public function resolve(\stdClass $options, NodeExecutionContext $context): array
     {
         throw new \LogicException('Reviewers are resolved at node entry.');
+    }
+}
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+final class FinanceTimeoutReminder implements ApprovalTimeoutPolicy
+{
+    public function onTimeout(OverdueApprovalTask $task, Context $context): void
+    {
+        throw new \LogicException('Reminders are delivered only when the task is overdue.');
     }
 }

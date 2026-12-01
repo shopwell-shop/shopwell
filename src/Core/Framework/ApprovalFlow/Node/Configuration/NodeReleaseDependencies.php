@@ -22,6 +22,11 @@ final class NodeReleaseDependencies
      */
     private array $subflowReleases = [];
 
+    /**
+     * @var array<string, string>
+     */
+    private array $timeoutPolicies = [];
+
     public function addPolicy(string $type, string $version): void
     {
         $this->policies[$type . '@' . $version] = ['type' => $type, 'version' => $version];
@@ -35,6 +40,11 @@ final class NodeReleaseDependencies
     public function addSubflowRelease(string $releaseId): void
     {
         $this->subflowReleases[$releaseId] = $releaseId;
+    }
+
+    public function addTimeoutPolicy(string $type): void
+    {
+        $this->timeoutPolicies[$type] = $type;
     }
 
     /**
@@ -59,5 +69,13 @@ final class NodeReleaseDependencies
     public function getSubflowReleaseIds(): array
     {
         return array_values($this->subflowReleases);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getTimeoutPolicyTypes(): array
+    {
+        return array_values($this->timeoutPolicies);
     }
 }

@@ -34,8 +34,9 @@ class ArtifactManifestLoader
 
     /**
      * @param non-empty-list<class-string> $serviceClasses
+     * @param array<string, class-string> $serviceBindings Selected services keyed by their registration
      */
-    public function load(array $serviceClasses): string
+    public function load(array $serviceClasses, array $serviceBindings = []): string
     {
         try {
             $manifest = $this->jsonDecoder->decode($this->filesystem->readFile($this->manifestPath));
@@ -58,25 +59,26 @@ class ArtifactManifestLoader
             }
             $artifacts[$identity] = $artifact;
         }
-        $bindings = [];
+        $artifactsByClass = [];
         foreach ($manifest->services as $service) {
             $class = strtolower($service->class);
-            if (isset($bindings[$class])) {
+            if (isset($artifactsByClass[$class])) {
                 throw ApprovalFlowException::invalidArtifactManifest('Service "' . $service->class . '" has more than one artifact binding.');
             }
-            $bindings[$class] = $service->artifact;
+            $artifactsByClass[$class] = $service->artifact;
         }
 
         $resolved = [];
         $active = [];
         $services = [];
-        foreach (array_unique($serviceClasses) as $class) {
-            $identity = $bindings[strtolower($class)] ?? throw ApprovalFlowException::artifactServiceNotFound($class);
+        foreach (array_unique([...$serviceClasses, ...array_values($serviceBindings)]) as $class) {
+            $identity = $artifactsByClass[strtolower($class)] ?? throw ApprovalFlowException::artifactServiceNotFound($class);
             $this->resolve($identity, $artifacts, $resolved, $active);
             $services[$class] = ['class' => $class, 'artifact' => $identity];
         }
         ksort($resolved, \SORT_STRING);
         ksort($services, \SORT_STRING);
+        ksort($serviceBindings, \SORT_STRING);
         $frozenArtifacts = [];
         foreach ($resolved as $identity => $artifact) {
             try {
@@ -96,6 +98,7 @@ class ArtifactManifestLoader
             'formatVersion' => '1.0.0',
             'artifacts' => $frozenArtifacts,
             'services' => array_values($services),
+            ...($serviceBindings === [] ? [] : ['bindings' => $serviceBindings]),
         ], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES);
     }
 

@@ -82,6 +82,9 @@ final readonly class ApprovalNodeConfiguration implements ReleaseDependentNodeCo
     public function collectDependencies(NodeReleaseDependencies $dependencies): void
     {
         $dependencies->addPolicy($this->policy, $this->policyVersion);
+        if ($this->timeout !== null) {
+            $dependencies->addTimeoutPolicy($this->timeout->policy);
+        }
         foreach ($this->assigneeSources() as $source) {
             $dependencies->addAssigneeSource($source->identity);
         }

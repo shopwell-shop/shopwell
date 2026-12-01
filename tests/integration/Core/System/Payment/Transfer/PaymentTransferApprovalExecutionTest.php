@@ -79,6 +79,7 @@ use Shopwell\Tests\Integration\Core\System\Payment\Transfer\_fixtures\PaymentTra
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Graph\_fixtures\GraphFixture;
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Publication\_fixtures\PublicationFixture;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
@@ -694,27 +695,13 @@ class PaymentTransferApprovalExecutionTest extends TestCase
     public function testATaggedTimeoutPolicyCanRetryWithoutDuplicatingADelivery(): void
     {
         $kernel = static::getContainer();
-        $notifier = new ApprovalTaskNotifier($this->connection, $kernel->get(NotificationService::class));
-        $policy = new class($notifier) implements ApprovalTimeoutPolicy {
-            public int $attempts = 0;
-
-            public function __construct(private readonly ApprovalTaskNotifier $notifier)
-            {
-            }
-
-            public function onTimeout(OverdueApprovalTask $task, Context $context): void
-            {
-                $this->notifier->onTimeout($task, $context);
-                if (++$this->attempts === 1) {
-                    throw ApprovalFlowException::invalidInstanceCommand('The first delivery did not finish.');
-                }
-            }
-        };
         $this->runtime = ApprovalRuntimeFixture::container(
             $kernel,
-            PublicationFixture::writeManifest($this->filesystem, $this->directory),
+            PublicationFixture::writeManifest($this->filesystem, $this->directory, [RetryingReminderPolicy::class]),
             static function (ContainerBuilder $container): void {
-                $container->register('test.approval_timeout_policy', ApprovalTimeoutPolicy::class)->setSynthetic(true)->setPublic(true)
+                $container->register(RetryingReminderPolicy::class)
+                    ->setArguments([new Reference(ApprovalTaskNotifier::class)])
+                    ->setPublic(true)
                     ->addTag('approval_flow.timeout_policy', ['type' => 'example:reminder']);
                 $container->getDefinition(ApprovalDesignCatalog::class)->setPublic(true);
                 $container->getDefinition(ApprovalTaskTimeoutRunner::class)->setPublic(true);
@@ -726,7 +713,8 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         static::assertSame('sw-approval-flow.designer.timeoutPolicy.example.reminder', $selected['labelSnippet']);
         static::assertArrayHasKey('core:notify', $options);
 
-        $this->runtime->set('test.approval_timeout_policy', $policy);
+        $policy = $this->runtime->get(RetryingReminderPolicy::class);
+        static::assertInstanceOf(RetryingReminderPolicy::class, $policy);
         $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(GraphFixture::json()));
         $graph->nodes[1]->config->timeout = ['minutes' => 5, 'policy' => $selected['type']];
         $this->submitTransfer(json_encode($graph, \JSON_THROW_ON_ERROR), 1);
@@ -1237,5 +1225,26 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         static::assertInstanceOf(ApprovalResultEntity::class, $entity);
 
         return new ApprovalResult($entity->getId(), $entity->getInstanceId(), $entity->getReleaseId(), $entity->getCommandId(), $entity->getAggregateVersion(), $entity->getOutcome(), $entity->getFinishedAt());
+    }
+}
+
+/**
+ * @internal
+ */
+#[Package('framework')]
+final class RetryingReminderPolicy implements ApprovalTimeoutPolicy
+{
+    public int $attempts = 0;
+
+    public function __construct(private readonly ApprovalTaskNotifier $notifier)
+    {
+    }
+
+    public function onTimeout(OverdueApprovalTask $task, Context $context): void
+    {
+        $this->notifier->onTimeout($task, $context);
+        if (++$this->attempts === 1) {
+            throw ApprovalFlowException::invalidInstanceCommand('The first delivery did not finish.');
+        }
     }
 }
