@@ -67,8 +67,25 @@ export default Shopwell.Component.wrapComponentConfig({
 
             return `${policy?.kind ?? 'core:all'}@${policy?.version ?? '1.0.0'}`;
         },
-        orderedReviewers(): boolean {
-            return this.approvalPolicies.some((policy) => policy.key === this.policyKey && policy.ordered);
+        selectedPolicy(): ApprovalPolicyDescriptor | undefined {
+            return this.approvalPolicies.find((policy) => policy.key === this.policyKey);
+        },
+        reviewerLimitHint(): string | undefined {
+            const limit = this.selectedPolicy?.maxAssignees;
+            if (limit === undefined || this.reviewerLimitError) {
+                return undefined;
+            }
+
+            return this.$t('sw-approval-flow.designer.reviewerLimit', { count: limit }, limit);
+        },
+        reviewerLimitError(): { detail: string } | undefined {
+            const limit = this.selectedPolicy?.maxAssignees;
+            const selected = this.reviewerIds.length;
+            if (limit !== undefined && selected > limit) {
+                return { detail: this.$t('sw-approval-flow.designer.reviewerLimitExceeded', { selected, limit }) };
+            }
+
+            return undefined;
         },
         policyOptions() {
             const options = this.approvalPolicies.map(({ key, type, version, labelSnippet }) => {

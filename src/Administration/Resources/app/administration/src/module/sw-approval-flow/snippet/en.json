@@ -431,6 +431,8 @@
                 "hidden": "Hidden",
                 "editable": "Editable"
             },
+            "reviewerLimit": "Up to {count} reviewer | Up to {count} reviewers",
+            "reviewerLimitExceeded": "{selected} reviewers selected. This policy allows up to {limit}.",
             "approvalPolicy": "Approval policy",
             "outcome": "End result",
             "approved": "Approved",

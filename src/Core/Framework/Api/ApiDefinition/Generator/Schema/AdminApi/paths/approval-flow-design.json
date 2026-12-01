@@ -364,6 +364,11 @@
                                 "version": {
                                     "type": "string"
                                 },
+                                "maxAssignees": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "Maximum number of distinct primary reviewers when an approval group opens."
+                                },
                                 "ordered": {
                                     "type": "boolean"
                                 },

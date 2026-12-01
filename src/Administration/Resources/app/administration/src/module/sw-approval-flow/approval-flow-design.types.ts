@@ -29,6 +29,7 @@ export interface ApprovalBusinessDescriptor {
 /** @private */
 export interface ApprovalPolicyDescriptor {
     ordered: boolean;
+    maxAssignees?: number;
     key: string;
     type: string;
     version: string;

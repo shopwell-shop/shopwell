@@ -5,6 +5,7 @@
 ### Approval policies can limit group size
 
 Implement `AssigneeLimitedApprovalPolicy::getMaxAssignees()` on a registered policy to limit the number of distinct primary reviewers.
+The design catalog includes `maxAssignees` for policy versions that declare a limit.
 Publication checks fixed users, and node entry checks the group after resolving all sources and before creating tasks.
 The shared compilation step now reports policy limit violations for custom node compilers returning `ApprovalNodeConfiguration`.
 

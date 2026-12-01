@@ -431,6 +431,8 @@
                 "hidden": "隐藏",
                 "editable": "可编辑"
             },
+            "reviewerLimit": "最多 {count} 人",
+            "reviewerLimitExceeded": "已指定 {selected} 人，当前审批方式最多允许 {limit} 人。",
             "approvalPolicy": "审批方式",
             "outcome": "结束结果",
             "approved": "通过",

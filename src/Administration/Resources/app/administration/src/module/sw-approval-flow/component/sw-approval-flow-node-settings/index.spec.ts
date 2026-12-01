@@ -103,6 +103,61 @@ describe('approval node settings', () => {
         wrapper.unmount();
     });
 
+    /**
+     * @behavior
+     * @see src/Core/Framework/ApprovalFlow/Execution/Policy/AssigneeLimitedApprovalPolicy.php
+     * @seeException The registered policy contract owns the limit on distinct primary reviewers.
+     */
+    it('shows the selected policy version’s limit and only counts distinct fixed reviewers', async () => {
+        const type = 'example:majority';
+        const policy = { type, version: '1.0.0', key: `${type}@1.0.0`, labelSnippet: type, ordered: false };
+        const node = (version: string, userIds: string[]) => ({
+            type: 'core:approval',
+            config: {
+                policy: { kind: type, version },
+                assignees: [
+                    { kind: 'core:users', userIds },
+                    { kind: 'core:users', userIds: ['finance'] },
+                    { kind: 'core:initiator', version: '1.0.0', options: {} },
+                ],
+            },
+        });
+        const wrapper: VueWrapper = shallowMount(await wrapTestComponent('sw-approval-flow-node-settings', { sync: true }), {
+            props: {
+                node: node('1.0.0', ['finance', 'legal']),
+                businessTypes: [],
+                approvalPolicies: [policy, { ...policy, version: '2.0.0', key: `${type}@2.0.0`, maxAssignees: 2 }],
+            },
+            global: {
+                provide: {
+                    approvalDesignerService: Shopwell.Service('approvalDesignerService'),
+                    acl: { can: () => false },
+                    repositoryFactory: { create: () => ({}) },
+                },
+                stubs: {
+                    'mt-select': { name: 'mt-select', props: ['hint', 'error'], template: '<div />' },
+                    'mt-switch': true,
+                    'mt-number-field': true,
+                    'sw-approval-flow-user-picker': true,
+                },
+            },
+        });
+
+        const select = wrapper.getComponent({ name: 'mt-select' });
+        expect(select.props('hint')).toBeUndefined();
+        await wrapper.setProps({ node: node('2.0.0', ['finance', 'legal']) });
+        expect(select.props('hint')).toContain('reviewerLimit');
+        expect(select.props('error')).toBeUndefined();
+
+        await wrapper.setProps({ node: node('2.0.0', ['finance', 'legal', 'risk']) });
+        expect(select.props('error')).toHaveProperty('detail', expect.stringContaining('reviewerLimitExceeded'));
+        expect(select.props('hint')).toBeUndefined();
+        await wrapper.setProps({ node: node('1.0.0', ['finance', 'legal', 'risk']) });
+        expect(select.props('error')).toBeUndefined();
+        expect(wrapper.emitted('update:configuration')).toBeUndefined();
+        wrapper.unmount();
+    });
+
     /** @characterization */
     it('restores the saved reviewer order and keeps it when the directory returns users alphabetically', async () => {
         const plugin = { kind: 'example:team', version: '1.0.0', options: {} };

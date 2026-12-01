@@ -38,13 +38,15 @@
         />
         <mt-select
             :model-value="policyKey"
+            :hint="reviewerLimitHint"
+            :error="reviewerLimitError"
             :label="$t('sw-approval-flow.designer.approvalPolicy')"
             :options="policyOptions"
             :hide-clearable-button="true"
             :disabled="readOnly"
             @update:model-value="updatePolicy"
         />
-        <ol v-if="orderedReviewers && canReadUsers && reviewerIds.length" class="sw-approval-flow-designer__reviewer-order" :aria-label="$t('sw-approval-flow.designer.reviewerOrder')">
+        <ol v-if="selectedPolicy?.ordered && canReadUsers && reviewerIds.length" class="sw-approval-flow-designer__reviewer-order" :aria-label="$t('sw-approval-flow.designer.reviewerOrder')">
             <li v-for="(id, index) in reviewerIds" :key="id">
                 <small aria-hidden="true">{{ index + 1 }}</small>
                 <span>{{ reviewerNames[id] || $t('sw-approval-flow.designer.unnamedReviewer') }}</span>

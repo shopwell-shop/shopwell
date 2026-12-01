@@ -115,6 +115,11 @@ class ApprovalPolicyExtensionTest extends TestCase
 
     public function testTaggedPolicyLimitsKnownReviewersAtPublication(): void
     {
+        $catalog = $this->runtime->get(ApprovalDesignCatalog::class)->read();
+        $policies = array_column($catalog['approvalPolicies'], null, 'key');
+        static::assertSame(2, $policies['example:majority@1.1.0']['maxAssignees'] ?? null);
+        static::assertArrayNotHasKey('maxAssignees', $policies['example:majority@1.0.0']);
+
         $graph = $this->graph('1.1.0', ['first', 'second', 'third']);
 
         try {

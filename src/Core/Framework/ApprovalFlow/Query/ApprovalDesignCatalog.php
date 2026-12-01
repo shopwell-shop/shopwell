@@ -4,6 +4,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Query;
 
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBusinessTypeRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AssigneeLimitedApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\BatchedApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\NodeEffectType;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Registry\NodeTypeRegistry;
@@ -13,7 +14,7 @@ use Shopwell\Core\Framework\Log\Package;
  * Projects registered declarations for design tools, without asserting executor or publication availability.
  *
  * @phpstan-type NodeDescriptor array{key: string, type: string, version: string, labelSnippet: string, configurationSchema: string, configurationSchemaId: string, configurationSchemaHash: string, draftConfigurationSchema: string, outputPortsFrom?: string, ports: \stdClass, allowedEffects: list<string>}
- * @phpstan-type PolicyDescriptor array{key: string, type: string, version: string, labelSnippet: string, ordered: bool}
+ * @phpstan-type PolicyDescriptor array{key: string, type: string, version: string, labelSnippet: string, ordered: bool, maxAssignees?: positive-int}
  * @phpstan-type BusinessDescriptor array{key: string, type: string, version: string, labelSnippet: string, formSchema: string, formSchemaId: string, formSchemaHash: string, label?: string}
  *
  * @internal
@@ -91,6 +92,7 @@ class ApprovalDesignCatalog
                 'type' => $type,
                 'version' => $policy->getVersion(),
                 'ordered' => $policy instanceof BatchedApprovalPolicy,
+                ...($policy instanceof AssigneeLimitedApprovalPolicy ? ['maxAssignees' => $policy->getMaxAssignees()] : []),
                 'labelSnippet' => 'sw-approval-flow.designer.policy.' . str_replace(':', '.', $type),
             ];
         }
