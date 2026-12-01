@@ -19,7 +19,7 @@ type BranchEdit = {
     label: string;
     beforeBranchId?: string;
     destination?: ApprovalDestination;
-    review?: ApprovalDesignNode;
+    stepType?: string;
 };
 
 const COLUMN_STEP = 352;
@@ -56,7 +56,29 @@ export function conditionBranchRoutes(
     };
 }
 
-function positionReview(graph: ApprovalDesignGraph, source: ApprovalDesignNode, target?: ApprovalDesignNode) {
+/** @private */
+export function conditionBranchSteps(
+    graph: ApprovalDesignGraph,
+    nodeTypes: readonly ApprovalNodeDescriptor[],
+    designer: ApprovalDesignerService,
+) {
+    return nodeTypes.flatMap((descriptor) => {
+        const presentation = designer.getNode(descriptor.key);
+        if (!presentation?.branchConfiguration?.condition || presentation.picker?.when?.(graph) === false) {
+            return [];
+        }
+
+        const ports = Object.entries(descriptor.ports);
+        const input = ports.find(([, direction]) => direction === 'input');
+        const output = ports.find(([, direction]) => direction === 'output');
+        if (descriptor.outputPortsFrom || ports.length !== 2 || !input || !output) {
+            return [];
+        }
+        return [{ descriptor, input: input[0], output: output[0] }];
+    });
+}
+
+function positionStep(graph: ApprovalDesignGraph, source: ApprovalDesignNode, target?: ApprovalDesignNode) {
     const vertical = graph.meta.editingMode === 'oa';
     const { x, y } = source.position;
     const row = y + APPROVAL_NODE_STEP;
@@ -96,7 +118,11 @@ function positionReview(graph: ApprovalDesignGraph, source: ApprovalDesignNode, 
     return { x: column, y: neighbors.reduce((bottom, node) => Math.max(bottom, node.position.y + APPROVAL_NODE_STEP), y) };
 }
 
-function applyBranch(graph: ApprovalDesignGraph, edit: BranchEdit): ApprovalDesignGraph {
+function applyBranch(
+    graph: ApprovalDesignGraph,
+    edit: BranchEdit,
+    step?: { node: ApprovalDesignNode; input: string; output: string },
+): ApprovalDesignGraph {
     const condition = conditionNode(graph, edit.conditionId);
     if (!condition) {
         return graph;
@@ -120,12 +146,12 @@ function applyBranch(graph: ApprovalDesignGraph, edit: BranchEdit): ApprovalDesi
             extensions: {},
         });
     }
-    if (edit.review) {
-        edit.review.position = positionReview(graph, condition, target);
-        graph.nodes.push(edit.review);
-        connect(edit.review.id, 'in');
-        source = edit.review.id;
-        sourcePort = 'out';
+    if (step) {
+        step.node.position = positionStep(graph, condition, target);
+        graph.nodes.push(step.node);
+        connect(step.node.id, step.input);
+        source = step.node.id;
+        sourcePort = step.output;
     }
     if (edit.destination && target) {
         const input = target.ports.find(({ id }) => id === edit.destination?.targetPort);
@@ -168,6 +194,10 @@ export function registerConditionBranchActions(
             return document;
         },
     });
+    function findStep(graph: ApprovalDesignGraph, key: string) {
+        return conditionBranchSteps(graph, nodeTypes, designer).find(({ descriptor }) => descriptor.key === key);
+    }
+
     commands.register({
         name: APPLY_CONDITION_BRANCH,
         canExecute: ({ document }, payload) => {
@@ -178,19 +208,33 @@ export function registerConditionBranchActions(
                 !edit.label.trim() ||
                 (edit.beforeBranchId !== undefined &&
                     !(condition.config.branches as ConditionBranch[]).some(({ id }) => id === edit.beforeBranchId)) ||
-                condition.ports.some(({ id }) => id === edit.branchId) ||
-                (edit.review && document.nodes.some(({ id }) => id === edit.review?.id))
+                condition.ports.some(({ id }) => id === edit.branchId)
             ) {
                 return false;
             }
+            if (edit.stepType !== undefined && !findStep(document, edit.stepType)) {
+                return false;
+            }
+
             const { targets } = conditionBranchRoutes(document, edit, nodeTypes, designer);
             return edit.destination
                 ? targets.some(
                       ({ target, targetPort }) =>
                           edit.destination?.target === target && edit.destination.targetPort === targetPort,
                   )
-                : !!edit.review && targets.length === 0;
+                : edit.stepType !== undefined && targets.length === 0;
         },
-        execute: (document, payload) => applyBranch(document, payload as BranchEdit),
+        execute(document, payload) {
+            const edit = payload as BranchEdit;
+            if (edit.stepType === undefined) {
+                return applyBranch(document, edit);
+            }
+            const step = findStep(document, edit.stepType);
+            if (!step) {
+                return document;
+            }
+            const node = designer.createNode(step.descriptor, { x: 0, y: 0 });
+            return applyBranch(document, edit, { node, input: step.input, output: step.output });
+        },
     });
 }

@@ -34,6 +34,14 @@
             />
         </mt-radio-group-root>
         <mt-select
+            v-if="mode === 'review' && stepOptions.length > 1"
+            v-model="stepType"
+            :label="$t('sw-approval-flow.designer.nodeType')"
+            :options="stepOptions"
+            :hide-clearable-button="true"
+            required
+        />
+        <mt-select
             v-if="targets.length"
             v-model="destination"
             :label="$t(mode === 'review' ? 'sw-approval-flow.condition.afterReview' : 'sw-approval-flow.condition.destination')"

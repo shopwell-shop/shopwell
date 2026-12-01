@@ -63,7 +63,7 @@ function setup() {
 
 describe('adding a route to a conditional approval', () => {
     it('inserts and connects a separate reviewer in a single undoable edit', () => {
-        const { designer, session, gate, approval, end, routes } = setup();
+        const { session, gate, approval, end, routes } = setup();
         const before = session.getState().document;
         expect(session.runAction(ADD_CONDITION_BRANCH, { nodeId: gate.id })).toBe(true);
         const props = session.activeDialog!.props;
@@ -71,10 +71,10 @@ describe('adding a route to a conditional approval', () => {
         expect(session.getState().document).toEqual(before);
         const destination = routes(before, gate.id).continuation;
         expect(destination).toEqual({ target: end.id, targetPort: 'in' });
-        const review = designer.createNode(approval, { x: 0, y: 0 });
-        const edit = { ...props, label: 'Foreign currency', destination, review };
+        const edit = { ...props, label: 'Foreign currency', destination, stepType: approval.key };
         expect(session.execute(APPLY_CONDITION_BRANCH, edit)).toBe(true);
         const changed = session.getState().document;
+        const review = changed.nodes.find((node) => !before.nodes.some(({ id }) => id === node.id))!;
         expect(changed.connections).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({ source: gate.id, sourcePort: props.branchId, target: review.id }),
@@ -256,7 +256,7 @@ describe('adding a route to a conditional approval', () => {
             editor.execute(APPLY_CONDITION_BRANCH, {
                 ...edit,
                 destination: recommendation,
-                review: designer.createNode(approval, review.position),
+                stepType: approval.key,
             }),
         ).toBe(true);
         const changed = editor.getState().document;
@@ -344,15 +344,20 @@ describe('adding a route to a conditional approval', () => {
     });
 
     it('can start a route in an unfinished draft with no downstream nodes', () => {
-        const { designer, session, gate, approval } = setup();
+        const { designer, session, gate, approval, catalog } = setup();
         const graph = session.getState().document;
         graph.nodes = [graph.nodes.find(({ id }) => id === gate.id)!];
         graph.connections = [];
-        const draft = designer.createSession(graph, {});
-        const review = designer.createNode(approval, { x: 0, y: 0 });
-        expect(draft.execute(APPLY_CONDITION_BRANCH, { conditionId: gate.id, branchId: 'new', label: 'New', review })).toBe(
-            true,
-        );
+        const draft = designer.createSession(graph, {}, catalog.nodeTypes);
+        expect(
+            draft.execute(APPLY_CONDITION_BRANCH, {
+                conditionId: gate.id,
+                branchId: 'new',
+                label: 'New',
+                stepType: approval.key,
+            }),
+        ).toBe(true);
+        const review = draft.getState().document.nodes.find((node) => node.type === approval.type)!;
         expect(draft.getState().document.connections).toEqual([
             expect.objectContaining({ source: gate.id, target: review.id }),
         ]);
@@ -363,14 +368,17 @@ describe('removing a conditional route', () => {
     it('removes a nested route as one edit and stops where another route enters the graph', () => {
         const { designer, session, gate, review, end, approval, condition } = setup();
         const branch = { conditionId: gate.id, branchId: 'foreign' };
-        const specialist = designer.createNode(approval, review.position);
         session.execute(APPLY_CONDITION_BRANCH, {
             ...branch,
             label: 'Foreign',
             destination: { target: review.id, targetPort: 'in' },
-            review: specialist,
+            stepType: approval.key,
         });
-        const exit = session.getState().document.connections.find((edge) => edge.source === specialist.id)!;
+        const { connections } = session.getState().document;
+        const specialistId = connections.find(
+            (edge) => edge.source === gate.id && edge.sourcePort === branch.branchId,
+        )!.target;
+        const exit = connections.find((edge) => edge.source === specialistId)!;
         const nested = designer.createNode(condition, review.position);
         session.execute('approval:insert-condition', { connectionId: exit.id, node: nested, nextConnectionId: 'regular' });
         const graph = session.getState().document;
@@ -381,7 +389,7 @@ describe('removing a conditional route', () => {
         before.layout.nodes = before.nodes.map(({ id }) => ({ nodeId: id, width: 120, height: 80, collapsed: true }));
         const draft = designer.createSession(before, {});
         const { removed, retained } = branchRemovalScope(before, branch, designer);
-        expect(removed).toEqual(new Set([specialist.id, nested.id, plugin.id]));
+        expect(removed).toEqual(new Set([specialistId, nested.id, plugin.id]));
         expect(retained).toEqual(new Set([review.id]));
         draft.context.ui.openDialog(REMOVE_CONDITION_BRANCH, branch);
         draft.context.ui.closeDialog();
@@ -435,31 +443,33 @@ describe('removing a conditional route', () => {
     it('collects a join only when its incoming routes and its registered scope owner are removed', () => {
         const { designer, session, gate, review, end, approval } = setup();
         const branch = { conditionId: gate.id, branchId: 'scoped' };
-        const split = designer.createNode(approval, review.position);
         session.execute(APPLY_CONDITION_BRANCH, {
             ...branch,
             label: 'Scoped',
             destination: { target: end.id, targetPort: 'in' },
-            review: split,
+            stepType: approval.key,
         });
         const graph = session.getState().document;
+        const splitId = graph.connections.find(
+            (edge) => edge.source === gate.id && edge.sourcePort === branch.branchId,
+        )!.target;
         const join = designer.createNode(approval, review.position);
         const outside = designer.createNode(descriptor('plugin:scope', {}), review.position);
-        const exit = graph.connections.find((edge) => edge.source === split.id)!;
+        const exit = graph.connections.find((edge) => edge.source === splitId)!;
         graph.connections.push(
             { ...exit, id: 'left', target: join.id },
             { ...exit, id: 'right', sourcePort: 'right', target: join.id },
         );
         exit.source = join.id;
         graph.nodes.push(join, outside);
-        expect(branchRemovalScope(graph, branch, designer).removed).toEqual(new Set([split.id, join.id]));
+        expect(branchRemovalScope(graph, branch, designer).removed).toEqual(new Set([splitId, join.id]));
         designer.registerNode('plugin:scope@1.0.0', {
             settingsComponent: '',
             initialConfiguration: () => ({}),
             branchScope: () => ({ joinId: join.id, lanes: [] }),
         });
         expect(branchRemovalScope(graph, branch, designer)).toEqual({
-            removed: new Set([split.id]),
+            removed: new Set([splitId]),
             retained: new Set([join.id]),
         });
     });

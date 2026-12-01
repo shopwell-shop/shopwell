@@ -952,6 +952,8 @@ When updating an Elasticsearch/OpenSearch mapping references an analyzer/normali
 A serial node can register `branchConfiguration.condition` or `branchConfiguration.parallel` on its versioned `ApprovalNodePresentation`.
 When a designer inserts the corresponding split before that step, the callback receives a copy of its configuration and returns the settings for the new sibling.
 Both paths use the original node type, version and port IDs.
+The add-route dialog also offers steps registered for `condition` with one fixed input and one fixed output when their picker allows creation in the current graph.
+Choosing a step for a new route uses its `initialConfiguration`.
 
 ### Deprecated `sw-product-detail.loadLanguage()` and `languageCriteria`
 

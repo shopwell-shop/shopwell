@@ -3,7 +3,11 @@ import type { PropType } from 'vue';
 import type { CanvasEditorContext } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalDesignGraph, ApprovalNodeDescriptor } from '../../approval-flow-design.types';
 import type { ApprovalNodeView } from '../../designer/approval-designer.service';
-import { APPLY_CONDITION_BRANCH, conditionBranchRoutes } from '../../designer/approval-condition-branch';
+import {
+    APPLY_CONDITION_BRANCH,
+    conditionBranchRoutes,
+    conditionBranchSteps,
+} from '../../designer/approval-condition-branch';
 import { destinationOptions } from '../../designer/approval-connection-targets';
 import template from './sw-approval-flow-condition-branch-modal.html.twig';
 import './sw-approval-flow-condition-branch-modal.scss';
@@ -23,14 +27,25 @@ export default Shopwell.Component.wrapComponentConfig({
         nodeViews: { type: Object as PropType<Record<string, ApprovalNodeView>>, required: true },
     },
     data() {
-        return { label: '', beforeOutput: 'fallback', mode: 'review' as RouteMode, destination: null as string | null };
+        return {
+            label: '',
+            beforeOutput: 'fallback',
+            mode: 'review' as RouteMode,
+            stepType: null as string | null,
+            destination: null as string | null,
+        };
     },
     computed: {
         graph(): ApprovalDesignGraph {
             return this.context.getState().document;
         },
-        reviewType(): ApprovalNodeDescriptor | undefined {
-            return this.nodeTypes.find((descriptor) => descriptor.key === 'core:approval@1.0.0');
+        stepOptions() {
+            const steps = conditionBranchSteps(this.graph, this.nodeTypes, this.approvalDesignerService);
+            return steps.map(({ descriptor: { key, type, version, labelSnippet } }) => {
+                const label = this.$te(labelSnippet) ? this.$t(labelSnippet) : type;
+                const versioned = steps.some(({ descriptor }) => descriptor.type === type && descriptor.key !== key);
+                return { value: key, label: versioned ? `${label} · v${version}` : label };
+            });
         },
         priorityOptions() {
             const view = this.nodeViews[this.conditionId];
@@ -44,7 +59,11 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         modeOptions() {
             return [
-                { value: 'review', label: this.$t('sw-approval-flow.condition.newReview'), disabled: !this.reviewType },
+                {
+                    value: 'review',
+                    label: this.$t('sw-approval-flow.condition.newReview'),
+                    disabled: !this.stepOptions.length,
+                },
                 {
                     value: 'existing',
                     label: this.$t('sw-approval-flow.condition.linkExisting'),
@@ -64,9 +83,15 @@ export default Shopwell.Component.wrapComponentConfig({
             return destinationOptions(this.graph, this.routes.targets, this.nodeViews, this.conditionId);
         },
         canConfirm(): boolean {
+            if (!this.label.trim()) {
+                return false;
+            }
+            if (this.mode === 'existing') {
+                return !!this.selectedTarget;
+            }
             return (
-                !!this.label.trim() &&
-                (!!this.selectedTarget || (this.mode === 'review' && !!this.reviewType && !this.targets.length))
+                this.stepOptions.some(({ value }) => value === this.stepType) &&
+                (!!this.selectedTarget || !this.targets.length)
             );
         },
         selectedTarget() {
@@ -74,7 +99,10 @@ export default Shopwell.Component.wrapComponentConfig({
         },
     },
     created() {
-        this.selectMode(this.reviewType ? 'review' : 'existing');
+        if (this.stepOptions.length === 1) {
+            this.stepType = this.stepOptions[0].value;
+        }
+        this.selectMode(this.stepOptions.length ? 'review' : 'existing');
     },
     methods: {
         selectMode(mode: RouteMode): void {
@@ -94,10 +122,6 @@ export default Shopwell.Component.wrapComponentConfig({
             if (!this.canConfirm) {
                 return;
             }
-            const review =
-                this.mode === 'review' && this.reviewType
-                    ? this.approvalDesignerService.createNode(this.reviewType, { x: 0, y: 0 })
-                    : undefined;
             if (
                 this.context.commands.execute(APPLY_CONDITION_BRANCH, {
                     conditionId: this.conditionId,
@@ -105,7 +129,7 @@ export default Shopwell.Component.wrapComponentConfig({
                     label: this.label.trim(),
                     beforeBranchId: this.beforeOutput === 'fallback' ? undefined : this.beforeOutput,
                     destination: target && { target: target.target, targetPort: target.targetPort },
-                    review,
+                    stepType: this.mode === 'review' ? this.stepType : undefined,
                 })
             ) {
                 this.close();
