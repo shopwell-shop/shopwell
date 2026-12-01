@@ -323,6 +323,7 @@
             "create": "新建流程",
             "open": "流程设计",
             "save": "保存草稿",
+            "findNode": "查找节点",
             "searchNodes": "搜索节点",
             "noMatchingNodes": "未找到匹配的节点",
             "nodeGroupSteps": "流程步骤",

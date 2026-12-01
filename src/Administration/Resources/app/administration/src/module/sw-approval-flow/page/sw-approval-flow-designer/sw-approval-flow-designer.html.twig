@@ -162,7 +162,7 @@
                         v-if="canvasMenu"
                         is-opened
                         :anchor-element="canvasMenu.anchor"
-                        :floating-ui-options="{ placement: canvasMenu.kind === 'insert' ? 'right-start' : 'bottom-start' }"
+                        :floating-ui-options="{ placement: canvasMenu.kind === 'find' ? 'top-start' : (canvasMenu.kind === 'insert' ? 'right-start' : 'bottom-start') }"
                         :offset="8"
                         detached
                         @close="closeCanvasMenu()"
@@ -173,6 +173,15 @@
                             :options="pickerOptions"
                             :focus-on-mount="canvasMenu.anchor.matches(':focus-visible')"
                             @select="chooseNode"
+                            @close="closeCanvasMenu(true)"
+                        />
+                        <sw-approval-flow-node-picker
+                            v-else-if="canvasMenu.kind === 'find'"
+                            key="find"
+                            :options="nodeSearchOptions"
+                            mode="find"
+                            focus-on-mount
+                            @select="focusTarget('node', $event)"
                             @close="closeCanvasMenu(true)"
                         />
                         {% block sw_approval_flow_designer_node_actions %}
@@ -206,6 +215,17 @@
                     </mt-floating-ui>
                     {% endblock %}
                     <div class="sw-approval-flow-designer__navigation">
+                        <mt-button
+                            square
+                            size="small"
+                            variant="tertiary"
+                            :aria-label="$t('sw-approval-flow.designer.findNode')"
+                            :title="$t('sw-approval-flow.designer.findNode')"
+                            :aria-expanded="canvasMenu?.kind === 'find'"
+                            @click="openCanvasMenu({ kind: 'find', anchor: $event.currentTarget })"
+                        >
+                            <mt-icon name="regular-search" size="16px" decorative />
+                        </mt-button>
                         <mt-button
                             size="small"
                             variant="tertiary"

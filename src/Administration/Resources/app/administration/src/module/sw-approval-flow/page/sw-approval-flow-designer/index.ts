@@ -3,6 +3,7 @@ import type { RouteLocationNormalized } from 'vue-router';
 import type { HttpError } from 'src/core/factory/http-client.types';
 import { useApprovalAssigneeNames } from '../../designer/use-approval-assignee-names';
 import { useApprovalEditorSession, type ApprovalConnectionEndpoints } from '../../designer/approval-editor-session';
+import { nodeSearchOptions } from '../../designer/approval-node-search';
 import { createApprovalDesignGraph } from '../../designer/approval-design-graph';
 import { configurationDiagnostics, graphDiagnosticTarget } from '../../designer/approval-graph-diagnostic';
 import { APPROVAL_NODE_STEP } from '../../designer/approval-editing.extension';
@@ -22,6 +23,7 @@ import './sw-approval-flow-designer.scss';
 const TERMINAL_NODE_TYPES = ['core:start', 'core:end'];
 
 type CanvasMenu = { anchor: HTMLElement | SVGElement } & (
+    | { kind: 'find' }
     | { kind: 'insert'; connectionId: string | null }
     | { kind: 'node-menu'; target: { nodeId: string } }
     | { kind: 'edge-menu'; target: { connectionId: string } }
@@ -35,8 +37,6 @@ interface NodeOption extends ApprovalNodePickerOption {
 
 interface DesignerCanvas {
     focus(kind: 'node' | 'connection', id: string): void;
-    fit(): void;
-    zoom(delta: number): void;
 }
 
 /** @private */
@@ -168,6 +168,9 @@ export default Shopwell.Component.wrapComponentConfig({
         insertionOptions() {
             return this.nodeOptions.filter((option) => option.insertCommand);
         },
+        nodeSearchOptions() {
+            return this.graph && this.canvasMenu?.kind === 'find' ? nodeSearchOptions(this.graph, this.nodeViews) : [];
+        },
         pickerOptions() {
             const document = this.graph;
             if (!document || this.canvasMenu?.kind !== 'insert') {
@@ -194,7 +197,7 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         canvasActions() {
             const menu = this.canvasMenu;
-            if (!menu || menu.kind === 'insert' || !this.editorState || !this.editorSession) {
+            if (!menu || !('target' in menu) || !this.editorState || !this.editorSession) {
                 return [];
             }
 
@@ -329,17 +332,22 @@ export default Shopwell.Component.wrapComponentConfig({
                 return;
             }
 
-            if (target.kind === 'node') {
-                this.selectNode(target.id);
-                if (target.configPath) {
-                    this.settingsFocus = { path: target.configPath };
+            this.focusTarget(target.kind, target.id, target.kind === 'node' ? target.configPath : undefined);
+        },
+
+        focusTarget(kind: 'node' | 'connection', id: string, configPath?: string): void {
+            this.closeCanvasMenu(true);
+            if (kind === 'node') {
+                this.selectNode(id);
+                if (configPath) {
+                    this.settingsFocus = { path: configPath };
                 }
             } else {
-                this.selectConnection(target.id);
+                this.selectConnection(id);
             }
 
             void this.$nextTick(() => {
-                (this.$refs.canvas as DesignerCanvas | undefined)?.focus(target.kind, target.id);
+                (this.$refs.canvas as DesignerCanvas | undefined)?.focus(kind, id);
             });
         },
 
@@ -409,7 +417,7 @@ export default Shopwell.Component.wrapComponentConfig({
             this.canvasMenu = menu;
             menu.anchor.setAttribute('aria-expanded', 'true');
             menu.anchor.toggleAttribute('data-menu-open', true);
-            if (menu.kind !== 'insert') {
+            if ('target' in menu) {
                 void this.$nextTick(() => {
                     const content = this.$refs.canvasMenuContent as HTMLElement | undefined;
                     content?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
@@ -431,7 +439,7 @@ export default Shopwell.Component.wrapComponentConfig({
         },
 
         runCanvasAction(name: string): void {
-            if (!this.canvasMenu || this.canvasMenu.kind === 'insert') {
+            if (!this.canvasMenu || !('target' in this.canvasMenu)) {
                 return;
             }
 

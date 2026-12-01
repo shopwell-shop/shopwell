@@ -13,6 +13,7 @@ component sw-approval-flow-node-picker  private  ts  [private]
 
 props
   focusOnMount?: boolean  default=false  [private]
+  mode?: 'insert' | 'find'  default='insert'  [private]
   options: ApprovalNodePickerOption[]  [private]
 
 emits
@@ -24,8 +25,12 @@ data
 
 computed
   groups: any  [private]
+  heading: string  [private]
   showGroupHeadings: boolean  [private]
   showSearch: boolean  [private]
+
+methods
+  selectFirstMatch(event: KeyboardEvent): void  [private]
 
 blocks
   sw_approval_flow_node_picker  [private]

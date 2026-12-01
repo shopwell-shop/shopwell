@@ -2,10 +2,11 @@
 <section
     ref="panel"
     class="sw-approval-flow-node-picker"
-    :aria-label="$t('sw-approval-flow.designer.addNode')"
+    :class="{ 'sw-approval-flow-node-picker--find': mode === 'find' }"
+    :aria-label="heading"
 >
     <header class="sw-approval-flow-node-picker__header">
-        <h3>{{ $t('sw-approval-flow.designer.addNode') }}</h3>
+        <h3>{{ heading }}</h3>
         <mt-button
             square
             variant="tertiary"
@@ -31,6 +32,7 @@
             :placeholder="$t('sw-approval-flow.designer.searchNodes')"
             size="small"
             @keydown.esc.prevent.stop="$emit('close')"
+            @keydown.enter="selectFirstMatch"
         />
     </div>
 
@@ -47,7 +49,7 @@
             :key="group.snippet"
             class="sw-approval-flow-node-picker__group"
         >
-            <h4 v-if="showGroupHeadings">
+            <h4 v-if="group.snippet && showGroupHeadings">
                 {{ $t(group.snippet) }}
             </h4>
             <div class="sw-approval-flow-node-picker__grid">
@@ -68,7 +70,10 @@
                             decorative
                         />
                     </span>
-                    <span>{{ option.label }}</span>
+                    <span>
+                        {{ option.label }}
+                        <small v-if="option.description" class="sw-approval-flow-node-picker__description">{{ option.description }}</small>
+                    </span>
                 </mt-button>
             </div>
         </div>

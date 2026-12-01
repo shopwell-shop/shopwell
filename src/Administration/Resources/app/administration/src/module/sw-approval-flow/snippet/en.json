@@ -323,6 +323,7 @@
             "create": "Create flow",
             "open": "Design flow",
             "save": "Save draft",
+            "findNode": "Find node",
             "searchNodes": "Search nodes",
             "noMatchingNodes": "No matching nodes",
             "nodeGroupSteps": "Steps",

@@ -16,9 +16,9 @@ const condition: ApprovalNodePickerOption = {
     groupSnippet: 'test.branches',
 };
 
-async function createWrapper(options: ApprovalNodePickerOption[]) {
+async function createWrapper(options: ApprovalNodePickerOption[], mode: 'insert' | 'find' = 'insert') {
     return shallowMount(await wrapTestComponent('sw-approval-flow-node-picker', { sync: true }), {
-        props: { options },
+        props: { options, mode },
         global: {
             stubs: {
                 'mt-button': { template: '<button><slot /></button>' },
@@ -40,6 +40,19 @@ describe('approval flow node picker', () => {
         expect(wrapper.find('h4').exists()).toBe(false);
         await wrapper.get('[data-node-option="core:approval"]').trigger('click');
 
+        expect(wrapper.emitted('select')).toEqual([['core:approval']]);
+        wrapper.unmount();
+    });
+
+    it('keeps IME confirmation in the input and consumes Enter when selecting a search result', async () => {
+        const wrapper = await createWrapper([approval], 'find');
+        const search = wrapper.get('input');
+        await search.trigger('keydown.enter', { isComposing: true });
+        expect(wrapper.emitted('select')).toBeUndefined();
+
+        const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        search.element.dispatchEvent(enter);
+        expect(enter.defaultPrevented).toBe(true);
         expect(wrapper.emitted('select')).toEqual([['core:approval']]);
         wrapper.unmount();
     });

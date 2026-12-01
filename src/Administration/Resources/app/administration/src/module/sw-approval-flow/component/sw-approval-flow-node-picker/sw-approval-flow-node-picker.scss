@@ -56,6 +56,10 @@
         gap: var(--scale-size-8);
     }
 
+    &--find &__grid {
+        grid-template-columns: 1fr;
+    }
+
     &__option.mt-button {
         justify-content: flex-start;
         gap: var(--scale-size-8);
@@ -84,6 +88,13 @@
         border-radius: var(--border-radius-s);
         background: var(--color-background-brand-subtle);
         color: var(--color-interaction-primary-default);
+    }
+
+    &__description {
+        display: block;
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-2xs);
+        font-weight: var(--font-weight-regular);
     }
 
     &__empty {
