@@ -349,6 +349,14 @@
         "designer": {
             "nodeName": "Node name",
             "timeoutMinutes": "Approval time limit (minutes)",
+            "timeoutAction": "When overdue",
+            "timeoutSummary": "When overdue: {action}",
+            "timeoutPolicyUnavailable": "{type} (unavailable)",
+            "timeoutPolicy": {
+                "core": {
+                    "notify": "Notify the reviewer"
+                }
+            },
             "timeoutHelp": "Use 0 for no limit.",
             "subflowRelease": "Published version",
             "selectSubflowRelease": "Select a published version",

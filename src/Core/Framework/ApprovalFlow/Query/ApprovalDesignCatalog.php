@@ -6,9 +6,11 @@ use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBusinessTypeRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AssigneeLimitedApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\BatchedApprovalPolicy;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\NodeEffectType;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Registry\NodeTypeRegistry;
 use Shopwell\Core\Framework\Log\Package;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 
 /**
  * Projects registered declarations for design tools, without asserting executor or publication availability.
@@ -22,16 +24,20 @@ use Shopwell\Core\Framework\Log\Package;
 #[Package('framework')]
 class ApprovalDesignCatalog
 {
+    /**
+     * @param ServiceLocator<ApprovalTimeoutPolicy> $timeoutPolicies
+     */
     public function __construct(
         private readonly NodeTypeRegistry $nodes,
         private readonly ApprovalBusinessTypeRegistry $businessTypes,
         private readonly ApprovalPolicyRegistry $policies,
+        private readonly ServiceLocator $timeoutPolicies,
         private readonly string $graphSchema,
     ) {
     }
 
     /**
-     * @return array{graphSchema: string, nodeTypes: list<NodeDescriptor>, businessTypes: list<BusinessDescriptor>, approvalPolicies: list<PolicyDescriptor>}
+     * @return array{graphSchema: string, nodeTypes: list<NodeDescriptor>, businessTypes: list<BusinessDescriptor>, approvalPolicies: list<PolicyDescriptor>, timeoutPolicies: list<array{type: string, labelSnippet: string}>}
      */
     public function read(): array
     {
@@ -74,7 +80,22 @@ class ApprovalDesignCatalog
             'nodeTypes' => $nodes,
             'businessTypes' => $businesses,
             'approvalPolicies' => $this->approvalPolicies(),
+            'timeoutPolicies' => $this->timeoutPolicyOptions(),
         ];
+    }
+
+    /**
+     * @return list<array{type: string, labelSnippet: string}>
+     */
+    private function timeoutPolicyOptions(): array
+    {
+        $types = array_keys($this->timeoutPolicies->getProvidedServices());
+        sort($types);
+
+        return array_map(static fn (string $type): array => [
+            'type' => $type,
+            'labelSnippet' => 'sw-approval-flow.designer.timeoutPolicy.' . str_replace(':', '.', $type),
+        ], $types);
     }
 
     /**

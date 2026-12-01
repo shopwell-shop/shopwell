@@ -349,6 +349,14 @@
         "designer": {
             "nodeName": "节点名称",
             "timeoutMinutes": "审批时限（分钟）",
+            "timeoutAction": "超时后",
+            "timeoutSummary": "超时后：{action}",
+            "timeoutPolicyUnavailable": "{type}（不可用）",
+            "timeoutPolicy": {
+                "core": {
+                    "notify": "通知审批人"
+                }
+            },
             "timeoutHelp": "填 0 表示不限时。",
             "subflowRelease": "发布版本",
             "selectSubflowRelease": "选择发布版本",

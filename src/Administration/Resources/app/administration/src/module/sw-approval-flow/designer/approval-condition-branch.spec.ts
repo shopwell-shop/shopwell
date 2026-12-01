@@ -39,6 +39,7 @@ function setup() {
     const catalog = {
         graphSchema: '{}',
         approvalPolicies: [],
+        timeoutPolicies: [],
         businessTypes: [],
         nodeTypes: [
             descriptor('core:start', { out: 'output' }),

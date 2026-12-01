@@ -245,7 +245,7 @@ Register the corresponding tab with `Shopwell.Service('approvalInboxViews').regi
 | --- | --- | --- |
 | Conditional and parallel branches | Versioned nodes register compilers, executors and topology validators. In the designer, serial steps opt into sibling creation per branch kind through `branchConfiguration`. The add-route dialog creates a fresh step of a selected eligible type. | — |
 | Assignees and voting | Fixed users and dynamic sources resolve through the same versioned registry. Versioned voting policies can declare an upper bound on distinct primary assignees through `AssigneeLimitedApprovalPolicy`. | — |
-| Task deadlines | The runtime schedules deadlines and invokes a tagged timeout policy. | The settings panel defaults to `core:notify`. A policy catalogue could let another registered policy supply its label and settings. |
+| Task deadlines | The runtime schedules deadlines and invokes a tagged timeout policy. | The settings panel lists registered timeout policies and defaults to `core:notify`. |
 | Return, transfer and additional review | Each operation has admission rules, a command receipt and recorded history. | The task menu lists the actions explicitly. Action contributions could supply the menu and dialog while commands continue to enforce ownership and valid targets. |
 | Publication | The compiler freezes versions and artifacts. | `NodePlanCompiler` recognizes approval and subflow configuration classes to collect their dependencies. A new kind of dependency would benefit from an explicit configuration contract. |
 
@@ -498,7 +498,9 @@ The built-in policy sends one private notification to the current assignee throu
 Only pending tasks in running instances are eligible.
 
 Register an `ApprovalTimeoutPolicy` service with the `approval_flow.timeout_policy` tag and a unique, namespaced `type` attribute.
-Set the node's `timeout.policy` to that type to use it.
+The design catalog exposes its type and label snippet in `timeoutPolicies`.
+For a policy named `example:reminder`, provide the Administration snippet `sw-approval-flow.designer.timeoutPolicy.example.reminder` to label the option.
+Selecting it stores the type in the node’s `timeout.policy`.
 The handler receives an `OverdueApprovalTask` under the instance lock, in the same database transaction as the timeout marker.
 Keep handler writes in that transaction.
 An external delivery should be written to an outbox so it can be retried independently.

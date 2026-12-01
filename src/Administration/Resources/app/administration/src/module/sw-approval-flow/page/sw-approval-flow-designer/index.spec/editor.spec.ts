@@ -96,6 +96,67 @@ describe('approval flow designer', () => {
         expect(saved.nodes[1].config.policy).toEqual({ kind: type, version: '2.0.0', reject: 'veto' });
     });
 
+    /**
+     * @behavior
+     * @see src/Core/Framework/ApprovalFlow/docs/public-surface.md
+     * @seeException The approval task time limits contract defines how the designer stores a registered type.
+     */
+    it('saves the selected timeout policy and retains it if the extension is later removed', async () => {
+        const core = { type: 'core:notify', labelSnippet: 'notify' };
+        const extension = { type: 'example:reminder', labelSnippet: 'reminder' };
+        const approval = { ...subflow, type: 'core:approval', key: 'core:approval@1.0.0' };
+        const settings = await wrapTestComponent('sw-approval-flow-node-settings', { sync: true });
+        const stubs = {
+            'sw-approval-flow-node-settings': settings,
+            'mt-select': {
+                props: [
+                    'label',
+                    'modelValue',
+                    'options',
+                    'disabled',
+                ],
+                template: `<select :aria-label="label" :value="modelValue" :disabled="disabled" @change="$emit('update:modelValue', $event.target.value)">
+                    <option v-for="option in options" :value="option.value" :disabled="option.disabled">{{ option.label }}</option>
+                </select>`,
+            },
+            'mt-number-field': {
+                props: ['modelValue', 'hint'],
+                template: `<label>{{ hint }}<input type="number" :value="modelValue" @input="$emit('update:modelValue', $event.target.valueAsNumber)"></label>`,
+            },
+        };
+        const { wrapper, saveDraft } = await createWrapper(true, connectedGraph(), [approval], undefined, {
+            timeoutPolicies: [core, extension],
+            stubs,
+        });
+        saveDraft.mockResolvedValue({ definitionId, revision: 4, graphJson: '', diagnostics: [] });
+        const selector = 'select[aria-label="sw-approval-flow.designer.timeoutAction"]';
+        await wrapper.get('.select-approval').trigger('click');
+        expect(wrapper.find(selector).exists()).toBe(false);
+        await wrapper.get('input[type="number"]').setValue(15);
+        expect(wrapper.get<HTMLSelectElement>(selector).element.value).toBe(core.type);
+        await wrapper.get(selector).setValue(extension.type);
+        await buttonWithLabel(wrapper, 'save').trigger('click');
+        await flushPromises();
+        const saved = JSON.parse(saveDraft.mock.calls[0][2]) as ApprovalDesignGraph;
+        expect(saved.nodes[1].config.timeout).toEqual({ minutes: 15, policy: extension.type });
+        wrapper.unmount();
+
+        const { wrapper: reopened } = await createWrapper(true, saved, [approval], undefined, {
+            timeoutPolicies: [core],
+            stubs,
+        });
+        await reopened.get('.select-approval').trigger('click');
+        const select = reopened.get<HTMLSelectElement>(selector);
+        expect(select.element.value).toBe(extension.type);
+        expect(select.get('option:checked').attributes('disabled')).toBeDefined();
+        await select.setValue(core.type);
+        expect(reopened.find(selector).exists()).toBe(false);
+        expect(reopened.text()).toContain('sw-approval-flow.designer.timeoutSummary');
+        await reopened.get('input[type="number"]').setValue(0);
+        expect(reopened.text()).not.toContain('sw-approval-flow.designer.timeoutSummary');
+        reopened.unmount();
+    });
+
     it('saves node names through the editor and restores the default title when cleared', async () => {
         const { wrapper, saveDraft } = await createWrapper(true, connectedGraph(), [], approvalNodeNameExtension);
         saveDraft.mockResolvedValue({ definitionId, revision: 4, graphJson: '', diagnostics: [] });

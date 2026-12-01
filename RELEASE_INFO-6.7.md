@@ -2,6 +2,11 @@
 
 ## Core
 
+### Registered timeout policies in the approval designer
+
+The design catalog now exposes registered timeout handlers in `timeoutPolicies`.
+Provide a snippet such as `sw-approval-flow.designer.timeoutPolicy.example.reminder` for the handler tagged with `type: example:reminder`.
+
 ### Approval policies can limit group size
 
 Implement `AssigneeLimitedApprovalPolicy::getMaxAssignees()` on a registered policy to limit the number of distinct primary reviewers.

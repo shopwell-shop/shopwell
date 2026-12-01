@@ -325,7 +325,8 @@
                     "graphSchema",
                     "nodeTypes",
                     "businessTypes",
-                    "approvalPolicies"
+                    "approvalPolicies",
+                    "timeoutPolicies"
                 ],
                 "properties": {
                     "graphSchema": {
@@ -341,6 +342,17 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/ApprovalDesignBusinessType"
+                        }
+                    },
+                    "timeoutPolicies": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["type", "labelSnippet"],
+                            "properties": {
+                                "type": { "type": "string" },
+                                "labelSnippet": { "type": "string" }
+                            }
                         }
                     },
                     "approvalPolicies": {

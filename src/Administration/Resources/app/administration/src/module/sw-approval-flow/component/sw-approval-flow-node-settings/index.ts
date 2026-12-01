@@ -5,6 +5,7 @@ import type Repository from 'src/core/data/repository.data';
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
 import type {
     ApprovalBusinessDescriptor,
+    ApprovalDesignCatalog,
     ApprovalJsonValue,
     ApprovalPolicyDescriptor,
 } from '../../approval-flow-design.types';
@@ -31,6 +32,7 @@ export default Shopwell.Component.wrapComponentConfig({
         businessTypes: { type: Array as PropType<ApprovalBusinessDescriptor[]>, required: true },
         reviewerNames: { type: Object as PropType<Record<string, string>>, default: () => ({}) },
         approvalPolicies: { type: Array as PropType<ApprovalPolicyDescriptor[]>, default: () => [] },
+        timeoutPolicies: { type: Array as PropType<ApprovalDesignCatalog['timeoutPolicies']>, default: () => [] },
         readOnly: { type: Boolean, default: false },
     },
     emits: ['update:configuration', 'select-business'],
@@ -61,6 +63,32 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         timeout(): ApprovalTimeout | undefined {
             return this.node.config.timeout as ApprovalTimeout | undefined;
+        },
+        timeoutPolicyOptions(): { value: string; label: string; disabled?: boolean }[] {
+            const options = this.timeoutPolicies.map(({ type, labelSnippet }) => ({
+                value: type,
+                label: this.$te(labelSnippet) ? this.$t(labelSnippet) : type,
+            }));
+            const saved = this.timeout?.policy;
+            if (saved && !options.some(({ value }) => value === saved)) {
+                return [
+                    ...options,
+                    {
+                        value: saved,
+                        label: this.$t('sw-approval-flow.designer.timeoutPolicyUnavailable', { type: saved }),
+                        disabled: true,
+                    },
+                ];
+            }
+
+            return options;
+        },
+        timeoutHint(): string | undefined {
+            if (this.timeout && this.timeoutPolicyOptions.length === 1) {
+                return this.$t('sw-approval-flow.designer.timeoutSummary', { action: this.timeoutPolicyOptions[0].label });
+            }
+
+            return undefined;
         },
         policyKey(): string {
             const policy = this.node.config.policy as { kind: string; version?: string } | undefined;

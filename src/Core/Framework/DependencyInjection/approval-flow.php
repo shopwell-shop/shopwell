@@ -145,7 +145,10 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $graphSchemaFile = __DIR__ . '/../ApprovalFlow/Resources/schema/graph/1.0.0/approval-graph.schema.json';
     $builder->addResource(new FileResource($graphSchemaFile));
     $graphSchema = $filesystem->readFile($graphSchemaFile);
-    $services->set(ApprovalDesignCatalog::class)->args([service(NodeTypeRegistry::class), service(ApprovalBusinessTypeRegistry::class), service(ApprovalPolicyRegistry::class), $graphSchema]);
+    $timeoutPolicies = tagged_locator('approval_flow.timeout_policy', 'type');
+    $services->set(ApprovalDesignCatalog::class)->args([
+        service(NodeTypeRegistry::class), service(ApprovalBusinessTypeRegistry::class), service(ApprovalPolicyRegistry::class), $timeoutPolicies, $graphSchema,
+    ]);
     $services->set(ApprovalFormReader::class);
     $services->set(ApprovalDiagramReader::class)->args([service(NodeTypeRegistry::class)]);
     $services->set(ApprovalRequestQuery::class)->args([
@@ -182,7 +185,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
             service(Connection::class),
             service('approval_flow_task.repository'),
             service(ApprovalInstanceWriteGuard::class),
-            tagged_locator('approval_flow.timeout_policy', 'type'),
+            $timeoutPolicies,
             service(ClockInterface::class),
             service('logger'),
         ]);
@@ -403,7 +406,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $services->set(GraphPlanCompiler::class)
         ->args([service(GraphPublicationPreflight::class), service(GraphJsonDecoder::class)]);
     $services->set(CoreNodeCompiler::class)
-        ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class), tagged_locator('approval_flow.timeout_policy', 'type'), $assigneeSources])
+        ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class), $timeoutPolicies, $assigneeSources])
         ->tag('approval_flow.node_compiler');
     foreach ([ConditionScalar::class, ConditionChoice::class, ConditionChoiceSet::class, ConditionColumnSum::class, ConditionDate::class, ConditionPresence::class] as $operator) {
         $services->set($operator)->tag('approval_flow.condition_operator');

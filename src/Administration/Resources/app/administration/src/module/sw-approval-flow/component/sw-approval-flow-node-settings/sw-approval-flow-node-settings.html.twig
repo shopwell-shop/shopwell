@@ -83,11 +83,21 @@
             :model-value="timeout?.minutes ?? 0"
             :label="$t('sw-approval-flow.designer.timeoutMinutes')"
             :help-text="$t('sw-approval-flow.designer.timeoutHelp')"
+            :hint="timeoutHint"
             number-type="int"
             :min="0"
             :max="525600"
             :disabled="readOnly"
             @update:model-value="updateTimeout"
+        />
+        <mt-select
+            v-if="timeout && timeoutPolicyOptions.length > 1"
+            :model-value="timeout.policy"
+            :label="$t('sw-approval-flow.designer.timeoutAction')"
+            :options="timeoutPolicyOptions"
+            :hide-clearable-button="true"
+            :disabled="readOnly"
+            @update:model-value="update('timeout', { minutes: timeout.minutes, policy: $event })"
         />
         {% endblock %}
     </template>

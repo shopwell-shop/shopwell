@@ -107,7 +107,7 @@ describe('payment transfer amount approval editor', () => {
         const manager = document.nodes[4];
         const views = designer.nodeViews(
             document,
-            { nodeTypes: [], businessTypes: [], approvalPolicies: [], graphSchema: '' },
+            { nodeTypes: [], businessTypes: [], approvalPolicies: [], timeoutPolicies: [], graphSchema: '' },
             {},
             (key) => key,
         );

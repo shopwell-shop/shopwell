@@ -23,6 +23,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\OverdueApprovalTask;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Copy\ApprovalCopyDelivery;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Copy\CopyNodeConfiguration;
+use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDesignCatalog;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestView;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
@@ -715,12 +716,19 @@ class PaymentTransferApprovalExecutionTest extends TestCase
             static function (ContainerBuilder $container): void {
                 $container->register('test.approval_timeout_policy', ApprovalTimeoutPolicy::class)->setSynthetic(true)->setPublic(true)
                     ->addTag('approval_flow.timeout_policy', ['type' => 'example:reminder']);
+                $container->getDefinition(ApprovalDesignCatalog::class)->setPublic(true);
                 $container->getDefinition(ApprovalTaskTimeoutRunner::class)->setPublic(true);
             },
         );
+        $catalog = $this->runtime->get(ApprovalDesignCatalog::class)->read();
+        $options = array_column($catalog['timeoutPolicies'], null, 'type');
+        $selected = $options['example:reminder'];
+        static::assertSame('sw-approval-flow.designer.timeoutPolicy.example.reminder', $selected['labelSnippet']);
+        static::assertArrayHasKey('core:notify', $options);
+
         $this->runtime->set('test.approval_timeout_policy', $policy);
         $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(GraphFixture::json()));
-        $graph->nodes[1]->config->timeout = ['minutes' => 5, 'policy' => 'example:reminder'];
+        $graph->nodes[1]->config->timeout = ['minutes' => 5, 'policy' => $selected['type']];
         $this->submitTransfer(json_encode($graph, \JSON_THROW_ON_ERROR), 1);
         $this->connection->update('approval_flow_task', ['due_at' => '2020-01-01 00:00:00.000'], [
             'id' => Uuid::fromHexToBytes($this->pendingReview()['taskId']),

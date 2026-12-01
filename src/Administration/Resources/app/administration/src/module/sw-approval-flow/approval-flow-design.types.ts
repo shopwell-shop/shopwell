@@ -39,6 +39,7 @@ export interface ApprovalPolicyDescriptor {
 /** @private */
 export interface ApprovalDesignCatalog {
     approvalPolicies: ApprovalPolicyDescriptor[];
+    timeoutPolicies: { type: string; labelSnippet: string }[];
     graphSchema: string;
     nodeTypes: ApprovalNodeDescriptor[];
     businessTypes: ApprovalBusinessDescriptor[];

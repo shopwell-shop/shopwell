@@ -6,6 +6,7 @@ import type { ApprovalNodePresentation } from '../../../designer/approval-design
 import ApprovalDesignerService from '../../../designer/approval-designer.service';
 import type {
     ApprovalBusinessDescriptor,
+    ApprovalDesignCatalog,
     ApprovalDesignDraft,
     ApprovalDesignGraph,
     ApprovalNodeDescriptor,
@@ -98,6 +99,7 @@ export async function createWrapper(
         nodeId,
         businessTypes = [],
         approvalPolicies = [],
+        timeoutPolicies = [],
         stubs = {},
     }: {
         designer?: ApprovalDesignerService;
@@ -106,6 +108,7 @@ export async function createWrapper(
         nodeId?: string;
         businessTypes?: ApprovalBusinessDescriptor[];
         approvalPolicies?: ApprovalPolicyDescriptor[];
+        timeoutPolicies?: ApprovalDesignCatalog['timeoutPolicies'];
         stubs?: Record<string, object | boolean>;
     } = {},
 ) {
@@ -138,7 +141,7 @@ export async function createWrapper(
                 },
                 approvalDesignerService: designer,
                 approvalFlowDesignApiService: {
-                    catalog: jest.fn().mockResolvedValue({ nodeTypes, businessTypes, approvalPolicies }),
+                    catalog: jest.fn().mockResolvedValue({ nodeTypes, businessTypes, approvalPolicies, timeoutPolicies }),
                     saveDraft,
                     diagnose: jest.fn().mockResolvedValue(diagnostics),
                 },

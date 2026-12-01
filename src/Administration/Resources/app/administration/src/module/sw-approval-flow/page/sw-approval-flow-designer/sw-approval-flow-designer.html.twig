@@ -311,6 +311,7 @@
                             :node="selectedNode"
                             :business-types="catalog?.businessTypes ?? []"
                             :approval-policies="catalog?.approvalPolicies ?? []"
+                            :timeout-policies="catalog?.timeoutPolicies ?? []"
                             :business-type="businessType"
                             :form-schema-ref="graph?.meta.formSchemaRef"
                             :reviewer-names="selectedNode.type === 'core:approval' ? assigneeNames.users : undefined"
