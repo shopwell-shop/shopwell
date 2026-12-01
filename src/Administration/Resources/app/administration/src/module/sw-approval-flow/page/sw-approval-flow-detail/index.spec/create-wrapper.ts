@@ -114,6 +114,9 @@ export async function createWrapper(
                 },
                 'sw-card-view': { template: '<div><slot/></div>' },
                 'mt-card': { props: ['title'], template: '<section><h3>{{ title }}</h3><slot/></section>' },
+                'i18n-t': {
+                    template: '<span><slot name="actor"/><slot name="node"/><slot name="action"/><slot name="step"/></span>',
+                },
                 'mt-link': { template: '<button><slot/></button>' },
                 'router-link': { props: ['to'], template: '<a :data-route="to.name"><slot/></a>' },
                 'sw-approval-flow-progress': await wrapTestComponent('sw-approval-flow-progress', { sync: true }),

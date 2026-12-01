@@ -100,6 +100,7 @@ describe('approval detail', () => {
         expect(entries[0].text()).toContain('Reviewed the amount.');
         expect(entries[1].text()).toContain('Alice');
         expect(entries[1].text()).toContain('Wrong account');
+        expect(entries[1].find('button').exists()).toBe(false);
     });
 
     it('opens the transfer dialog for the selected parallel task', async () => {
@@ -272,6 +273,83 @@ describe('approval detail', () => {
             'Reviewed the amount.',
             'Check the payee.',
         ]);
+    });
+
+    /** @characterization */
+    it('locates both ends of a return in the recorded subflow even when the main flow has the same node IDs', async () => {
+        const diagram = detail.diagrams[0];
+        const review = diagram.nodes[0];
+        const execution = detail.executions[0];
+        const { wrapper, focusCanvas } = await createWrapper(
+            jest.fn().mockResolvedValue({
+                ...detail,
+                diagrams: [
+                    diagram,
+                    {
+                        ...diagram,
+                        id: 'subflow',
+                        nodes: [
+                            { ...review, name: 'Department approval' },
+                            { ...review, id: 'finance', name: 'Finance review' },
+                        ],
+                    },
+                ],
+                executions: [
+                    execution,
+                    { ...execution, id: 'department-review', diagramId: 'subflow', sequence: 3 },
+                    { ...execution, id: 'finance-review', diagramId: 'subflow', nodeId: 'finance', sequence: 4 },
+                ],
+                tasks: [...detail.tasks, { ...detail.tasks[0], id: 'returned-task', executionId: 'finance-review' }],
+                returns: [
+                    {
+                        taskId: 'returned-task',
+                        targetExecutionId: 'department-review',
+                        reason: 'Verify the account',
+                        aggregateVersion: 4,
+                        returnedAt: detail.request.createdAt,
+                    },
+                ],
+            }),
+        );
+
+        const [opinion, returned] = wrapper.findAll('.sw-approval-flow-detail__decisions li');
+        expect(opinion.get('button').text()).toBe('sw-approval-flow.detail.step');
+        const [from, to] = returned.findAll('button');
+        expect([from.text(), to.text()]).toEqual(['Finance review', 'Department approval']);
+        await from.trigger('click');
+        const canvas = wrapper.getComponent({ name: 'sw-approval-flow-canvas' });
+        expect(canvas.props('document')).toMatchObject({ id: 'subflow' });
+        expect(focusCanvas).toHaveBeenLastCalledWith('node', 'finance');
+        await to.trigger('click');
+        expect(canvas.props('selectedId')).toBe('review');
+        expect(focusCanvas).toHaveBeenLastCalledWith('node', 'review');
+        await opinion.get('button').trigger('click');
+        expect(wrapper.getComponent({ name: 'sw-approval-flow-canvas' }).props('document')).toMatchObject({
+            id: diagram.id,
+        });
+    });
+
+    /** @characterization */
+    it.each(['transfer', 'before', 'after'])('keeps the source node on a %s assignment record', async (action) => {
+        const diagram = detail.diagrams[0];
+        const event = { taskId: 'task', reason: '', aggregateVersion: 4 };
+        const { wrapper } = await createWrapper(
+            jest.fn().mockResolvedValue({
+                ...detail,
+                diagrams: [{ ...diagram, nodes: [{ ...diagram.nodes[0], name: 'Finance review' }] }],
+                tasks: [...detail.tasks, { ...detail.tasks[0], id: 'assigned', assigneeId: 'author' }],
+                decisions: [],
+                transfers: action === 'transfer' ? [{ ...event, replacementTaskId: 'assigned', transferredAt: null }] : [],
+                addSigns:
+                    action === 'transfer' ? [] : [{ ...event, addedTaskId: 'assigned', position: action, addedAt: null }],
+            }),
+        );
+
+        const row = wrapper.get('.sw-approval-flow-detail__decisions li');
+        expect(row.get('strong').text()).toBe('Li');
+        expect(row.get('button').text()).toBe('Finance review');
+        await row.get('button').trigger('click');
+        expect(wrapper.getComponent({ name: 'sw-approval-flow-canvas' }).props('selectedId')).toBe('review');
     });
 
     it('shows the approval opinion and the follow-up assignment from the same command', async () => {

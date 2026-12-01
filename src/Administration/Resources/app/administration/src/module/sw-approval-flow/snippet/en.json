@@ -153,6 +153,12 @@
             "back": "Back to approvals",
             "summary": "Request information",
             "form": "Submitted form",
+            "opinions": {
+                "approved": "Approved the request",
+                "rejected": "Rejected the request"
+            },
+            "historyAtNode": "{actor} · {node} · {action}",
+            "historyAction": "{actor} · {action}",
             "locateTask": "Show {name} in the flow diagram",
             "flowVersion": "Flow version v{revision}",
             "progress": "Process progress",

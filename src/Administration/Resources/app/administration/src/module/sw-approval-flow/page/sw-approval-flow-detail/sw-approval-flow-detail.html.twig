@@ -243,7 +243,39 @@
                             v-for="entry in history"
                             :key="entry.key"
                         >
-                            <div><strong>{{ personName(entry.assigneeId) }}</strong> · {{ entry.label }}<time :datetime="entry.recordedAt">{{ date(entry.recordedAt) }}</time></div>
+                            <div class="sw-approval-flow-detail__history-heading">
+                                <i18n-t
+                                    :keypath="entry.node ? 'sw-approval-flow.detail.historyAtNode' : 'sw-approval-flow.detail.historyAction'"
+                                    tag="span"
+                                >
+                                    <template #actor><strong>{{ personName(entry.assigneeId) }}</strong></template>
+                                    <template #node>
+                                        <mt-link
+                                            v-if="entry.node"
+                                            as="button"
+                                            :aria-label="$t('sw-approval-flow.detail.locateTask', { name: entry.node.label })"
+                                            @click="$refs.progress?.focusNode(entry.node.diagramId, entry.node.nodeId)"
+                                        >
+                                            {{ entry.node.label }}
+                                        </mt-link>
+                                    </template>
+                                    <template #action>
+                                        <i18n-t v-if="entry.target" keypath="sw-approval-flow.detail.returnedTo">
+                                            <template #step>
+                                                <mt-link
+                                                    as="button"
+                                                    :aria-label="$t('sw-approval-flow.detail.locateTask', { name: entry.target.label })"
+                                                    @click="$refs.progress?.focusNode(entry.target.diagramId, entry.target.nodeId)"
+                                                >
+                                                    {{ entry.target.label }}
+                                                </mt-link>
+                                            </template>
+                                        </i18n-t>
+                                        <template v-else>{{ entry.label }}</template>
+                                    </template>
+                                </i18n-t>
+                                <time v-if="entry.recordedAt" :datetime="entry.recordedAt">{{ date(entry.recordedAt) }}</time>
+                            </div>
                             <p v-if="entry.reason !== null">
                                 {{ entry.reason || $t('sw-approval-flow.detail.noComment') }}
                             </p>

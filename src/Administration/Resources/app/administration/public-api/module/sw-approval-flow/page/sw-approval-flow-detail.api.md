@@ -39,7 +39,7 @@ computed
   canRemind: boolean  [private]
   formRows: any  [private]
   formSections: any  [private]
-  history: any  [private]
+  history: HistoryEntry[]  [private]
   steps: any  [private]
 
 methods

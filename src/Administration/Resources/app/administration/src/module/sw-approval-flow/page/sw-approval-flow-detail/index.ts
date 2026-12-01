@@ -15,6 +15,19 @@ type TaskActionTarget = {
 
 type FormRow = { path: string; value: FormValue; component?: string };
 
+type HistoryNode = { diagramId: string; nodeId: string; label: string };
+
+type HistoryEntry = {
+    key: string;
+    assigneeId?: string;
+    label: string;
+    node?: HistoryNode;
+    target?: HistoryNode;
+    reason: string | null;
+    recordedAt: string | null;
+    aggregateVersion: number;
+};
+
 function visibleFormRows(
     form: Record<string, FormValue>,
     readerFor: (path: string) => string | undefined,
@@ -89,12 +102,6 @@ export default Shopwell.Component.wrapComponentConfig({
             if (!this.detail || this.detail.request.status !== 'running' || !this.acl.can('approval_flow.editor')) {
                 return [];
             }
-            const namesByDiagram = new Map(
-                this.detail.diagrams.map((diagram) => [
-                    diagram.id,
-                    new Map(diagram.nodes.map((node) => [node.id, node.name])),
-                ]),
-            );
             return this.steps.flatMap((step) =>
                 step.tasks
                     .filter(
@@ -107,9 +114,7 @@ export default Shopwell.Component.wrapComponentConfig({
                         id: task.id,
                         diagramId: step.diagramId,
                         nodeId: step.nodeId,
-                        label:
-                            namesByDiagram.get(step.diagramId)?.get(step.nodeId) ??
-                            this.$t('sw-approval-flow.detail.step', { number: step.sequence }),
+                        label: step.label,
                         dueAt: task.dueAt,
                         isAdditionalReview: task.blockedTaskId !== null || task.afterTaskId !== null,
                     })),
@@ -162,35 +167,41 @@ export default Shopwell.Component.wrapComponentConfig({
             const remaining = Array.from(byKey.values()).flat();
             return [...sections, { id: '', title: '', rows: remaining }].filter((section) => section.rows.length);
         },
-        history() {
+        history(): HistoryEntry[] {
             if (!this.detail) {
                 return [];
             }
-            const assignees = new Map(this.detail.tasks.map((task) => [task.id, task.assigneeId]));
-            const sequences = new Map(this.detail.executions.map((execution) => [execution.id, execution.sequence]));
+            const stepsById = new Map(this.steps.map((step) => [step.id, step]));
+            const tasks = new Map(
+                this.steps.flatMap((step) =>
+                    step.tasks.map((task) => [task.id, { step, assigneeId: task.assigneeId }] as const),
+                ),
+            );
             const opinions = this.detail.decisions.map((decision) => ({
                 key: `decision-${decision.taskId}`,
                 assigneeId: decision.assigneeId,
-                label: this.$t(`sw-approval-flow.taskStatus.${decision.decision}`),
+                node: tasks.get(decision.taskId)?.step,
+                label: this.$t(`sw-approval-flow.detail.opinions.${decision.decision}`),
                 reason: decision.reason,
                 recordedAt: decision.decidedAt,
                 aggregateVersion: decision.aggregateVersion,
             }));
             const returns = this.detail.returns.map((returned) => ({
                 key: `return-${returned.taskId}`,
-                assigneeId: assignees.get(returned.taskId),
-                label: this.$t('sw-approval-flow.detail.returnedTo', {
-                    step: this.$t('sw-approval-flow.detail.step', { number: sequences.get(returned.targetExecutionId) }),
-                }),
+                assigneeId: tasks.get(returned.taskId)?.assigneeId,
+                node: tasks.get(returned.taskId)?.step,
+                target: stepsById.get(returned.targetExecutionId),
+                label: this.$t('sw-approval-flow.detail.returned'),
                 reason: returned.reason,
                 recordedAt: returned.returnedAt,
                 aggregateVersion: returned.aggregateVersion,
             }));
             const transfers = this.detail.transfers.map((transfer) => ({
                 key: `transfer-${transfer.taskId}`,
-                assigneeId: assignees.get(transfer.taskId),
+                assigneeId: tasks.get(transfer.taskId)?.assigneeId,
+                node: tasks.get(transfer.taskId)?.step,
                 label: this.$t('sw-approval-flow.detail.transferredTo', {
-                    name: this.personName(assignees.get(transfer.replacementTaskId)),
+                    name: this.personName(tasks.get(transfer.replacementTaskId)?.assigneeId),
                 }),
                 reason: transfer.reason,
                 recordedAt: transfer.transferredAt,
@@ -198,20 +209,21 @@ export default Shopwell.Component.wrapComponentConfig({
             }));
             const addSigns = this.detail.addSigns.map((entry) => ({
                 key: `add-sign-${entry.addedTaskId}`,
-                assigneeId: assignees.get(entry.taskId),
+                assigneeId: tasks.get(entry.taskId)?.assigneeId,
+                node: tasks.get(entry.taskId)?.step,
                 label: this.$t(
                     entry.position === 'after'
                         ? 'sw-approval-flow.detail.addedPostSigner'
                         : 'sw-approval-flow.detail.addedSigner',
                     {
-                        name: this.personName(assignees.get(entry.addedTaskId)),
+                        name: this.personName(tasks.get(entry.addedTaskId)?.assigneeId),
                     },
                 ),
                 reason: entry.position === 'after' ? null : entry.reason,
                 recordedAt: entry.addedAt,
                 aggregateVersion: entry.aggregateVersion,
             }));
-            const history = [
+            const history: HistoryEntry[] = [
                 ...opinions,
                 ...returns,
                 ...transfers,
@@ -250,6 +262,12 @@ export default Shopwell.Component.wrapComponentConfig({
             for (const { taskId } of this.detail.transfers) {
                 taskActions.set(taskId, 'transferred');
             }
+            const namesByDiagram = new Map(
+                this.detail.diagrams.map((diagram) => [
+                    diagram.id,
+                    new Map(diagram.nodes.map((node) => [node.id, node.name])),
+                ]),
+            );
             const requestStatus = this.detail.request.status;
             return this.detail.executions.map((execution) => {
                 const active = execution.status !== 'completed' && execution.status !== 'cancelled';
@@ -276,6 +294,9 @@ export default Shopwell.Component.wrapComponentConfig({
                 }
                 return {
                     ...execution,
+                    label:
+                        namesByDiagram.get(execution.diagramId)?.get(execution.nodeId) ??
+                        this.$t('sw-approval-flow.detail.step', { number: execution.sequence }),
                     current,
                     statusLabel: this.$t(status),
                     tasks: reviewers,
