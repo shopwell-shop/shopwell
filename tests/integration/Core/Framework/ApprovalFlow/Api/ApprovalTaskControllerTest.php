@@ -204,6 +204,11 @@ class ApprovalTaskControllerTest extends TestCase
         $other = TestUser::createNewTestUser($connection, $permissions);
         $recipient = TestUser::createNewTestUser($connection, $permissions);
         $viewer = TestUser::createNewTestUser($connection, ['approval_flow:access']);
+        $namesake = TestUser::createNewTestUser($connection, $permissions);
+        foreach ([$recipient, $namesake, $viewer, $first, $other] as $user) {
+            $connection->update('user', ['name' => 'Lin Chen'], ['id' => Uuid::fromHexToBytes($user->getUserId())]);
+        }
+
         $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(GraphFixture::json()));
         $graph->nodes[1]->config->assignees = [[
             'kind' => 'core:users',
@@ -223,14 +228,13 @@ class ApprovalTaskControllerTest extends TestCase
 
         $owner->authorizeBrowser($browser);
         $path = '/api/_action/approval-flow/instances/' . $instanceId . '/tasks/' . $tasks[$owner->getUserId()];
-        $browser->request('GET', $path . '/transfer-candidates');
-        static::assertSame(200, $browser->getResponse()->getStatusCode());
-        $candidates = json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        $candidateIds = array_column($candidates['data'], 'id');
-        static::assertContains($recipient->getUserId(), $candidateIds);
-        static::assertNotContains($viewer->getUserId(), $candidateIds);
-        static::assertNotContains($first->getUserId(), $candidateIds);
-        static::assertNotContains($other->getUserId(), $candidateIds);
+        static::assertEqualsCanonicalizing([
+            ['id' => $recipient->getUserId(), 'name' => 'Lin Chen', 'username' => $recipient->getName()],
+            ['id' => $namesake->getUserId(), 'name' => 'Lin Chen', 'username' => $namesake->getName()],
+        ], $this->searchCandidates($browser, $path, 'Lin Chen'));
+        static::assertSame([$recipient->getUserId()], array_column($this->searchCandidates($browser, $path, $recipient->getName()), 'id'));
+        static::assertSame([], $this->searchCandidates($browser, $path, $viewer->getName()));
+
         $payload = ['commandId' => Uuid::randomHex(), 'expectedVersion' => 3, 'assigneeId' => $recipient->getUserId(), 'reason' => 'Handover.'];
         $browser->jsonRequest('POST', $path . '/transfer', array_replace($payload, ['assigneeId' => $other->getUserId()]));
         static::assertSame(409, $browser->getResponse()->getStatusCode());
@@ -512,6 +516,17 @@ class ApprovalTaskControllerTest extends TestCase
     private function payload(): array
     {
         return ['commandId' => Uuid::randomHex(), 'expectedVersion' => 2, 'outcome' => 'approved'];
+    }
+
+    /**
+     * @return list<array{id: string, name: string, username: string}>
+     */
+    private function searchCandidates(HttpKernelBrowser $browser, string $taskPath, string $term): array
+    {
+        $browser->request('GET', $taskPath . '/transfer-candidates', ['term' => $term]);
+        static::assertSame(200, $browser->getResponse()->getStatusCode());
+
+        return json_decode((string) $browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)['data'];
     }
 
     private function path(string $instanceId, string $taskId): string

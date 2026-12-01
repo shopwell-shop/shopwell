@@ -25,11 +25,19 @@
         v-model="targetId"
         :label="$t(`sw-approval-flow.decision.${addReviewer ? 'postSign' : action}Target`)"
         :options="targetOptions"
+        :placeholder="needsReviewer ? $t('sw-approval-flow.decision.searchReviewer') : undefined"
         :search-function="needsReviewer ? searchReviewers : undefined"
         :disabled="command !== null"
         required
         @item-add="rememberTarget"
-    />
+    >
+        <template v-if="needsReviewer" #result-label-property="{ item }">
+            <span class="sw-approval-flow-decision-modal__reviewer">
+                <span>{{ item.name }}</span>
+                <small>{{ item.username }}</small>
+            </span>
+        </template>
+    </mt-select>
     <p v-else-if="!failure">
         {{ $t('sw-approval-flow.decision.noReturnTargets') }}
     </p>

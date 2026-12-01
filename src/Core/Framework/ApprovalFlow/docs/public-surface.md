@@ -420,6 +420,7 @@ Each listener can remove candidates from the current list.
 ### Transferring an approval task
 
 The assignee of a pending task can search for eligible reviewers with `GET /api/_action/approval-flow/instances/{instanceId}/tasks/{taskId}/transfer-candidates`.
+The optional `term` matches the display name or username, and each result includes `id`, `name` and `username`.
 Submit the new `assigneeId` with `commandId`, `expectedVersion` and a reason to the task's `POST .../transfer` action.
 The recipient must be active, have access to approvals and be eligible to decide the task.
 An active participant or someone who already voted in the same execution is excluded.

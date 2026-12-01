@@ -138,7 +138,10 @@ describe('personal approval decision confirmation', () => {
 
     it.each(['transfer', 'addSign'])('submits %s to the selected reviewer with the original version', async (action) => {
         const assign = jest.fn().mockResolvedValue({});
-        const transferCandidates = jest.fn().mockResolvedValue([{ id: 'reviewer', name: 'Lin' }]);
+        const transferCandidates = jest.fn().mockResolvedValue([
+            { id: 'peer', name: 'Lin', username: 'lin.sales' },
+            { id: 'reviewer', name: 'Lin', username: 'lin.finance' },
+        ]);
         const { wrapper, decide } = await createWrapper(undefined, action, {
             [action === 'transfer' ? 'transferTask' : 'addSign']: assign,
             transferCandidates,
@@ -146,6 +149,8 @@ describe('personal approval decision confirmation', () => {
         await flushPromises();
 
         expect(transferCandidates).toHaveBeenCalledWith('instance', 'task', '');
+        expect(wrapper.get('option[value="peer"]').text()).toBe('Lin · lin.sales');
+        expect(wrapper.get('option[value="reviewer"]').text()).toBe('Lin · lin.finance');
         await wrapper.find('select').setValue('reviewer');
         const submit = wrapper.find('[data-testid="decision-submit"]');
         expect(submit.attributes('disabled')).toBeDefined();
@@ -165,7 +170,10 @@ describe('personal approval decision confirmation', () => {
 
     it('can add a reviewer while submitting an approval', async () => {
         const approveAndAddSign = jest.fn().mockResolvedValue({});
-        const transferCandidates = jest.fn().mockResolvedValue([{ id: 'reviewer', name: 'Lin' }]);
+        const transferCandidates = jest.fn().mockResolvedValue([
+            { id: 'peer', name: 'Lin', username: 'lin.sales' },
+            { id: 'reviewer', name: 'Lin', username: 'lin.finance' },
+        ]);
         const { wrapper, decide } = await createWrapper(
             undefined,
             'approved',
@@ -176,6 +184,8 @@ describe('personal approval decision confirmation', () => {
         await wrapper.find('[data-testid="decision-post-sign"]').setValue(true);
         await flushPromises();
         expect(transferCandidates).toHaveBeenCalledWith('instance', 'task', '');
+        expect(wrapper.get('option[value="peer"]').text()).toBe('Lin · lin.sales');
+        expect(wrapper.get('option[value="reviewer"]').text()).toBe('Lin · lin.finance');
         const submit = wrapper.find('[data-testid="decision-submit"]');
         expect(submit.attributes('disabled')).toBeDefined();
         await wrapper.find('select').setValue('reviewer');

@@ -1,4 +1,16 @@
 .sw-approval-flow-decision-modal {
+    &__reviewer {
+        display: grid;
+        line-height: var(--font-line-height-xs);
+        overflow-wrap: anywhere;
+
+        small {
+            color: var(--color-text-secondary-default);
+            font-size: var(--font-size-xs);
+            line-height: var(--font-line-height-2xs);
+        }
+    }
+
     .sw-modal__header {
         column-gap: var(--scale-size-12);
     }

@@ -175,7 +175,7 @@ export interface ApprovalTaskAssignment {
 }
 
 /** @private */
-export type ApprovalTransferCandidate = Pick<Entity<'user'>, 'id' | 'name'>;
+export type ApprovalTransferCandidate = Pick<Entity<'user'>, 'id' | 'name' | 'username'>;
 
 /** @private */
 export interface ApprovalDecisionReceipt {

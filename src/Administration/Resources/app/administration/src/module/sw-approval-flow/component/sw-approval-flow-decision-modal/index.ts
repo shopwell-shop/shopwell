@@ -159,7 +159,12 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         async findReviewerOptions(term: string): Promise<TargetOption[]> {
             const candidates = await this.approvalFlowApiService.transferCandidates(this.instanceId, this.taskId, term);
-            return candidates.map((candidate) => ({ value: candidate.id, label: candidate.name }));
+            return candidates.map(({ id, name, username }) => ({
+                value: id,
+                label: `${name} · ${username}`,
+                name,
+                username,
+            }));
         },
         async searchReviewers({ searchTerm }: { searchTerm: string }): Promise<TargetOption[] | undefined> {
             const revision = ++this.searchRevision;

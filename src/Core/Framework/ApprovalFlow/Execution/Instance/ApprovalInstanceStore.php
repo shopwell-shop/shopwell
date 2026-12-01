@@ -314,7 +314,7 @@ class ApprovalInstanceStore
     }
 
     /**
-     * @return list<array{id: string, name: string}>
+     * @return list<array{id: string, name: string, username: string}>
      */
     public function transferCandidates(string $instanceId, string $taskId, string $userId, string $term): array
     {

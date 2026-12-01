@@ -58,17 +58,23 @@ class ApprovalTaskAssignments
     }
 
     /**
-     * @return list<array{id: string, name: string}>
+     * @return list<array{id: string, name: string, username: string}>
      */
     public function candidates(string $instanceId, string $taskId, string $term): array
     {
         $execution = $this->decisions->pendingTask($instanceId, $taskId)['execution'];
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT u.id, u.name ' . self::ELIGIBLE_USERS . ' AND LOCATE(:term, u.name) > 0 ORDER BY u.name, u.id LIMIT 20',
+            'SELECT u.id, u.name, u.username ' . self::ELIGIBLE_USERS . '
+            AND (LOCATE(:term, u.name) > 0 OR LOCATE(:term, u.username) > 0)
+            ORDER BY u.name, u.username LIMIT 20',
             [...$this->parameters($execution->id), 'term' => $term],
         );
 
-        return array_map(static fn (array $row): array => ['id' => Uuid::fromBytesToHex($row['id']), 'name' => $row['name']], $rows);
+        return array_map(static fn (array $row): array => [
+            'id' => Uuid::fromBytesToHex($row['id']),
+            'name' => $row['name'],
+            'username' => $row['username'],
+        ], $rows);
     }
 
     public function transfer(string $instanceId, string $taskId, string $commandId, string $assigneeId, Context $context): void

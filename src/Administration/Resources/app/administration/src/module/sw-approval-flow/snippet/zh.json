@@ -182,6 +182,7 @@
             "addSignTarget": "加签人",
             "addSignReason": "加签原因",
             "transfer": "转交",
+            "searchReviewer": "搜索姓名或账号",
             "transferTarget": "接手人",
             "transferReason": "转交原因",
             "return": "退回",

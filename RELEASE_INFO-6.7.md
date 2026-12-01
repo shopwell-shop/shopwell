@@ -282,6 +282,7 @@ Request detail exposes the additional reviewer and reason in `addSigns`.
 ### Transfer a pending approval task
 
 An assigned approver can search for eligible reviewers with the `transfer-candidates` Admin API action and hand over the task with `transfer`.
+The action accepts a display name or username as the search term and returns both for each eligible reviewer.
 The current review keeps its recorded opinions, and the approval detail lists the transfer alongside its reason.
 
 ### Return an approval task to an earlier review
