@@ -49,7 +49,7 @@ class EnterApprovalNodeHandler implements ApprovalExecutionCommandHandler
             throw ApprovalFlowException::invalidApprovalEntry($id, 'The node did not request approval.');
         }
         $plan = $this->preparation->fromEffect($command, $release, $execution, $effect, $facts);
-        $this->executor->execute($command, $plan);
+        $this->executor->executeEntry($command, $release, $plan);
 
         return ApprovalInstanceStatus::Running;
     }

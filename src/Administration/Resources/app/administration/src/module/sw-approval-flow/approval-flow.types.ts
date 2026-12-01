@@ -41,7 +41,7 @@ export type ResubmissionForm = ActiveApprovalForm & {
 export type ApprovalDraftForm = ResubmissionForm & { revision: number; title: string };
 
 /** @private */
-export type ApprovalView = 'todo' | 'done' | 'started';
+export type ApprovalView = string;
 /** @private */
 export type ApprovalStatus = 'draft' | 'running' | 'suspended' | 'completed' | 'terminated' | 'withdrawn';
 /** @private */

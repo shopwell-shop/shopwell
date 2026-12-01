@@ -34,6 +34,9 @@ describe('approval node field permissions', () => {
                     repositoryFactory: { create: () => ({}) },
                 },
                 stubs: {
+                    'sw-approval-flow-field-access': await wrapTestComponent('sw-approval-flow-field-access', {
+                        sync: true,
+                    }),
                     'mt-button': { template: '<button><slot/></button>' },
                     'mt-number-field': true,
                     'mt-select': true,

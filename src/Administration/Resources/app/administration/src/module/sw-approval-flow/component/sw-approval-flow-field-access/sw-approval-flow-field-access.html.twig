@@ -1,0 +1,48 @@
+{% block sw_approval_flow_field_access %}
+<mt-collapsible v-if="fieldPermissions.length" v-slot="{ open }">
+    <mt-collapsible-trigger as-child>
+        <mt-button block size="small" variant="secondary">
+            {{ $t(titleSnippet) }}
+            <template #iconBack>
+                <mt-icon :name="open ? 'regular-chevron-up-xs' : 'regular-chevron-down-xs'" size="14px" decorative />
+            </template>
+        </mt-button>
+    </mt-collapsible-trigger>
+    <mt-collapsible-content class="sw-approval-flow-designer__field-access">
+        <div class="sw-approval-flow-designer__access-row sw-approval-flow-designer__access-heading" aria-hidden="true">
+            <span>{{ $t('sw-approval-flow.designer.fieldAccess.field') }}</span>
+            <span>{{ $t('sw-approval-flow.designer.fieldAccess.readOnly') }}</span>
+            <span>{{ $t('sw-approval-flow.designer.fieldAccess.hidden') }}</span>
+        </div>
+        <div
+            v-for="field in fieldPermissions"
+            :key="field.path"
+            class="sw-approval-flow-designer__access-row"
+        >
+            <span>
+                {{ field.label }}
+                <mt-badge v-if="field.access === 'editable'" variant="neutral">
+                    {{ $t('sw-approval-flow.designer.fieldAccess.editable') }}
+                </mt-badge>
+            </span>
+            <mt-checkbox
+                :name="'approval-field-' + field.path + '-readOnly'"
+                :checked="field.access === 'readOnly' || field.access === 'editable'"
+                :disabled="readOnly"
+                @update:checked="setFieldAccess(field.path, $event ? 'readOnly' : 'default')"
+            >
+                <template #label><span class="visually-hidden">{{ field.label }} · {{ $t('sw-approval-flow.designer.fieldAccess.readOnly') }}</span></template>
+            </mt-checkbox>
+            <mt-checkbox
+                :name="'approval-field-' + field.path + '-hidden'"
+                :checked="field.access === 'hidden'"
+                :disabled="readOnly"
+                @update:checked="setFieldAccess(field.path, $event ? 'hidden' : 'default')"
+            >
+                <template #label><span class="visually-hidden">{{ field.label }} · {{ $t('sw-approval-flow.designer.fieldAccess.hidden') }}</span></template>
+            </mt-checkbox>
+        </div>
+        <p>{{ $t('sw-approval-flow.designer.fieldAccess.hint') }}</p>
+    </mt-collapsible-content>
+</mt-collapsible>
+{% endblock %}

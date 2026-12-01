@@ -1,5 +1,4 @@
 /** @sw-package framework */
-import { MtCollapsible, MtCollapsibleContent, MtCollapsibleTrigger } from '@shopwell-ag/meteor-component-library';
 import { approvalEntryLabel } from '../../designer/approval-design-graph';
 import type { PropType } from 'vue';
 import type Repository from 'src/core/data/repository.data';
@@ -21,36 +20,9 @@ import template from './sw-approval-flow-node-settings.html.twig';
 
 type ApprovalTimeout = { minutes: number; policy: string };
 
-type FieldRule = { field: string; access: 'readOnly' | 'hidden' | 'editable'; required?: boolean };
-type FormProperty = { title?: string; 'x-shopwell-label-snippet'?: string; properties?: FormProperties };
-type FormProperties = Record<string, FormProperty | boolean>;
-
-function formFields(
-    properties: FormProperties,
-    translate: (snippet: string) => string | undefined,
-    prefix = 'form',
-    parentLabel = '',
-): { path: string; label: string }[] {
-    return Object.entries(properties).flatMap(([name, property]) => {
-        if (!name || name.includes('.') || property === false) {
-            return [];
-        }
-        const path = `${prefix}.${name}`;
-        const schema = property === true ? {} : property;
-        const snippet = schema['x-shopwell-label-snippet'];
-        const title = (snippet && translate(snippet)) || schema.title || name;
-        const label = parentLabel ? `${parentLabel} / ${title}` : title;
-        if (schema.properties) {
-            return formFields(schema.properties, translate, path, label);
-        }
-        return [{ path, label }];
-    });
-}
-
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
     template,
-    components: { MtCollapsible, MtCollapsibleContent, MtCollapsibleTrigger },
     inject: ['repositoryFactory', 'acl', 'approvalDesignerService'],
     props: {
         node: { type: Object as PropType<ApprovalDesignNode>, required: true },
@@ -64,27 +36,6 @@ export default Shopwell.Component.wrapComponentConfig({
     emits: ['update:configuration', 'select-business'],
 
     computed: {
-        fieldRules(): FieldRule[] {
-            return (this.node.config.fields ?? []) as FieldRule[];
-        },
-        fieldPermissions() {
-            const business = this.businessTypes.find(
-                (item) => item.type === this.businessType && item.formSchemaId === this.formSchemaRef,
-            );
-            const schema = business ? (JSON.parse(business.formSchema) as FormProperty) : {};
-            const fields = formFields(schema.properties ?? {}, (key) => (this.$te(key) ? this.$t(key) : undefined));
-            const labels = new Map(fields.map(({ path, label }) => [path, label]));
-            const accessByPath = new Map(this.fieldRules.map((rule) => [rule.field, rule.access]));
-            for (const path of accessByPath.keys()) {
-                if (!labels.has(path)) {
-                    labels.set(path, path);
-                }
-            }
-            return Array.from(labels, ([path, label]) => ({ path, label, access: accessByPath.get(path) ?? 'default' }));
-        },
-        users(): Repository<'user'> {
-            return this.repositoryFactory.create('user');
-        },
         canReadUsers(): boolean {
             return this.acl.can('user:read');
         },
@@ -101,13 +52,6 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         roleIds(): string[] {
             return reviewerRoleIds(this.node);
-        },
-        reviewerCriteria() {
-            const { Criteria } = Shopwell.Data;
-
-            return new Criteria(1, 25)
-                .addFilter(Criteria.equals('active', true))
-                .addSorting(Criteria.sort('username', 'ASC'));
         },
         reviewerIds(): string[] {
             return reviewerUserIds(this.node);
@@ -164,20 +108,6 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         update(key: string, value: ApprovalJsonValue): void {
             this.$emit('update:configuration', { ...this.node.config, [key]: value });
-        },
-        setFieldAccess(path: string, access: 'default' | 'readOnly' | 'hidden'): void {
-            if (access === 'default') {
-                this.update(
-                    'fields',
-                    this.fieldRules.filter((rule) => rule.field !== path),
-                );
-                return;
-            }
-            const replacement = { field: path, access, required: false };
-            const fields = this.fieldRules.some((rule) => rule.field === path)
-                ? this.fieldRules.map((rule) => (rule.field === path ? { ...rule, ...replacement } : rule))
-                : [...this.fieldRules, replacement];
-            this.update('fields', fields);
         },
         updateTimeout(minutes: number | null): void {
             if (minutes) {

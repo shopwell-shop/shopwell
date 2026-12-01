@@ -16,6 +16,7 @@
         "notification": {
             "approved": "你的申请已通过",
             "rejected": "你的申请已被驳回",
+            "copied": "你收到了一份审批抄送。",
             "assigned": "有新的审批待你处理",
             "reminder": "申请人提醒你处理审批",
             "overdue": "审批待办已超时",
@@ -77,6 +78,7 @@
         "views": {
             "todo": "待我审批",
             "done": "我已审批",
+            "copied": "抄送我的",
             "started": "我发起的",
             "drafts": "草稿"
         },
@@ -129,6 +131,7 @@
         "empty": {
             "todo": "暂无待办审批",
             "done": "暂无已办审批",
+            "copied": "暂无抄送给我的审批",
             "started": "暂无发起的审批",
             "filtered": "没有符合筛选条件的申请",
             "drafts": "暂无申请草稿"
@@ -314,6 +317,7 @@
             "condition": "条件分支",
             "start": "发起",
             "approval": "审批",
+            "copy": "抄送",
             "subflow": "子流程",
             "parallelSplit": "并行审批",
             "parallelJoin": "并行汇聚",
@@ -412,6 +416,10 @@
             "moveReviewerDown": "下移第 {position} 位审批人",
             "reviewers": "审批人",
             "settings": "节点配置",
+            "recipients": "抄送人",
+            "selectRecipients": "选择抄送人",
+            "recipientCount": "{count} 位抄送人",
+            "copyFieldAccess": "抄送可见字段",
             "noReviewers": "未设置审批人",
             "roleCount": "{count} 个角色",
             "reviewerCount": "已选 {count} 人",

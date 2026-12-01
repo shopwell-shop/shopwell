@@ -7,6 +7,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Branch\ApprovalExecutionBranc
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDefinition;
+use Shopwell\Core\Framework\ApprovalFlow\Query\Participant\ApprovalParticipantDefinition;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopwell\Core\Framework\DataAbstractionLayer\Field\EnumField;
@@ -81,6 +82,7 @@ class ApprovalNodeExecutionDefinition extends EntityDefinition
             new StringField('timeout_policy', 'timeoutPolicy', 64),
             new EnumField('outcome', 'outcome', ApprovalOutcome::Approved),
             new ManyToOneAssociationField('instance', 'instance_id', ApprovalInstanceDefinition::class, 'id', false),
+            new OneToManyAssociationField('participants', ApprovalParticipantDefinition::class, 'execution_id'),
             new OneToManyAssociationField('tasks', ApprovalTaskDefinition::class, 'execution_id'),
         ]);
     }

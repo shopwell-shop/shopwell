@@ -1,13 +1,27 @@
 /** @sw-package framework */
 import './index';
+import { approvalInboxViews } from './approval-inbox-views';
 import PrivilegesService from 'src/app/service/privileges.service';
 
 jest.mock('./acl', () => jest.fn());
 
 describe('approval flow module registration', () => {
-    it('keeps one personal approval menu active for all three views', () => {
+    it('routes the built-in and an extension inbox through the same list', () => {
+        approvalInboxViews.register('example-audit');
+        expect(approvalInboxViews.participants()).toContain('copied');
+        for (const view of ['copied', 'example-audit']) {
+            expect(approvalInboxViews.route(view)).toEqual({ name: 'sw.approval.flow.participant', params: { view } });
+        }
+    });
+
+    it('keeps one personal approval menu active for all personal views', () => {
         const module = Shopwell.Module.getModuleRegistry().get('sw-approval-flow');
-        const routes = { todo: undefined, done: 'sw.approval.flow.todo', started: 'sw.approval.flow.todo' };
+        const routes = {
+            todo: undefined,
+            done: 'sw.approval.flow.todo',
+            started: 'sw.approval.flow.todo',
+            participant: 'sw.approval.flow.todo',
+        };
         for (const [view, parentPath] of Object.entries(routes)) {
             const route = module?.routes.get(`sw.approval.flow.${view}`);
             const meta = route?.meta as { privilege?: string; parentPath?: string } | undefined;

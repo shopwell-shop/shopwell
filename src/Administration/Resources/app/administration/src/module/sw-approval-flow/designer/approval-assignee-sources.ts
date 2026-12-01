@@ -43,7 +43,8 @@ export interface ApprovalAssigneeNames {
     roles: Readonly<Record<string, string>>;
 }
 
-function sourceLabels(
+/** @private */
+export function sourceLabels(
     ids: string[],
     names: Readonly<Record<string, string>> | undefined,
     countLabel: (count: number) => string,

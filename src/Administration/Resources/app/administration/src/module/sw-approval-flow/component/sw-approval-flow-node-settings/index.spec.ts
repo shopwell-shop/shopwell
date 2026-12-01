@@ -28,6 +28,7 @@ describe('approval node settings', () => {
                     repositoryFactory: { create: () => ({}) },
                 },
                 stubs: {
+                    'sw-approval-flow-user-picker': await wrapTestComponent('sw-approval-flow-user-picker', { sync: true }),
                     'mt-select': true,
                     'mt-switch': true,
                     'mt-number-field': {
@@ -60,6 +61,7 @@ describe('approval node settings', () => {
                     repositoryFactory: { create: () => ({}) },
                 },
                 stubs: {
+                    'sw-approval-flow-user-picker': await wrapTestComponent('sw-approval-flow-user-picker', { sync: true }),
                     'mt-switch': {
                         props: ['modelValue', 'label'],
                         template: `<input :aria-label="label" type="checkbox" :checked="modelValue" @change="$emit('update:modelValue', $event.target.checked)">`,
@@ -133,6 +135,7 @@ describe('approval node settings', () => {
                     repositoryFactory: { create: () => ({}) },
                 },
                 stubs: {
+                    'sw-approval-flow-user-picker': await wrapTestComponent('sw-approval-flow-user-picker', { sync: true }),
                     'sw-entity-multi-id-select': {
                         template: `<button @click="$emit('update:value', ['anna', 'zoe', 'jane'])" />`,
                     },
@@ -172,6 +175,7 @@ describe('approval node settings', () => {
                     repositoryFactory: { create: (entity: string) => ({ entity }) },
                 },
                 stubs: {
+                    'sw-approval-flow-user-picker': await wrapTestComponent('sw-approval-flow-user-picker', { sync: true }),
                     'mt-select': true,
                     'mt-switch': true,
                     'mt-number-field': true,

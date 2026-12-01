@@ -8,6 +8,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionDef
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Operation\ApprovalOperationDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDefinition;
+use Shopwell\Core\Framework\ApprovalFlow\Query\Participant\ApprovalParticipantDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultDefinition;
 use Shopwell\Core\Framework\Context;
@@ -43,6 +44,7 @@ final class ApprovalInstanceWriteGuard implements EventSubscriberInterface
         ApprovalExecutionScopeDefinition::ENTITY_NAME,
         ApprovalExecutionBranchDefinition::ENTITY_NAME,
         ApprovalTaskDefinition::ENTITY_NAME,
+        ApprovalParticipantDefinition::ENTITY_NAME,
         ApprovalResultDefinition::ENTITY_NAME,
     ];
 

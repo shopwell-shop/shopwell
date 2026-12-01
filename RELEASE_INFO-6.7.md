@@ -2,6 +2,13 @@
 
 ## Core
 
+### Copy recipients in approval flows
+
+The `core:copy@1.0.0` node delivers a read-only copy to each selected active user and continues automatically.
+Recipients can open the notification or use the `copied` personal request view.
+The frozen node configuration controls which form fields they can read.
+Include `CopyNodeCompiler`, `CopyExecutor` and `ApprovalCopyDelivery` in the deployment artifact manifest for flows that use this node.
+
 ### Sequential approval in one node
 
 Select `core:sequential@1.0.0` to assign one reviewer at a time in the order resolved at node entry.

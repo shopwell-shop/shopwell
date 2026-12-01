@@ -2,8 +2,10 @@
 import './acl';
 import './sw-approval-flow-listing.scss';
 import { approvalReviewFields } from './designer/approval-review-fields';
-import { assigneeSummary } from './designer/approval-assignee-sources';
+import { assigneeSummary, reviewerRoleIds, reviewerUserIds } from './designer/approval-assignee-sources';
+import { approvalInboxViews, type ApprovalInboxViews } from './approval-inbox-views';
 import ApprovalDesignerService from './designer/approval-designer.service';
+import { registerCopyNode, registerCopyInbox } from './designer/approval-copy.extension';
 import { registerConditionNode } from './designer/approval-condition.extension';
 import { registerApprovalParallelNodes } from './designer/approval-parallel.extension';
 import { registerNodeOrder } from './designer/approval-node-order.extension';
@@ -17,6 +19,7 @@ import type { SubContainer } from 'src/global.types';
 declare global {
     interface ServiceContainer extends SubContainer<'service'> {
         approvalDesignerService: ApprovalDesignerService;
+        approvalInboxViews: ApprovalInboxViews;
         approvalFlowApiService: ApprovalFlowApiService;
         approvalFlowDesignApiService: ApprovalFlowDesignApiService;
     }
@@ -68,6 +71,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
         duplicable: true,
         reorderable: true,
         reviewFields: approvalReviewFields,
+        directoryIds: (node, entity) => (entity === 'user' ? reviewerUserIds(node) : reviewerRoleIds(node)),
         sharedBranchInputs: ['in'],
         icon: 'regular-check-circle',
         settingsComponent,
@@ -119,6 +123,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
     registerNodeOrder(designer);
     registerApprovalParallelNodes(designer);
     registerConditionNode(designer);
+    registerCopyNode(designer);
     registerApprovalReconnect(designer);
 
     return designer;
@@ -146,6 +151,12 @@ Shopwell.Component.register('sw-approval-flow-canvas', () => import('./component
 Shopwell.Component.register('sw-approval-flow-node-name', () => import('./component/sw-approval-flow-node-name'));
 /** @private */
 Shopwell.Component.register('sw-approval-flow-node-picker', () => import('./component/sw-approval-flow-node-picker'));
+/** @private */
+Shopwell.Component.register('sw-approval-flow-user-picker', () => import('./component/sw-approval-flow-user-picker'));
+/** @private */
+Shopwell.Component.register('sw-approval-flow-field-access', () => import('./component/sw-approval-flow-field-access'));
+/** @private */
+Shopwell.Component.register('sw-approval-flow-copy-settings', () => import('./component/sw-approval-flow-copy-settings'));
 /** @private */
 Shopwell.Component.register('sw-approval-flow-node-settings', () => import('./component/sw-approval-flow-node-settings'));
 /** @private */
@@ -228,6 +239,10 @@ Shopwell.Component.register('sw-approval-flow-withdraw-modal', () => import('./c
 /** @private */
 Shopwell.Component.register('sw-approval-flow-decision-modal', () => import('./component/sw-approval-flow-decision-modal'));
 
+/** @public */
+Shopwell.Service().register('approvalInboxViews', () => approvalInboxViews);
+registerCopyInbox();
+
 /** @private */
 Shopwell.Module.register('sw-approval-flow', {
     type: 'core',
@@ -286,6 +301,12 @@ Shopwell.Module.register('sw-approval-flow', {
             component: 'sw-approval-flow-list',
             path: 'started',
             props: { default: { view: 'started' } },
+            meta: { privilege: 'approval_flow.viewer', parentPath: 'sw.approval.flow.todo' },
+        },
+        participant: {
+            component: 'sw-approval-flow-list',
+            path: 'inbox/:view',
+            props: { default: (route: { params: { view: string } }) => ({ view: route.params.view }) },
             meta: { privilege: 'approval_flow.viewer', parentPath: 'sw.approval.flow.todo' },
         },
         detail: {

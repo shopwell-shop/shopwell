@@ -14,12 +14,15 @@ use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
 use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingStore;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Event\ApprovalNodeEnteredEvent;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskNotifier;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTaskTimeoutRunner;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\OverdueApprovalTask;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Copy\ApprovalCopyDelivery;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Copy\CopyNodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestView;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
@@ -880,6 +883,66 @@ class PaymentTransferApprovalExecutionTest extends TestCase
 
         $this->expectExceptionObject(PaymentTransferApprovalException::blocked('transfer_form_must_be_read_only'));
         $this->submitTransfer($this->graphWithFinancialReview($child), 1);
+    }
+
+    public function testCopyDeliversAuthorizedFieldsOnceWithoutWaitingForAReview(): void
+    {
+        $user = TestUser::createNewTestUser($this->connection, ['approval_flow:access']);
+        $recipient = $user->getUserId();
+        $source = new AdminApiSource($recipient);
+        $source->setPermissions(['approval_flow:access']);
+        $viewer = Context::createDefaultContext($source);
+        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph($this->graphWithFinalReview($recipient)));
+        $copy = $graph->nodes[3];
+        $copy->type = 'core:copy';
+        $copy->config = (object) [
+            'recipientIds' => [$recipient],
+            'fields' => [(object) ['field' => 'form.amount', 'access' => 'readOnly', 'required' => false]],
+        ];
+        $this->submitTransfer(json_encode($graph, \JSON_THROW_ON_ERROR), 1);
+
+        $query = static::getContainer()->get(ApprovalRequestQuery::class);
+        $requestId = $this->request->getId();
+        $instanceId = $this->request->getInstanceId();
+        static::assertSame(0, $query->search(ApprovalCopyDelivery::VIEW, 1, 0, null, $viewer)['meta']['total']);
+        try {
+            $query->detail($requestId, $viewer);
+            static::fail('The recipient must not see the request before delivery.');
+        } catch (ApprovalFlowException $exception) {
+            static::assertSame(ApprovalFlowException::requestNotFound($requestId)->getErrorCode(), $exception->getErrorCode());
+        }
+
+        $instances = $this->runtime->get(ApprovalInstanceService::class);
+        $review = $this->pendingReview();
+        $decision = $instances->decide($instanceId, $review['taskId'], Uuid::randomHex(), 2, ApprovalOutcome::Approved, '', $this->reviewerContext());
+        $command = Uuid::randomHex();
+        $system = Context::createDefaultContext();
+        EventHookDispatcher::fromContainer(static::getContainer())->on(ApprovalNodeEnteredEvent::class, static function (ApprovalNodeEnteredEvent $event): void {
+            throw new \RuntimeException('Extension failed after entering ' . $event->type);
+        }, once: true);
+        try {
+            $instances->progress($instanceId, $review['executionId'], $command, $decision->aggregateVersion, $system);
+            static::fail('The failed entry must roll back its delivery and progression.');
+        } catch (\RuntimeException $exception) {
+            static::assertSame('Extension failed after entering ' . CopyNodeConfiguration::TYPE, $exception->getMessage());
+        }
+        static::assertSame([], $query->search(ApprovalCopyDelivery::VIEW, 1, 0, null, $viewer)['data']);
+        $notifications = static::getContainer()->get(NotificationService::class);
+        static::assertCount(0, $notifications->getNotifications($viewer, 100, null)['notifications']);
+        $instances->progress($instanceId, $review['executionId'], $command, $decision->aggregateVersion, $system);
+        $instances->progress($instanceId, $review['executionId'], $command, $decision->aggregateVersion, $system);
+        static::assertSame(ApprovalOutcome::Approved, $this->approvalResult()->outcome);
+        static::assertSame([$requestId], array_column($query->search(ApprovalCopyDelivery::VIEW, 1, 0, null, $viewer)['data'], 'id'));
+        static::assertSame([], $this->pendingRequestIds($viewer));
+        static::assertSame(0, $query->search(ApprovalRequestView::Done, 1, 0, null, $viewer)['meta']['total']);
+        $detail = $query->detail($requestId, $viewer);
+        static::assertSame(['amount' => $this->transfer->amount], get_object_vars($detail['form']));
+        static::assertSame(['form.amount'], array_keys(get_object_vars($detail['formLabels'])));
+        static::assertCount(1, $detail['tasks']);
+        static::assertCount(1, $detail['decisions']);
+        $copies = $notifications->getNotifications($viewer, 100, null)['notifications']->filterByProperty('message', 'sw-approval-flow.notification.copied');
+        static::assertCount(1, $copies);
+        static::assertSame($requestId, $copies->first()?->getActions()[0]['route']['params']['id'] ?? null);
     }
 
     public function testFinancialReviewerSeesTheCalledReleaseFieldRules(): void

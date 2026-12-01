@@ -1,0 +1,18 @@
+{% block sw_approval_flow_user_picker %}
+<sw-entity-multi-id-select
+    v-if="canReadUsers"
+    class="sw-approval-flow-designer__reviewers"
+    :criteria="reviewerCriteria"
+    label-property="name"
+    description-position="bottom"
+    :value="value"
+    :repository="users"
+    :label="label"
+    :disabled="disabled"
+    @update:value="$emit('update:value', $event)"
+>
+    <template #result-description-property="{ item }">
+        {{ item.username }}
+    </template>
+</sw-entity-multi-id-select>
+{% endblock %}

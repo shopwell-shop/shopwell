@@ -1,19 +1,19 @@
 /** @sw-package framework */
 import { computed, inject, shallowRef, watch, type Ref } from 'vue';
 import type { ApprovalDesignGraph } from '../approval-flow-design.types';
-import { reviewerRoleIds, reviewerUserIds } from './approval-assignee-sources';
-
 /** @private */
 export function useApprovalAssigneeNames(graph: Ref<ApprovalDesignGraph | null>) {
     const repositoryFactory = inject('repositoryFactory', () => Shopwell.Service('repositoryFactory'), true);
+    const designer = inject('approvalDesignerService', () => Shopwell.Service('approvalDesignerService'), true);
     const acl = inject('acl', () => Shopwell.Service('acl'), true);
 
     function namesFor(entity: 'user' | 'acl_role') {
         const names = shallowRef<Record<string, string>>({});
         const ids = computed((previous?: string[]) => {
-            const nodes = graph.value?.nodes.filter((node) => node.type === 'core:approval') ?? [];
-            const selected = entity === 'user' ? reviewerUserIds : reviewerRoleIds;
-            const current = acl.can(entity + ':read') ? [...new Set(nodes.flatMap(selected))].sort() : [];
+            const selected = (graph.value?.nodes ?? []).flatMap(
+                (node) => designer.getNode(`${node.type}@${node.typeVersion}`)?.directoryIds?.(node, entity) ?? [],
+            );
+            const current = acl.can(entity + ':read') ? [...new Set(selected)].sort() : [];
             return previous?.length === current.length && previous.every((id, i) => id === current[i]) ? previous : current;
         });
         watch(

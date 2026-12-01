@@ -36,7 +36,7 @@ class ApprovalRequestController
     #[Route(path: '/api/_action/approval-flow/requests', name: 'api.action.approval_flow.request.search', defaults: [PlatformRequest::ATTRIBUTE_ACL => ['approval_flow:access']], methods: [Request::METHOD_GET])]
     public function search(Request $request, Context $context): JsonResponse
     {
-        $view = $request->query->getEnum('view', ApprovalRequestView::class, ApprovalRequestView::Todo);
+        $view = $request->query->getString('view', ApprovalRequestView::Todo->value);
         $status = $request->query->has('status') ? $request->query->getEnum('status', ApprovalInstanceStatus::class) : null;
         $limit = $request->query->getInt('limit', 25);
         $offset = $request->query->getInt('offset', 0);

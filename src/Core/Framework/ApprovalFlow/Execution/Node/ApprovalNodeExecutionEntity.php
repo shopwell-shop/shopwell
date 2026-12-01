@@ -7,6 +7,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Branch\ApprovalExecutionBranc
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCollection;
+use Shopwell\Core\Framework\ApprovalFlow\Query\Participant\ApprovalParticipantCollection;
 use Shopwell\Core\Framework\DataAbstractionLayer\Entity;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopwell\Core\Framework\Log\Package;
@@ -45,6 +46,8 @@ class ApprovalNodeExecutionEntity extends Entity
     protected ?ApprovalOutcome $outcome = null;
 
     protected ?ApprovalInstanceEntity $instance = null;
+
+    protected ?ApprovalParticipantCollection $participants = null;
 
     protected ?ApprovalTaskCollection $tasks = null;
 
@@ -204,6 +207,11 @@ class ApprovalNodeExecutionEntity extends Entity
     public function setInstance(?ApprovalInstanceEntity $instance): void
     {
         $this->instance = $instance;
+    }
+
+    public function getParticipants(): ?ApprovalParticipantCollection
+    {
+        return $this->participants;
     }
 
     public function getTasks(): ?ApprovalTaskCollection

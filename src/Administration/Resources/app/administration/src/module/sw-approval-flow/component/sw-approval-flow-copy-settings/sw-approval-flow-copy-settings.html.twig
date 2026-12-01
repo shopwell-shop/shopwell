@@ -1,0 +1,19 @@
+{% block sw_approval_flow_copy_settings %}
+<div class="sw-approval-flow-designer__fields">
+    <sw-approval-flow-user-picker
+        :value="recipientIds"
+        :label="$t('sw-approval-flow.designer.recipients')"
+        :disabled="readOnly"
+        @update:value="$emit('update:configuration', { ...node.config, recipientIds: $event })"
+    />
+    <sw-approval-flow-field-access
+        :rules="node.config.fields"
+        title-snippet="sw-approval-flow.designer.copyFieldAccess"
+        :business-types="businessTypes"
+        :business-type="businessType"
+        :form-schema-ref="formSchemaRef"
+        :read-only="readOnly"
+        @update:rules="$emit('update:configuration', { ...node.config, fields: $event })"
+    />
+</div>
+{% endblock %}

@@ -46,7 +46,7 @@ class EnterStartNodeHandler implements ApprovalExecutionCommandHandler
         $id = $this->store->createExecution($command->instanceId, $graph->startNodeId, null, null, null, 1, $command->context);
         $execution = $this->store->execution($command->instanceId, $id);
         $plan = $this->preparation->fromEffect($command, $release, $execution, $effect);
-        $this->executor->execute($command, $plan);
+        $this->executor->executeEntry($command, $release, $plan);
 
         return ApprovalInstanceStatus::Running;
     }

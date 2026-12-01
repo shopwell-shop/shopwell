@@ -12,17 +12,18 @@
                 ],
                 "operationId": "searchPersonalApprovalRequests",
                 "summary": "List my approvals",
-                "description": "Requires approval_flow:access and an Administration user. Ownership is applied before counting and pagination. Todo includes pending and blocked personal tasks on running instances; done includes personal approvals, rejections, returns and transfers; started includes requests initiated by this user. Lists do not contain forms.",
+                "description": "Requires approval_flow:access and an Administration user. Ownership is applied before counting and pagination. Todo includes pending and blocked personal tasks on running instances; done includes personal approvals, rejections, returns and transfers; started includes requests initiated by this user. Copied includes requests delivered to the current user by a copy node. Lists do not contain forms.",
                 "parameters": [
                     {
                         "name": "view",
                         "in": "query",
                         "schema": {
                             "type": "string",
-                            "enum": [
+                            "examples": [
                                 "todo",
                                 "done",
-                                "started"
+                                "started",
+                                "copied"
                             ],
                             "default": "todo"
                         }
@@ -97,7 +98,7 @@
                 ],
                 "operationId": "getPersonalApprovalRequest",
                 "summary": "Read an approval request",
-                "description": "Requires approval_flow:access. Only the original initiator and users with an assigned task can read the request. Hidden fields are omitted from participant forms. This read response does not authorize a decision or payment.",
+                "description": "Requires approval_flow:access. The initiator, assigned reviewers and users who have received a copy can read the request. Hidden fields are omitted from participant forms. This read response does not authorize a decision or payment.",
                 "parameters": [
                     {
                         "name": "requestId",

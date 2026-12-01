@@ -11,6 +11,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\CoreNodeType;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeSourceDirectory;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\YamlNodeTypeLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\NodeEffectType;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Copy\CopyNodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelJoinConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelSplitConfiguration;
 use Shopwell\Core\Framework\Log\Package;
@@ -53,6 +54,7 @@ class YamlNodeTypeLoaderTest extends TestCase
         static::assertSame([
             CoreNodeType::APPROVAL => [NodeEffectType::RequestApproval],
             'core:condition' => [NodeEffectType::Advance],
+            CopyNodeConfiguration::TYPE => [NodeEffectType::Advance],
             CoreNodeType::END => [NodeEffectType::Complete],
             ParallelJoinConfiguration::TYPE => [NodeEffectType::Wait, NodeEffectType::Advance],
             ParallelSplitConfiguration::TYPE => [NodeEffectType::OpenScope],
@@ -75,6 +77,7 @@ class YamlNodeTypeLoaderTest extends TestCase
         $loader = new YamlNodeTypeLoader(new Filesystem(), [new NodeTypeSourceDirectory('core', $directory)]);
         $examples = [
             'core:condition' => '{"branches":[{"id":"capital","label":"Capital","groups":[[{"field":"category","operator":"=","value":"hardware"}]]}]}',
+            CopyNodeConfiguration::TYPE => '{"recipientIds":["0123456789abcdef0123456789abcdef"],"fields":[]}',
             'core:start' => '{"businessType":"payment:transfer"}',
             'core:end' => '{"outcome":"approved"}',
             'core:approval' => '{"assignees":[{"kind":"core:users","userIds":["reviewer"]}],"policy":{"kind":"core:all","reject":"veto"},"fields":[],"emptyAssignees":"incident"}',

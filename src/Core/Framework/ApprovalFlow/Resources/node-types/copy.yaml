@@ -1,0 +1,9 @@
+type: core:copy
+version: 1.0.0
+labelSnippet: sw-approval-flow.node.copy
+configurationSchema: copy.json
+draftConfigurationSchema: copy.draft.json
+ports:
+  in: input
+  out: output
+allowedEffects: [advance]

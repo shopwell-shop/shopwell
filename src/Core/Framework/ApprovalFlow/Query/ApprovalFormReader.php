@@ -14,7 +14,7 @@ use Shopwell\Core\Framework\Log\Package;
  * @phpstan-import-type NodePlan from NodePlanCompiler
  *
  * @phpstan-type FieldRules object{fields: list<object{field: string, access: string}>}&\stdClass
- * @phpstan-type AssignedNodes array{contractJson: string, nodePlanJson: string, nodeIds: list<string>}
+ * @phpstan-type AssignedNodes array{contractJson: string, nodePlanJson: string, nodeIds: list<string>, grantedNodes?: array<string, true>}
  *
  * @internal
  */
@@ -95,10 +95,11 @@ class ApprovalFormReader
         $plan = json_decode($assignment['nodePlanJson'], flags: \JSON_THROW_ON_ERROR);
         $rules = [];
         foreach ($plan->nodes as $node) {
-            if (!isset($assigned[$node->nodeId], $approvalTypes[$node->type . '@' . $node->typeVersion])) {
+            $reviewer = isset($assigned[$node->nodeId], $approvalTypes[$node->type . '@' . $node->typeVersion]);
+            if (!$reviewer && !isset($assignment['grantedNodes'][$node->nodeId])) {
                 continue;
             }
-            // Creating an approval task requires the executor to use the published ApprovalNodeConfiguration.
+            // Participant grants and task assignments use the field rules of their own frozen node.
             /** @var FieldRules $configuration */
             $configuration = $node->configuration;
             foreach ($configuration->fields as $field) {

@@ -47,6 +47,7 @@ export interface ApprovalNodePresentation {
     icon?: string;
     /** Localized names of fixed output ports, shared by the editor and participant diagrams. */
     outputLabelSnippets?: Record<string, string>;
+    directoryIds?: (node: ApprovalDesignGraph['nodes'][number], entity: 'user' | 'acl_role') => string[];
     initialConfiguration: () => Record<string, ApprovalJsonValue>;
     view?: (
         node: ApprovalDesignGraph['nodes'][number],

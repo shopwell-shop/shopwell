@@ -1,4 +1,5 @@
 /** @sw-package framework */
+import { approvalInboxViews } from '../../approval-inbox-views';
 import useNotification from 'src/app/composables/use-notification';
 import type { HttpError } from 'src/core/factory/http-client.types';
 import type { ApprovalDetail, ApprovalTaskAction, FormValue } from '../../approval-flow.types';
@@ -138,8 +139,11 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         backRoute() {
             const { view, ...query } = this.$route.query;
-            const inbox = view === 'done' || view === 'started' ? view : 'todo';
-            return { name: `sw.approval.flow.${inbox}`, query };
+            const inbox =
+                typeof view === 'string' && ['done', 'started', ...approvalInboxViews.participants()].includes(view)
+                    ? view
+                    : 'todo';
+            return { ...approvalInboxViews.route(inbox), query };
         },
         formRows() {
             if (!this.detail) {

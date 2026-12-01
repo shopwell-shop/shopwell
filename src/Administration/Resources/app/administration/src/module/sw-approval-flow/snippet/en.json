@@ -16,6 +16,7 @@
         "notification": {
             "approved": "Your request was approved.",
             "rejected": "Your request was rejected.",
+            "copied": "An approval was copied to you.",
             "assigned": "An approval is waiting for your review.",
             "reminder": "The applicant reminded you to review an approval",
             "overdue": "An approval task is overdue.",
@@ -77,6 +78,7 @@
         "views": {
             "todo": "Pending",
             "done": "Reviewed",
+            "copied": "Copied to me",
             "started": "My requests",
             "drafts": "Drafts"
         },
@@ -129,6 +131,7 @@
         "empty": {
             "todo": "No pending approvals",
             "done": "No completed reviews",
+            "copied": "No approvals copied to you",
             "started": "No requests submitted",
             "filtered": "No requests match these filters",
             "drafts": "No saved drafts"
@@ -314,6 +317,7 @@
             "condition": "Conditional branch",
             "start": "Start",
             "approval": "Approval",
+            "copy": "Copy",
             "subflow": "Subflow",
             "parallelSplit": "Parallel approval",
             "parallelJoin": "Parallel join",
@@ -412,6 +416,10 @@
             "moveReviewerDown": "Move reviewer {position} down",
             "reviewers": "Reviewers",
             "settings": "Node settings",
+            "recipients": "Copy recipients",
+            "selectRecipients": "Select recipients",
+            "recipientCount": "{count} recipient | {count} recipients",
+            "copyFieldAccess": "Fields visible to recipients",
             "noReviewers": "No approvers selected",
             "roleCount": "{count} role | {count} roles",
             "reviewerCount": "{count} approver | {count} approvers",

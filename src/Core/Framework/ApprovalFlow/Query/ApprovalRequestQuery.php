@@ -4,6 +4,7 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Query;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Psr\Container\ContainerInterface;
 use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Diagnostics\GraphDiagnostics;
@@ -77,14 +78,18 @@ class ApprovalRequestQuery
         private readonly ApprovalDiagramReader $diagrams,
         private readonly EventDispatcherInterface $events,
         private readonly ApprovalFormResubmission $resubmission,
+        private readonly ContainerInterface $participantViews,
     ) {
     }
 
     /**
      * @return array{data: list<RequestSummary>, meta: array{total: int}}
      */
-    public function search(ApprovalRequestView $view, int $limit, int $offset, ?ApprovalInstanceStatus $status, Context $context, string $term = ''): array
+    public function search(ApprovalRequestView|string $view, int $limit, int $offset, ?ApprovalInstanceStatus $status, Context $context, string $term = ''): array
     {
+        if (\is_string($view)) {
+            $view = ApprovalRequestView::tryFrom($view) ?? $view;
+        }
         $userId = $this->userId($context);
         $criteria = (new Criteria())
             ->addAssociation('instance.release')
@@ -94,6 +99,14 @@ class ApprovalRequestQuery
             ->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING), new FieldSorting('id', FieldSorting::DESCENDING));
         if ($view === ApprovalRequestView::Started) {
             $criteria->addFilter(new EqualsFilter('initiatorId', $userId));
+        } elseif (\is_string($view)) {
+            if (!$this->participantViews->has($view)) {
+                throw ApprovalFlowException::invalidRequestQuery('Unknown personal approval view.');
+            }
+            $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_AND, [
+                new EqualsFilter('instance.executions.participants.recipientId', $userId),
+                new EqualsFilter('instance.executions.participants.view', $view),
+            ]));
         } else {
             $taskFilter = $view === ApprovalRequestView::Todo
                 ? new EqualsAnyFilter('instance.executions.tasks.status', [ApprovalTaskStatus::Pending->value, ApprovalTaskStatus::Blocked->value])
@@ -146,6 +159,7 @@ class ApprovalRequestQuery
         $criteria = (new Criteria([$requestId]))->addAssociation('instance.release')->addAssociation('binding');
         $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
             new EqualsFilter('initiatorId', $userId),
+            new EqualsFilter('instance.executions.participants.recipientId', $userId),
             new EqualsFilter('instance.executions.tasks.assigneeId', $userId),
         ]));
         $request = $this->requests->search($criteria, $context)->getEntities()->first();
@@ -158,6 +172,7 @@ class ApprovalRequestQuery
             ->addSorting(new FieldSorting('sequence'))
             ->addAssociation('branch')
             ->addAssociation('tasks');
+        $executionCriteria->getAssociation('participants')->addFilter(new EqualsFilter('recipientId', $userId));
         $executionCriteria->getAssociation('tasks')->addSorting(new FieldSorting('id'));
         $executions = $this->executions->search($executionCriteria, $context)->getEntities();
         $operationCriteria = (new Criteria())->addFilter(
@@ -192,7 +207,10 @@ class ApprovalRequestQuery
             ];
             $executionTasks = $execution->getTasks();
             \assert($executionTasks !== null);
+            $hasGrant = (bool) $execution->getParticipants()?->count();
+            $assigned = false;
             foreach ($executionTasks as $task) {
+                $assigned = $assigned || $task->getAssigneeId() === $userId;
                 $tasks[] = [
                     'id' => $task->getId(),
                     'executionId' => $execution->getId(),
@@ -202,14 +220,17 @@ class ApprovalRequestQuery
                     'blockedTaskId' => $task->getBlockedTaskId(),
                     'afterTaskId' => $task->getAfterTaskId(),
                 ];
-                if ($task->getAssigneeId() === $userId) {
-                    $release = $releases[$diagramId];
-                    $assignments[$release->getId()] ??= [
-                        'contractJson' => $release->getContractJson(),
-                        'nodePlanJson' => $release->getNodePlanJson(),
-                        'nodeIds' => [],
-                    ];
-                    $assignments[$release->getId()]['nodeIds'][] = $execution->getNodeId();
+            }
+            if ($assigned || $hasGrant) {
+                $release = $releases[$diagramId];
+                $assignments[$release->getId()] ??= [
+                    'contractJson' => $release->getContractJson(),
+                    'nodePlanJson' => $release->getNodePlanJson(),
+                    'nodeIds' => [],
+                ];
+                $assignments[$release->getId()]['nodeIds'][] = $execution->getNodeId();
+                if ($hasGrant) {
+                    $assignments[$release->getId()]['grantedNodes'][$execution->getNodeId()] = true;
                 }
             }
         }

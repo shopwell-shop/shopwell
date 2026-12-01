@@ -223,6 +223,35 @@ Integration tests cover every changed frozen document, changed deployment bytes,
 Actual DI assemblies exercise core and independently tagged business nodes, missing exact executor versions, missing artifact bindings, whole-release failure before entry and compiler drift during configuration restoration.
 The extraction retains the existing configuration validation, error causes, JSON shapes and immediate freezing tests.
 
+## Transactional node entry extensions
+
+`ApprovalNodeEnteredEvent` runs after the engine applies a verified node entry, inside the same instance command transaction.
+Subscribers receive the execution and release identifiers, exact node type and version, and its frozen compiled configuration.
+Database writes on the same connection roll back with a failed command.
+Use an outbox for external delivery.
+Declare required subscriber classes through `NodeConfigurationDependencies` so publication records their artifacts.
+
+The built-in `core:copy@1.0.0` compiler and executor use the ordinary `advance` effect.
+Its subscriber records a participant grant for each active recipient and sends a private Administration notification.
+Register a participant inbox with the `approval_flow.participant_view` tag and its `view` attribute.
+A subscriber can call `ApprovalParticipantAccess::grant()` with the entry event, view name and recipient IDs.
+Each grant authorizes only the `fields` rules of that execution's frozen node.
+The Administration presentation registers its settings, icon, directory IDs and publication comparison fields with `registerNode`.
+Register the corresponding tab with `Shopwell.Service('approvalInboxViews').register(view)` and provide the view label and empty-state snippets.
+
+### Current extension boundaries
+
+| Capability | Current implementation | Candidate for extraction |
+| --- | --- | --- |
+| Conditional and parallel branches | Versioned nodes register compilers, executors and topology validators. | The designer's branch placement still selects `core:approval` explicitly. A branch template could declare the node to create and how to initialize its settings. |
+| Assignees and voting | Versioned sources resolve users, and registered policies evaluate votes. | The compiler recognizes fixed users directly. Single-reviewer cardinality is checked in both the compiler and the assignee resolver. These rules belong to their respective source and policy. |
+| Task deadlines | The runtime schedules deadlines and invokes a tagged timeout policy. | The settings panel defaults to `core:notify`. A policy catalogue could let another registered policy supply its label and settings. |
+| Return, transfer and additional review | Each operation has admission rules, a command receipt and recorded history. | The task menu lists the actions explicitly. Action contributions could supply the menu and dialog while commands continue to enforce ownership and valid targets. |
+| Publication | The compiler freezes versions and artifacts. | `NodePlanCompiler` recognizes approval and subflow configuration classes to collect their dependencies. A new kind of dependency would benefit from an explicit configuration contract. |
+
+The engine owns command locking, replay, version checks and the accounting of arrivals within a scope.
+Voting rules, routing choices and participant notifications can vary independently of those guarantees.
+
 ## Instance lifecycle boundary
 
 `ApprovalInstanceStatus` is the closed enum used by the instance and operation DAL models.

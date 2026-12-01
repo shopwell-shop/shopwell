@@ -125,7 +125,7 @@ async function createWrapper(search = jest.fn().mockResolvedValue({ data: [reque
     });
     await flushPromises();
     return {
-        wrapper: wrapper as unknown as VueWrapper<ComponentPublicInstance<{ view: ApprovalView | 'drafts' }>>,
+        wrapper: wrapper as unknown as VueWrapper<ComponentPublicInstance<{ view: ApprovalView }>>,
         search,
         searchDrafts,
         renameDraft,

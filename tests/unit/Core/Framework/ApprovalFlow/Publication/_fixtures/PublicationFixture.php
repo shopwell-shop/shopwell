@@ -16,6 +16,9 @@ use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphSchemaValidator;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\CoreNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompilerRegistry;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Copy\ApprovalCopyDelivery;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Copy\CopyExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Copy\CopyNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\Artifact\ArtifactManifestLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\NodePlanCompiler;
@@ -71,7 +74,7 @@ final class PublicationFixture
         $bytes = 'Synthetic retained bytes for test deployment attestation.';
         $filesystem->dumpFile($directory . '/core.artifact', $bytes);
         $services = [];
-        foreach (array_merge([ApprovalReleaseCompiler::class, ArtifactManifestLoader::class, NodePlanCompiler::class, CoreNodeCompiler::class, StartExecutor::class, ApprovalExecutor::class, EndExecutor::class, SubflowExecutor::class, SingleApprovalPolicy::class, AllApprovalPolicy::class, AnyApprovalPolicy::class, SequentialApprovalPolicy::class], $classes) as $class) {
+        foreach (array_merge([ApprovalReleaseCompiler::class, ArtifactManifestLoader::class, NodePlanCompiler::class, CoreNodeCompiler::class, StartExecutor::class, CopyExecutor::class, CopyNodeCompiler::class, ApprovalCopyDelivery::class, ApprovalExecutor::class, EndExecutor::class, SubflowExecutor::class, SingleApprovalPolicy::class, AllApprovalPolicy::class, AnyApprovalPolicy::class, SequentialApprovalPolicy::class], $classes) as $class) {
             $services[] = ['class' => $class, 'artifact' => 'test:application@1.0.0'];
         }
         $path = $directory . '/manifest.json';

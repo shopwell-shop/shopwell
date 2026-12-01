@@ -86,6 +86,9 @@ use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionOperatorRegistr
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionPresence;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionRuleValidator;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Condition\ConditionScalar;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Copy\ApprovalCopyDelivery;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Copy\CopyExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Copy\CopyNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelGraphValidator;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelJoinExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelNodeCompiler;
@@ -99,6 +102,8 @@ use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDesignCatalog;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDiagramReader;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalFormReader;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
+use Shopwell\Core\Framework\ApprovalFlow\Query\Participant\ApprovalParticipantAccess;
+use Shopwell\Core\Framework\ApprovalFlow\Query\Participant\ApprovalParticipantDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseLoadedSubscriber;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
@@ -120,6 +125,7 @@ use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\ProgressApprovalFlowsTask
 use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\RemindOverdueApprovalsTask;
 use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\RemindOverdueApprovalsTaskHandler;
 use Shopwell\Core\Framework\ApprovalFlow\Telemetry\ApprovalFlowHealthCollector;
+use Shopwell\Core\Framework\Notification\NotificationService;
 use Shopwell\Core\Framework\Telemetry\Metrics\Meter;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -144,6 +150,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $services->set(ApprovalRequestQuery::class)->args([
         service('approval_flow_request.repository'), service('approval_flow_execution.repository'), service('approval_flow_operation.repository'), service(ApprovalFormReader::class),
         service('user.repository'), service(Connection::class), service('approval_flow_execution_scope.repository'), service(ApprovalDiagramReader::class), service('event_dispatcher'), service(ApprovalFormResubmission::class),
+        tagged_locator('approval_flow.participant_view', 'view'),
     ]);
     $services->set(ApprovalDesignController::class)->args([service(ApprovalDesignCatalog::class), service(GraphDiagnostics::class), service(ApprovalDraftService::class)])->tag('controller.service_arguments');
     $services->set(ApprovalReleaseController::class)->args([
@@ -212,6 +219,12 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $services->set(ApprovalExecutionScopeDefinition::class)->tag('shopwell.entity.definition');
     $services->set(ApprovalExecutionBranchDefinition::class)->tag('shopwell.entity.definition');
     $services->set(ApprovalOperationDefinition::class)->tag('shopwell.entity.definition');
+    $services->set(ApprovalParticipantDefinition::class)->tag('shopwell.entity.definition');
+    $services->set(ApprovalParticipantAccess::class)->args([service('approval_flow_participant.repository'), service(ApprovalInstanceWriteGuard::class)]);
+    $services->set(ApprovalCopyDelivery::class)->args([
+        service(ApprovalParticipantAccess::class), service('user.repository'),
+        service(NotificationService::class), service(Connection::class),
+    ])->tag('kernel.event_subscriber')->tag('approval_flow.participant_view', ['view' => ApprovalCopyDelivery::VIEW]);
     $services->set(ApprovalTaskDefinition::class)->tag('shopwell.entity.definition');
     $services->set(DeliverApprovalResultsTask::class)->tag('shopwell.scheduled.task');
     $services->set(DeliverApprovalResultsTaskHandler::class)
@@ -261,7 +274,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
         service(ApprovalReleaseLoader::class),
     ]);
     $services->set(ApprovalFlowExecutor::class)->args([
-        service(ApprovalExecutionStore::class), service(ApprovalExecutionPreparation::class), service(ApprovalReleaseLoader::class),
+        service(ApprovalExecutionStore::class), service(ApprovalExecutionPreparation::class), service(ApprovalReleaseLoader::class), service('event_dispatcher'),
     ]);
     $services->set(StartInstanceHandler::class)->args([
         service(ApprovalExecutionStore::class), service(ApprovalFlowExecutor::class), service(ApprovalReleaseLoader::class),
@@ -402,6 +415,9 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
         ->tag('approval_flow.node_compiler');
     $services->set(ConditionNodeExecutor::class)->args([service(ConditionOperatorRegistry::class)])->tag('approval_flow.node_executor');
     $services->set(ConditionBindingSubscriber::class)->args([service(ConditionOperatorRegistry::class)])->tag('kernel.event_subscriber');
+    $services->set(CopyNodeCompiler::class)
+        ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class)])
+        ->tag('approval_flow.node_compiler');
     $services->set(ParallelNodeCompiler::class)
         ->args([service(NodeTypeRegistry::class), service(GraphJsonDecoder::class), service(GraphSchemaValidator::class)])
         ->tag('approval_flow.node_compiler');
@@ -409,6 +425,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $services->set(NodeCompilerRegistry::class)
         ->args([tagged_iterator('approval_flow.node_compiler')]);
     $services->set(StartExecutor::class)->tag('approval_flow.node_executor');
+    $services->set(CopyExecutor::class)->tag('approval_flow.node_executor');
     $services->set(ApprovalExecutor::class)->tag('approval_flow.node_executor');
     $services->set(EndExecutor::class)->tag('approval_flow.node_executor');
     $services->set(SubflowExecutor::class)->tag('approval_flow.node_executor');

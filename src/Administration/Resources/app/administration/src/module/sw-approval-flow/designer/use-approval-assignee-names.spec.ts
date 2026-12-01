@@ -2,7 +2,8 @@
 import { computed, defineComponent, shallowRef } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { ApprovalDesignGraph } from '../approval-flow-design.types';
-import { assigneeSummary } from './approval-assignee-sources';
+import { assigneeSummary, reviewerRoleIds, reviewerUserIds } from './approval-assignee-sources';
+import ApprovalDesignerService from './approval-designer.service';
 import { useApprovalAssigneeNames } from './use-approval-assignee-names';
 
 const node: ApprovalDesignGraph['nodes'][number] = {
@@ -45,13 +46,26 @@ describe('approval card reviewers', () => {
         const graph = shallowRef<ApprovalDesignGraph>({
             id: 'sample',
             schemaVersion: '1.0.0',
-            nodes: [node, { ...node, id: 'second' }],
+            nodes: [node, { ...node, id: 'audit', type: 'example:audit', typeVersion: '2.0.0' }],
             connections: [],
             extensions: {},
             meta: { name: '', formSchemaRef: '', editingMode: 'oa' },
             layout: { algorithm: '', nodes: [] },
         });
-        const search = jest.fn().mockResolvedValue([{ id: 'one', name: '陈晓' }]);
+        const designer = new ApprovalDesignerService();
+        designer.registerNode('core:approval@1.0.0', {
+            settingsComponent: 'sw-approval-flow-node-settings',
+            initialConfiguration: () => ({}),
+            directoryIds: (item, entity) => (entity === 'user' ? reviewerUserIds(item) : reviewerRoleIds(item)),
+        });
+        designer.registerNode('example:audit@2.0.0', {
+            settingsComponent: 'example-audit-settings',
+            initialConfiguration: () => ({}),
+            directoryIds: (_item, entity) => (entity === 'user' ? ['auditor'] : []),
+        });
+        const search = jest
+            .fn<Promise<{ id: string; name: string }[]>, [{ ids: string[] }, unknown]>()
+            .mockResolvedValue([{ id: 'one', name: '陈晓' }]);
         const create = jest.fn().mockReturnValue({ search });
         const wrapper = mount(
             defineComponent({
@@ -73,6 +87,7 @@ describe('approval card reviewers', () => {
             {
                 global: {
                     provide: {
+                        approvalDesignerService: designer,
                         repositoryFactory: { create },
                         acl: { can: (privilege: string) => privilege === 'user:read' },
                     },
@@ -82,6 +97,7 @@ describe('approval card reviewers', () => {
         await flushPromises();
         expect(create.mock.calls).toEqual([['user']]);
         expect(search).toHaveBeenCalledTimes(1);
+        expect(search.mock.calls[0][0].ids).toEqual(['auditor', 'one', 'two']);
         expect(wrapper.text()).toBe(
             '陈晓 · sw-approval-flow.designer.reviewerCount 1 · sw-approval-flow.designer.roleCount 1 · Requester',
         );

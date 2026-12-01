@@ -1,12 +1,11 @@
 /** @sw-package framework */
+import { approvalInboxViews } from '../../approval-inbox-views';
 import { isAxiosError } from 'axios';
 import useNotification from 'src/app/composables/use-notification';
 import type { PropType } from 'vue';
 import type { ApprovalRequest, ApprovalStatus, ApprovalView, SubmissionDraft } from '../../approval-flow.types';
 import template from './sw-approval-flow-list.html.twig';
 import './sw-approval-flow-list.scss';
-
-type ListView = ApprovalView | 'drafts';
 
 const statuses: ApprovalStatus[] = [
     'draft',
@@ -31,7 +30,7 @@ export default Shopwell.Component.wrapComponentConfig({
     template,
     inject: ['approvalFlowApiService', 'acl'],
     props: {
-        view: { type: String as PropType<ListView>, required: true },
+        view: { type: String as PropType<ApprovalView>, required: true },
     },
     data() {
         return {
@@ -76,7 +75,12 @@ export default Shopwell.Component.wrapComponentConfig({
             };
         },
         tabs() {
-            const views: ListView[] = ['todo', 'done', 'started'];
+            const views = [
+                'todo',
+                'done',
+                'started',
+                ...approvalInboxViews.participants(),
+            ];
             if (this.acl.can('approval_flow.creator')) {
                 views.push('drafts');
             }
@@ -178,9 +182,9 @@ export default Shopwell.Component.wrapComponentConfig({
                 }
             }
         },
-        onViewChange(view: ListView): void {
+        onViewChange(view: ApprovalView): void {
             void this.$router.push({
-                name: `sw.approval.flow.${view}`,
+                ...approvalInboxViews.route(view),
                 query: { limit: String(this.limit), ...(this.term ? { term: this.term } : {}) },
             });
         },

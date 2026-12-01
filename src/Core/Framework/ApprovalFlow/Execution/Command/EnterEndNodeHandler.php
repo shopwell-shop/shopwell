@@ -52,6 +52,6 @@ class EnterEndNodeHandler implements ApprovalExecutionCommandHandler
         }
         $plan = $this->preparation->fromEffect($command, $release, $execution, $effect);
 
-        return $this->executor->execute($command, $plan) ?? $this->executor->run($command, $release) ?? ApprovalInstanceStatus::Running;
+        return $this->executor->executeEntry($command, $release, $plan) ?? $this->executor->run($command, $release) ?? ApprovalInstanceStatus::Running;
     }
 }
