@@ -2,6 +2,7 @@
 
 namespace Shopwell\Tests\Unit\Core\Checkout\Cart\Order\Stubs;
 
+use Shopwell\Core\Checkout\Cart\Delivery\Struct\Delivery;
 use Shopwell\Core\Checkout\Cart\LineItem\LineItem;
 use Shopwell\Core\Content\Product\ProductDefinition;
 use Shopwell\Core\Defaults;
@@ -221,6 +222,7 @@ final class CartOrderConversionStub
                         'regulationPrice' => null,
                         'extensions' => [],
                     ],
+                    'identifier' => 'order-delivery-id',
                     'payload' => [],
                     'extensions' => [
                         'originalId' => [
@@ -257,6 +259,7 @@ final class CartOrderConversionStub
                     ],
                     'paymentMethodId' => 'order-transaction-cancelled-payment-method-id',
                     'validationStruct' => null,
+                    'identifier' => 'order-transaction-cancelled-id',
                     'payload' => [],
                     'extensions' => [
                         'originalId' => [
@@ -279,6 +282,7 @@ final class CartOrderConversionStub
                     ],
                     'paymentMethodId' => 'order-transaction-payment-method-id',
                     'validationStruct' => null,
+                    'identifier' => 'order-transaction-id',
                     'payload' => [],
                     'extensions' => [
                         'originalId' => [
@@ -301,6 +305,7 @@ final class CartOrderConversionStub
                     ],
                     'paymentMethodId' => 'order-transaction-failed-payment-method-id',
                     'validationStruct' => null,
+                    'identifier' => 'order-transaction-failed-id',
                     'payload' => [],
                     'extensions' => [
                         'originalId' => [
@@ -405,6 +410,7 @@ final class CartOrderConversionStub
                     ],
                 ],
                 'deliveries' => [[
+                    'identifier' => Delivery::DEFAULT_IDENTIFIER,
                     'positions' => [],
                     'shippingCosts' => [
                         'calculatedTaxes' => [],
@@ -556,6 +562,7 @@ final class CartOrderConversionStub
                 ],
             ],
             'deliveries' => [[
+                'identifier' => Delivery::DEFAULT_IDENTIFIER,
                 'positions' => [],
                 'shippingCosts' => [
                     'calculatedTaxes' => [],

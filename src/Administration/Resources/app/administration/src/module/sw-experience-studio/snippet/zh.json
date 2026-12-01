@@ -182,6 +182,33 @@
             }
           }
         },
+        "showFiltersInOffcanvas": {
+          "title": "在侧边栏显示筛选",
+          "helpText": "屏幕宽度低于所选断点时，点击筛选按钮打开侧边栏。达到断点后，直接显示筛选项。",
+          "options": {
+            "never": {
+              "label": "从不"
+            },
+            "sm": {
+              "label": "低于 SM"
+            },
+            "md": {
+              "label": "低于 MD"
+            },
+            "lg": {
+              "label": "低于 LG"
+            },
+            "xl": {
+              "label": "低于 XL"
+            },
+            "xxl": {
+              "label": "低于 XXL"
+            },
+            "always": {
+              "label": "始终"
+            }
+          }
+        },
         "visibleFilterCount": {
           "title": "可见筛选项数量"
         },
@@ -1252,8 +1279,12 @@
         "description": "在网格容器中排列商品价格、评分、配送信息、规格选择、数量选择和购买按钮。"
       },
       "category-page": {
-        "name": "分类页",
-        "description": "用于组成分类页面的组件集合。"
+        "name": "分类页（带侧栏）",
+        "description": "在侧栏显示分类导航及筛选项，并展示商品列表。"
+      },
+      "category-page-full-width": {
+        "name": "分类页（全宽）",
+        "description": "以全宽布局展示商品列表和筛选项。"
       },
       "image-slider": {
         "name": "图片轮播",

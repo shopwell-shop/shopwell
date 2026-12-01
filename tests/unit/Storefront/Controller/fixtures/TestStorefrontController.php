@@ -3,8 +3,10 @@
 namespace Shopwell\Tests\Unit\Storefront\Controller\fixtures;
 
 use Shopwell\Core\Checkout\Cart\Cart;
+use Shopwell\Core\Framework\ContentSystem\Output\Struct\ContentPage;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Script\Execution\Hook;
+use Shopwell\Core\System\SalesChannel\SalesChannelContext;
 use Shopwell\Storefront\Controller\StorefrontController;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -78,5 +80,10 @@ class TestStorefrontController extends StorefrontController
     public function testHook(Hook $hook): void
     {
         $this->hook($hook);
+    }
+
+    public function testLoadContentPage(string $path, Request $request, SalesChannelContext $context): ?ContentPage
+    {
+        return $this->loadContentPage($path, $request, $context);
     }
 }

@@ -1080,6 +1080,7 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             'transactions.createdAt',
             'transactions.customFields',
             'transactions.id',
+            'transactions.identifier',
             'transactions.order',
             'transactions.orderId',
             'transactions.orderVersionId',
@@ -1116,6 +1117,7 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             'deliveries.createdAt',
             'deliveries.customFields',
             'deliveries.id',
+            'deliveries.identifier',
             'deliveries.order',
             'deliveries.orderId',
             'deliveries.orderVersionId',
@@ -1190,6 +1192,10 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
         expect(possibleSelectionResult).not.toContain('user');
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/14069
+     */
     it('should not filter out read-only properties', async () => {
         const wrapper = await createWrapper('customer');
         await flushPromises();

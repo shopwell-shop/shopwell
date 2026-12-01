@@ -391,26 +391,6 @@ class ProductListingDataLoaderTest extends TestCase
         static::assertSame([], $result->getCacheTags());
     }
 
-    #[TestDox('preserves an out-of-range pagination exception for the response handler')]
-    public function testLoadPreservesOutOfRangePaginationException(): void
-    {
-        $exception = ProductException::pageOutOfRange(99, 3);
-        $this->listingRoute->method('load')->willThrowException($exception);
-
-        try {
-            $this->loader->load(
-                new LoaderInputs(['property' => Uuid::randomHex(), 'associations' => []]),
-                self::requirement(),
-                Generator::generateSalesChannelContext(),
-                new Request(['p' => 99]),
-            );
-
-            static::fail('Expected the pagination exception to reach the response handler');
-        } catch (ProductException $caught) {
-            static::assertSame($exception, $caught);
-        }
-    }
-
     #[TestDox('lets a TypeError from the listing route propagate instead of degrading')]
     public function testLoadLetsThrowableOutsideShopwellHttpExceptionPropagate(): void
     {
@@ -438,6 +418,23 @@ class ProductListingDataLoaderTest extends TestCase
         } catch (\TypeError $caught) {
             static::assertSame($typeError, $caught);
         }
+    }
+
+    #[TestDox('lets a requested listing page beyond the last one propagate instead of degrading')]
+    public function testLoadLetsPageOutOfRangePropagate(): void
+    {
+        $exception = ProductException::pageOutOfRange(99, 1);
+
+        $this->listingRoute->method('load')->willThrowException($exception);
+
+        $this->expectExceptionObject($exception);
+
+        $this->loader->load(
+            new LoaderInputs(['property' => Uuid::randomHex(), 'associations' => []]),
+            self::requirement(),
+            Generator::generateSalesChannelContext(),
+            new Request(['p' => 99]),
+        );
     }
 
     /**

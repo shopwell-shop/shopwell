@@ -144,6 +144,11 @@ describe('module/sw-customer/page/sw-customer-list', () => {
         expect(search.mock.calls.at(-1)[0].filters).toContainEqual(Criteria.equals('foo', 'bar'));
     });
 
+    /**
+     * Sorting the customer listing by customer group returned an API error.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16050
+     */
     it('should sort the customer group column by its name field', async () => {
         const { wrapper } = await createWrapper();
         const columns = wrapper.getComponent({ name: 'sw-entity-listing' }).props('columns');

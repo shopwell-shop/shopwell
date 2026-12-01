@@ -10,6 +10,7 @@ use Shopwell\Core\Checkout\Cart\Cart;
 use Shopwell\Core\Checkout\Cart\Error\Error;
 use Shopwell\Core\Checkout\Cart\Error\GenericCartError;
 use Shopwell\Core\Content\Media\MediaUrlPlaceholderHandlerInterface;
+use Shopwell\Core\Content\Product\ProductException;
 use Shopwell\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
 use Shopwell\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopwell\Core\Framework\ContentSystem\Output\Struct\ContentPage;
@@ -756,5 +757,21 @@ class StorefrontControllerTest extends TestCase
 
         $this->controller->setContainer($container);
         $this->controller->testRedirectToRoute('test_route', ['test' => 'param']);
+    }
+
+    public function testLoadContentPageThrowsWhenTheListingPageIsOutOfRange(): void
+    {
+        $exception = ProductException::pageOutOfRange(99, 1);
+
+        $contentRoute = static::createStub(AbstractContentRoute::class);
+        $contentRoute->method('load')->willThrowException($exception);
+
+        $container = new ContainerBuilder();
+        $container->set(AbstractContentRoute::class, $contentRoute);
+        $this->controller->setContainer($container);
+
+        $this->expectExceptionObject($exception);
+
+        $this->controller->testLoadContentPage('/category/id', new Request(), static::createStub(SalesChannelContext::class));
     }
 }

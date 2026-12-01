@@ -5,6 +5,9 @@ namespace Shopwell\Core\Checkout\Cart\Delivery\Struct;
 use Shopwell\Core\Checkout\Cart\PayloadTrait;
 use Shopwell\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopwell\Core\Checkout\Shipping\ShippingMethodEntity;
+use Shopwell\Core\Framework\Deprecation\BCChange\ParameterTypeNarrowing;
+use Shopwell\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
+use Shopwell\Core\Framework\Feature;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Struct\Struct;
 
@@ -13,18 +16,41 @@ class Delivery extends Struct
 {
     use PayloadTrait;
 
+    final public const DEFAULT_IDENTIFIER = 'default';
+
+    protected ?string $identifier = null;
+
     /**
      * @var list<string>|null
      */
     private ?array $ruleIds = null;
 
+    /**
+     * @param string|null $identifier names the delivery within the cart: unique in the cart and the same for the same delivery in the next calculation
+     */
+    #[ParameterTypeNarrowing(version: 'v6.8.0', parameterName: 'identifier', newType: 'string', description: 'The parameter loses its null default and becomes required.')]
     public function __construct(
         protected DeliveryPositionCollection $positions,
         protected DeliveryDate $deliveryDate,
         protected ShippingMethodEntity $shippingMethod,
         protected ShippingLocation $location,
-        protected CalculatedPrice $shippingCosts
+        protected CalculatedPrice $shippingCosts,
+        ?string $identifier = null,
     ) {
+        if ($identifier === null) {
+            Feature::triggerDeprecationOrThrow('v6.8.0.0', 'Not passing $identifier to ' . static::class . ' is deprecated, it will be required in v6.8.0.0.');
+        }
+
+        $this->identifier = $identifier;
+    }
+
+    /**
+     * Null for deliveries built without an identifier, which can not be addressed
+     */
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'string')]
+    public function getIdentifier(): ?string
+    {
+        return $this->identifier;
     }
 
     public function getPositions(): DeliveryPositionCollection

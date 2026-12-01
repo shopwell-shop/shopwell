@@ -2,6 +2,7 @@
 
 namespace Shopwell\Core\Checkout\Cart\Error;
 
+use Shopwell\Core\Checkout\Shipping\Cart\Error\ShippingMethodBlockedError;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Struct\Collection;
 use Shopwell\Core\Framework\Util\Hasher;
@@ -17,6 +18,12 @@ class ErrorCollection extends Collection
      */
     public function add($error): void
     {
+        $replaced = $this->get($error->getId());
+
+        if ($error instanceof ShippingMethodBlockedError && $replaced instanceof ShippingMethodBlockedError) {
+            $error->addDeliveryIdentifiersOf($replaced);
+        }
+
         $this->set($error->getId(), $error);
     }
 

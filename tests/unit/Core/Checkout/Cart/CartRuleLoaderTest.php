@@ -240,6 +240,7 @@ class CartRuleLoaderTest extends TestCase
                     '%id%' => 'shipping-method-id',
                     '%name%' => 'Standard',
                     '%reason%' => $reason,
+                    '%deliveryIdentifiers%' => [],
                 ], $parameters);
 
                 return '配送方式“Standard”已对您当前的购物车禁用。';

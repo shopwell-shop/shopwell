@@ -786,6 +786,11 @@ describe('modules/sw-user/page/sw-user-detail', () => {
         });
     });
 
+    /**
+     * Changing the own password showed a save error and logged the user out.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/7606
+     */
     it('should update the auth token if user password is changed', async () => {
         Shopwell.Application.$container.resetProviders();
         Shopwell.Application.addServiceProvider('localeHelper', () => ({ setLocaleWithId: () => Promise.resolve() }));
@@ -807,6 +812,11 @@ describe('modules/sw-user/page/sw-user-detail', () => {
         expect(mockedLoginService.setBearerAuthentication).not.toHaveBeenCalled();
     });
 
+    /**
+     * Saving another user re-authenticated with that user's password and failed.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/12040
+     */
     it('should not update the auth token if user a different user then the currently logged in user is changed', async () => {
         Shopwell.Application.$container.resetProviders();
         Shopwell.Application.addServiceProvider('localeHelper', () => ({ setLocaleWithId: () => Promise.resolve() }));
@@ -873,6 +883,11 @@ describe('modules/sw-user/page/sw-user-detail', () => {
         expect(persistedAdmin).toBe(false);
     });
 
+    /**
+     * The user detail page kept loading forever after a duplicate email.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/17062
+     */
     it('should stop loading when the email is already used', async () => {
         const saveSpy = jest.spyOn(wrapper.vm.userRepository, 'save');
         jest.spyOn(wrapper.vm, 'checkEmail').mockResolvedValue(false);

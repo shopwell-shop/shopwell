@@ -2,7 +2,7 @@
 
 namespace Shopwell\Core\Content\Product\ContentSystem\DataLoader;
 
-use Shopwell\Core\Content\Product\ProductException;
+use Shopwell\Core\Content\Product\Exception\ProductListingPageOutOfRangeException;
 use Shopwell\Core\Content\Product\SalesChannel\Listing\AbstractProductListingRoute;
 use Shopwell\Core\Content\Product\SalesChannel\Listing\ProductListingResult;
 use Shopwell\Core\Framework\ContentSystem\Hydration\DataLoader\AbstractContentDataLoader;
@@ -80,13 +80,13 @@ class ProductListingDataLoader extends AbstractContentDataLoader
         // enumerated union: src/Core/Framework/ContentSystem/Hydration/DataLoader/README.md#degradation-boundary
         // Known local throws: a category assigned to a deleted or filterless product stream surfaces as
         // EntityNotFoundException or NoFilterException out of ProductStreamBuilder.
+        // A requested page beyond the last one is not a broken element but a nonexistent page, so it propagates
+        // and answers the request with 404.
         try {
             $response = $this->listingRoute->load($navigationId, $request, $context, $criteria);
-        } catch (ShopwellHttpException $exception) {
-            if ($exception instanceof ProductException && $exception->is(ProductException::LISTING_PAGE_OUT_OF_RANGE)) {
-                throw $exception;
-            }
-
+        } catch (ProductListingPageOutOfRangeException $e) {
+            throw $e;
+        } catch (ShopwellHttpException) {
             return ContentDataLoaderResult::notFound();
         }
 

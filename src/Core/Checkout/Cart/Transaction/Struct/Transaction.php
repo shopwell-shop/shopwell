@@ -4,6 +4,9 @@ namespace Shopwell\Core\Checkout\Cart\Transaction\Struct;
 
 use Shopwell\Core\Checkout\Cart\PayloadTrait;
 use Shopwell\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
+use Shopwell\Core\Framework\Deprecation\BCChange\ParameterTypeNarrowing;
+use Shopwell\Core\Framework\Deprecation\BCChange\ReturnTypeNarrowing;
+use Shopwell\Core\Framework\Feature;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Struct\Struct;
 
@@ -12,12 +15,35 @@ class Transaction extends Struct
 {
     use PayloadTrait;
 
+    final public const DEFAULT_IDENTIFIER = 'default';
+
+    protected ?string $identifier = null;
+
     protected ?Struct $validationStruct = null;
 
+    /**
+     * @param string|null $identifier names the transaction within the cart: unique in the cart and the same for the same transaction in the next calculation
+     */
+    #[ParameterTypeNarrowing(version: 'v6.8.0', parameterName: 'identifier', newType: 'string', description: 'The parameter loses its null default and becomes required.')]
     public function __construct(
         protected CalculatedPrice $amount,
-        protected string $paymentMethodId
+        protected string $paymentMethodId,
+        ?string $identifier = null,
     ) {
+        if ($identifier === null) {
+            Feature::triggerDeprecationOrThrow('v6.8.0.0', 'Not passing $identifier to ' . static::class . ' is deprecated, it will be required in v6.8.0.0.');
+        }
+
+        $this->identifier = $identifier;
+    }
+
+    /**
+     * Null for transactions built without an identifier, which can not be addressed
+     */
+    #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'string')]
+    public function getIdentifier(): ?string
+    {
+        return $this->identifier;
     }
 
     public function getAmount(): CalculatedPrice

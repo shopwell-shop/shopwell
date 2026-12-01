@@ -18,8 +18,8 @@ A guard on the raw value therefore rejects an uppercase configured id that would
 Decided against: One central wrapper for all loaders. It cannot give each loader its own code after the call, its own whole-or-partial handling and its own catch scope. An enumerated union of exception classes in the catch, because the reachable set is open. `ProductStreamBuilder` throws `EntityNotFoundException` and `NoFilterException` out of `ProductListingRoute` and `ProductCrossSellingRoute`. A decorator can also rewrap a named class into an unnamed one. `AppScriptProductPriceCalculator` hands app-script throwables to `ScriptExecutor`, which rethrows `ScriptExecutionFailedException`.
 
 Exceptions: `EntityCollectionLoader` maps an absent or empty id list to an empty collection, not to not-found.
-`ProductListingDataLoader` rethrows the same `ProductException::LISTING_PAGE_OUT_OF_RANGE` exception because it controls the request response rather than an element's missing data.
-The Storefront response handler redirects an out-of-range listing to its canonical first page; Store API requests keep the domain 404.
+`ProductListingDataLoader` rethrows `ProductListingPageOutOfRangeException`.
+The exception propagates through the Storefront controller and the request answers 404.
 Other `ShopwellHttpException` outcomes still degrade to not-found.
 
 In code:

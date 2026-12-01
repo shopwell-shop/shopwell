@@ -321,6 +321,11 @@ describe('module/sw-user/page/sw-user-list', () => {
         expect(userRepository.save).toHaveBeenCalledWith(expect.objectContaining({ id: 'other-user-id', active: false }));
     });
 
+    /**
+     * Deleting a user asked for a password instead of using the verification modal.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17565
+     */
     it('should ask for the password before deleting a user', async () => {
         loginAs('current-user-id');
 
