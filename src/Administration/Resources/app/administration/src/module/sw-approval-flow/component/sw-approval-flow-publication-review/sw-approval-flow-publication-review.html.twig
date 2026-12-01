@@ -5,39 +5,15 @@
         {{ $t('sw-approval-flow.review.loadError') }}
         <mt-button variant="tertiary" size="small" @click="loadBaseline">{{ $t('sw-approval-flow.general.retry') }}</mt-button>
     </mt-banner>
-    <template v-else>
-        <h3>{{ baseline
+    <sw-approval-flow-version-comparison
+        v-else
+        :definition-id="definitionId"
+        :heading="baseline
             ? $t('sw-approval-flow.review.versions', { before: baseline.revision, after: revision })
-            : $t('sw-approval-flow.review.first', { revision }) }}</h3>
-        <ul v-if="!baseline">
-            <li v-for="node in review.overview" :key="node.id">
-                <mt-icon :name="node.icon ?? 'regular-square'" size="16px" decorative />
-                <router-link :to="{ name: 'sw.approval.flow.designer', params: { id: definitionId }, query: { node: node.id } }">{{ node.title }}</router-link>
-            </li>
-        </ul>
-        <ul v-else-if="review.changes.length">
-            <li v-for="(change, index) in review.changes" :key="index">
-                <mt-badge :variant="{ added: 'positive', removed: 'critical', changed: 'neutral' }[change.kind]">
-                    {{ $t('sw-approval-flow.review.' + change.kind) }}
-                </mt-badge>
-                <div>
-                    <router-link v-if="change.nodeId" :to="{ name: 'sw.approval.flow.designer', params: { id: definitionId }, query: { node: change.nodeId } }">{{ change.label }}</router-link>
-                    <strong v-else>{{ change.label }}</strong>
-                    <details v-if="change.previousFields?.length">
-                        <summary>{{ $t('sw-approval-flow.review.previousSettings') }}</summary>
-                        <dl>
-                            <template v-for="(field, fieldIndex) in change.previousFields" :key="fieldIndex">
-                                <dt>{{ field.label }}</dt><dd>{{ field.value }}</dd>
-                            </template>
-                        </dl>
-                    </details>
-                    <p v-if="change.before !== undefined || change.after !== undefined">
-                        {{ change.before ?? '—' }} → {{ change.after ?? '—' }}
-                    </p>
-                </div>
-            </li>
-        </ul>
-        <p v-else>{{ $t('sw-approval-flow.review.noChanges') }}</p>
-    </template>
+            : $t('sw-approval-flow.review.first', { revision })"
+        :graph="graph"
+        :previous-graph="baseline?.graph"
+        :catalog="catalog"
+    />
 </div>
 {% endblock %}

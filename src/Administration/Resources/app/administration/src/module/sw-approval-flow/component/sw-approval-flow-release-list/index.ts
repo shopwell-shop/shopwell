@@ -1,7 +1,11 @@
 /** @sw-package framework */
 import type Repository from 'src/core/data/repository.data';
 import type { PropType } from 'vue';
-import type { ApprovalBusinessDescriptor, ApprovalDesignGraph } from '../../approval-flow-design.types';
+import type {
+    ApprovalBusinessDescriptor,
+    ApprovalDesignCatalog,
+    ApprovalDesignGraph,
+} from '../../approval-flow-design.types';
 import template from './sw-approval-flow-release-list.html.twig';
 
 /** @private */
@@ -12,6 +16,7 @@ export default Shopwell.Component.wrapComponentConfig({
     props: {
         definitionId: { type: String, required: true },
         allowActivation: { type: Boolean, default: false },
+        catalog: { type: Object as PropType<ApprovalDesignCatalog>, default: null },
         businessTypes: { type: Array as PropType<ApprovalBusinessDescriptor[]>, default: () => [] },
     },
     data(): {

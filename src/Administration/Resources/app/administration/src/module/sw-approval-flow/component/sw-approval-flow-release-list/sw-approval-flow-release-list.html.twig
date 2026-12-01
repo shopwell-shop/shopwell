@@ -63,6 +63,7 @@
     <sw-approval-flow-release-activation
         v-if="selectedRelease"
         :release="selectedRelease"
+        :catalog="catalog"
         :business-types="activationBusinessTypes"
         @close="selectedRelease = null"
         @activated="onActivated"

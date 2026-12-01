@@ -12,7 +12,6 @@ component sw-approval-flow-publication-review  private  ts  [private]
   visibility-source export  [private]
 
 inject
-  approvalDesignerService  [private]
   repositoryFactory  [private]
 
 props
@@ -25,11 +24,7 @@ data
   failed: any  [private]
   loading: any  [private]
 
-computed
-  review: any  [private]
-
 methods
-  describeNodes(graph: ApprovalDesignGraph): any  [private]
   loadBaseline(): Promise<void>  [private]
 
 blocks

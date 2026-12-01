@@ -29,6 +29,9 @@ async function mountReview(search: jest.Mock) {
                 repositoryFactory: { create: () => ({ search }) },
             },
             stubs: {
+                'sw-approval-flow-version-comparison': await wrapTestComponent('sw-approval-flow-version-comparison', {
+                    sync: true,
+                }),
                 'mt-banner': { template: '<div><slot/></div>' },
                 'mt-button': { template: '<button><slot/></button>' },
                 'mt-icon': true,

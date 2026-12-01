@@ -126,6 +126,11 @@ Shopwell.Service().register('approvalDesignerService', () => {
 
 /** @private */
 Shopwell.Component.register(
+    'sw-approval-flow-version-comparison',
+    () => import('./component/sw-approval-flow-version-comparison'),
+);
+/** @private */
+Shopwell.Component.register(
     'sw-approval-flow-publication-review',
     () => import('./component/sw-approval-flow-publication-review'),
 );

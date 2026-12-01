@@ -1,79 +1,32 @@
 /** @sw-package framework */
-import { computed, shallowRef, type PropType } from 'vue';
-import { useApprovalAssigneeNames } from '../../designer/use-approval-assignee-names';
+import { shallowRef, type PropType } from 'vue';
 import type { ApprovalDesignGraph, ApprovalDesignCatalog } from '../../approval-flow-design.types';
-import { publicationChanges } from '../../designer/approval-publication-changes';
 import template from './sw-approval-flow-publication-review.html.twig';
-import './sw-approval-flow-publication-review.scss';
 
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
     template,
-    inject: ['approvalDesignerService', 'repositoryFactory'],
+    inject: ['repositoryFactory'],
     props: {
         definitionId: { type: String, required: true },
         revision: { type: Number, required: true },
         graph: { type: Object as PropType<ApprovalDesignGraph>, required: true },
         catalog: { type: Object as PropType<ApprovalDesignCatalog>, default: null },
     },
-    setup(props) {
+    setup() {
         const baseline = shallowRef<{ revision: number; graph: ApprovalDesignGraph } | null>(null);
-        const graphs = computed(() => ({
-            ...props.graph,
-            nodes: [...props.graph.nodes, ...(baseline.value?.graph.nodes ?? [])],
-        }));
-        return { baseline, assigneeNames: useApprovalAssigneeNames(graphs) };
+        return { baseline };
     },
     data() {
-        return { loading: true, failed: false };
-    },
-    computed: {
-        review() {
-            const current = this.describeNodes(this.graph);
-            if (!this.baseline) {
-                return {
-                    overview: [...current].map(([id, view]) => ({ id, title: view.title, icon: view.icon })),
-                    changes: [],
-                };
-            }
-            const before = this.describeNodes(this.baseline.graph);
-            return {
-                overview: [],
-                changes: publicationChanges(
-                    { graph: this.baseline.graph, views: before },
-                    { graph: this.graph, views: current },
-                    (key) => this.$t(key),
-                ),
-            };
-        },
+        return {
+            loading: true,
+            failed: false,
+        };
     },
     mounted() {
         void this.loadBaseline();
     },
     methods: {
-        describeNodes(graph: ApprovalDesignGraph) {
-            const start = graph.nodes.find((node) => node.type === 'core:start');
-            const views = this.catalog
-                ? this.approvalDesignerService.nodeViews(
-                      graph,
-                      this.catalog,
-                      {
-                          assigneeNames: this.assigneeNames,
-                          businessType:
-                              typeof start?.config.businessType === 'string' ? start.config.businessType : undefined,
-                      },
-                      (key, count) => (this.$te(key) ? this.$t(key, count ?? 1) : undefined),
-                  )
-                : {};
-            return new Map(
-                graph.nodes.map((node) => {
-                    const view = views[node.id] ?? { title: node.name ?? node.type };
-                    const presentation = this.approvalDesignerService.getNode(node.type + '@' + node.typeVersion);
-                    const fields = presentation?.reviewFields?.(node, view, (key) => (this.$te(key) ? this.$t(key) : key));
-                    return [node.id, { ...view, fields }];
-                }),
-            );
-        },
         async loadBaseline(): Promise<void> {
             this.loading = true;
             this.failed = false;

@@ -17,6 +17,7 @@ inject
 
 props
   businessTypes: ApprovalBusinessDescriptor[]  [private]
+  catalog?: ApprovalDesignCatalog  default=null  [private]
   release: Entity<'approval_flow_release'>  [private]
 
 emits
@@ -25,7 +26,6 @@ emits
 
 data
   activationError: any  [private]
-  activeBinding: any  [private]
   businessKey: any  [private]
   conflict: any  [private]
   head: any  [private]
@@ -36,13 +36,19 @@ data
 computed
   business: any  [private]
   businessOptions: any  [private]
+  graph: ApprovalDesignGraph  [private]
   isActive: boolean  [private]
+  reviewHeading: string  [private]
 
 methods
   activate(): Promise<void>  [private]
   close(): void  [private]
+  loadActiveRelease(businessType: string, revision: number): Promise<ActiveRelease>  [private]
   loadBinding(): Promise<void>  [private]
 
 blocks
   sw_approval_flow_release_activation  [private]
+
+notes
+  unresolved options setup  [private]
 ```

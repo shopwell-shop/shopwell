@@ -17,6 +17,7 @@ inject
 props
   allowActivation?: boolean  default=false  [private]
   businessTypes?: ApprovalBusinessDescriptor[]  default=factory  [private]
+  catalog?: ApprovalDesignCatalog  default=null  [private]
   definitionId: string  [private]
 
 data

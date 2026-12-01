@@ -5,7 +5,7 @@
     @change="!$event && close()"
 >
     <mt-modal
-        width="s"
+        width="m"
         :title="$t('sw-approval-flow.design.activate')"
     >
         <mt-loader v-if="isLoading" />
@@ -19,7 +19,8 @@
         <template v-if="business && !isLoading && !loadError">
             <mt-select
                 v-if="businessOptions.length > 1"
-                v-model="businessKey"
+                :model-value="business.key"
+                @update:model-value="businessKey = $event"
                 :label="$t('sw-approval-flow.designer.businessType')"
                 :options="businessOptions"
                 :hide-clearable-button="true"
@@ -31,7 +32,18 @@
             >
                 {{ businessOptions[0].label }}
             </p>
-            <p v-if="!activationError">
+            <template v-if="!isActive && !conflict">
+                <p v-if="active && active.businessVersion !== business.version" class="sw-approval-flow-release-activation__versions">
+                    {{ $t('sw-approval-flow.review.businessVersions', { before: active.businessVersion, after: business.version }) }}
+                </p>
+                <sw-approval-flow-version-comparison
+                    :heading="reviewHeading"
+                    :graph="graph"
+                    :previous-graph="active?.graph"
+                    :catalog="catalog"
+                />
+            </template>
+            <p v-if="!activationError" class="sw-approval-flow-release-activation__notice">
                 {{ isActive ? $t('sw-approval-flow.design.alreadyActive') : $t('sw-approval-flow.design.confirmActivation', { revision: release.draftRevision }) }}
             </p>
         </template>

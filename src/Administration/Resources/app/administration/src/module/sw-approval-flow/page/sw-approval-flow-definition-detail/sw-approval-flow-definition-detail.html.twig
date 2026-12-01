@@ -149,6 +149,7 @@
                     :key="releaseListVersion"
                     :definition-id="definitionId"
                     :allow-activation="acl.can('approval_flow_definition.activator')"
+                    :catalog="catalog"
                     :business-types="catalog?.businessTypes ?? []"
                 />
                 {% endblock %}

@@ -4,6 +4,20 @@
         font-weight: var(--font-weight-semibold);
     }
 
+    &__versions,
+    &__notice {
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-s);
+    }
+
+    &__versions {
+        margin-block: 0 var(--scale-size-12);
+    }
+
+    &__notice {
+        margin-block: var(--scale-size-16) 0;
+    }
+
     &__footer {
         display: flex;
         justify-content: flex-end;
