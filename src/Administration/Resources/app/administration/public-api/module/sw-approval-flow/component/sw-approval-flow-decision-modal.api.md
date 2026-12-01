@@ -19,6 +19,7 @@ props
   allowPostApproval?: boolean  default=false  [private]
   expectedVersion: number  [private]
   instanceId: string  [private]
+  steps?: ReturnStep[]  default=factory  [private]
   taskId: string  [private]
 
 emits
@@ -49,6 +50,7 @@ computed
 
 methods
   close(): void  [private]
+  findReturnOptions(): Promise<TargetOption[]>  [private]
   findReviewerOptions(term: string): Promise<TargetOption[]>  [private]
   loadTargets(): Promise<void>  [private]
   onPostApprovalChange(enabled: boolean): void  [private]

@@ -5,12 +5,16 @@ async function createWrapper(
     decide = jest.fn().mockResolvedValue({ aggregateVersion: 4 }),
     action = 'approved',
     actions: Record<string, jest.Mock> = {},
-    allowPostApproval = false,
+    props: {
+        allowPostApproval?: boolean;
+        steps?: { id: string; nodeId: string; diagramId: string; label: string }[];
+    } = {},
 ) {
     const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-decision-modal', { sync: true }), {
-        props: { instanceId: 'instance', taskId: 'task', expectedVersion: 3, action, allowPostApproval },
+        props: { instanceId: 'instance', taskId: 'task', expectedVersion: 3, action, ...props },
         global: {
             provide: { approvalFlowApiService: { decide, ...actions } },
+            mocks: { $t: (key: string, params?: { number: number }) => (params ? `Step ${params.number}` : key) },
             stubs: {
                 'sw-modal': { template: '<section><slot/><slot name="modal-footer"/></section>' },
                 'mt-button': { props: ['disabled'], template: '<button :disabled="disabled"><slot/></button>' },
@@ -47,6 +51,51 @@ describe('personal approval decision confirmation', () => {
             reason: 'Reviewed the transfer.',
         });
         expect(wrapper.emitted('completed')).toHaveLength(1);
+    });
+
+    /** @characterization */
+    it('names only eligible executions and qualifies duplicate names and repeat visits within their diagram', async () => {
+        const steps = [
+            { id: 'finance', diagramId: 'root', nodeId: 'review', label: 'Finance' },
+            { id: 'other-flow', diagramId: 'subflow', nodeId: 'review', label: 'Finance' },
+            { id: 'risk-first', diagramId: 'root', nodeId: 'risk', label: 'Risk' },
+            { id: 'risk-again', diagramId: 'root', nodeId: 'risk', label: 'Risk' },
+            { id: 'buyer', diagramId: 'root', nodeId: 'buyer', label: 'Manager' },
+            { id: 'seller', diagramId: 'root', nodeId: 'seller', label: 'Manager' },
+            { id: 'unnamed', diagramId: 'root', nodeId: 'unnamed', label: 'Step 2' },
+        ];
+        const returnTargets = jest.fn().mockResolvedValue([
+            { executionId: 'risk-again', nodeId: 'risk', sequence: 8 },
+            { executionId: 'seller', nodeId: 'seller', sequence: 6 },
+            { executionId: 'buyer', nodeId: 'buyer', sequence: 5 },
+            { executionId: 'finance', nodeId: 'review', sequence: 4 },
+            { executionId: 'unnamed', nodeId: 'unnamed', sequence: 2 },
+        ]);
+        const returnTask = jest.fn().mockResolvedValue({});
+        const { wrapper } = await createWrapper(undefined, 'return', { returnTargets, returnTask }, { steps });
+        await flushPromises();
+
+        expect(
+            wrapper
+                .findAll('option')
+                .slice(1)
+                .map((option) => option.text()),
+        ).toEqual([
+            'Risk · Step 8',
+            'Manager · Step 6',
+            'Manager · Step 5',
+            'Finance',
+            'Step 2',
+        ]);
+
+        await wrapper.get('select').setValue('seller');
+        await wrapper.get('textarea').setValue('Please review again.');
+        await wrapper.get('[data-testid="decision-submit"]').trigger('click');
+        expect(returnTask).toHaveBeenCalledWith(
+            'instance',
+            'task',
+            expect.objectContaining({ targetExecutionId: 'seller' }),
+        );
     });
 
     it('requires a target and reason and retries the same return command', async () => {
@@ -117,7 +166,7 @@ describe('personal approval decision confirmation', () => {
             undefined,
             'approved',
             { approveAndAddSign, transferCandidates },
-            true,
+            { allowPostApproval: true },
         );
 
         await wrapper.find('[data-testid="decision-post-sign"]').setValue(true);

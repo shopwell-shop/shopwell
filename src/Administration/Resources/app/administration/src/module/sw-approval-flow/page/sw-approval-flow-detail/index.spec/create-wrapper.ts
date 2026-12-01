@@ -155,7 +155,8 @@ export async function createWrapper(
                     template: `<button class="confirm-withdrawal" @click="$emit('refresh')">Confirm</button>`,
                 },
                 'sw-approval-flow-decision-modal': {
-                    props: ['taskId', 'action'],
+                    name: 'sw-approval-flow-decision-modal',
+                    props: ['taskId', 'action', 'steps'],
                     template: `<div class="decision-dialog"><span>{{ taskId }}:{{ action }}</span><button class="commit-decision" @click="$emit('completed')">Confirm</button></div>`,
                 },
             },

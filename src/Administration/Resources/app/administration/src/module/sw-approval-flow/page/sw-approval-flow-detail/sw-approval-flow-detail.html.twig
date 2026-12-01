@@ -306,6 +306,7 @@
             :task-id="decisionTarget.taskId"
             :expected-version="decisionTarget.expectedVersion"
             :action="decisionTarget.action"
+            :steps="steps"
             :allow-post-approval="decisionTarget.allowPostApproval"
             @close="decisionTarget = null"
             @completed="onDecisionCompleted"

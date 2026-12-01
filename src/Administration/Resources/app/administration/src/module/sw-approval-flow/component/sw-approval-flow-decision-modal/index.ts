@@ -3,6 +3,7 @@ import type { PropType } from 'vue';
 import type { HttpError } from 'src/core/factory/http-client.types';
 import type {
     ApprovalDecision,
+    ApprovalDetail,
     ApprovalReturn,
     ApprovalTaskAction,
     ApprovalTaskAssignment,
@@ -14,6 +15,7 @@ type TaskActionInput =
     | Pick<ApprovalDecision, 'outcome' | 'reason'>
     | Pick<ApprovalReturn, 'targetExecutionId' | 'reason'>
     | Pick<ApprovalTaskAssignment, 'assigneeId' | 'reason'>;
+type ReturnStep = Pick<ApprovalDetail['executions'][number], 'id' | 'diagramId' | 'nodeId'> & { label: string };
 type TargetOption = { value: string; label: string };
 type SubmissionFailure = 'conflict' | 'forbidden' | 'unavailable' | 'retryError';
 
@@ -37,6 +39,7 @@ export default Shopwell.Component.wrapComponentConfig({
         taskId: { type: String, required: true },
         expectedVersion: { type: Number, required: true },
         action: { type: String as PropType<ApprovalTaskAction>, required: true },
+        steps: { type: Array as PropType<ReturnStep[]>, default: () => [] },
         allowPostApproval: { type: Boolean, default: false },
     },
     data(): {
@@ -115,12 +118,7 @@ export default Shopwell.Component.wrapComponentConfig({
         async loadTargets(): Promise<void> {
             this.isLoadingTargets = true;
             try {
-                const options = this.needsReviewer
-                    ? await this.findReviewerOptions('')
-                    : (await this.approvalFlowApiService.returnTargets(this.instanceId, this.taskId)).map((target) => ({
-                          value: target.executionId,
-                          label: this.$t('sw-approval-flow.detail.step', { number: target.sequence }),
-                      }));
+                const options = this.needsReviewer ? await this.findReviewerOptions('') : await this.findReturnOptions();
                 if (this.isActive) {
                     this.targetOptions = options;
                 }
@@ -133,6 +131,29 @@ export default Shopwell.Component.wrapComponentConfig({
                     this.isLoadingTargets = false;
                 }
             }
+        },
+        async findReturnOptions(): Promise<TargetOption[]> {
+            const targets = await this.approvalFlowApiService.returnTargets(this.instanceId, this.taskId);
+            const stepsById = new Map(this.steps.map((step) => [step.id, step]));
+            const options = targets.map(({ executionId, sequence }) => {
+                const step = stepsById.get(executionId);
+                const position = this.$t('sw-approval-flow.detail.step', { number: sequence });
+                return { value: executionId, label: step?.label ?? position, position, step };
+            });
+
+            return options.map((option) => {
+                const { value, label, position, step } = option;
+                if (!step || label === position) {
+                    return { value, label };
+                }
+
+                const sameName = options.some((other) => other !== option && other.label === label);
+                const repeated = this.steps.some(
+                    (other) => other.id !== value && other.diagramId === step.diagramId && other.nodeId === step.nodeId,
+                );
+
+                return { value, label: sameName || repeated ? `${label} · ${position}` : label };
+            });
         },
         async findReviewerOptions(term: string): Promise<TargetOption[]> {
             const candidates = await this.approvalFlowApiService.transferCandidates(this.instanceId, this.taskId, term);

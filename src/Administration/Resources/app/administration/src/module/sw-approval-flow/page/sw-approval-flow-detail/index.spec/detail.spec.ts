@@ -237,6 +237,10 @@ describe('approval detail', () => {
     it('refreshes pending tasks after a return and displays it alongside the past opinion', async () => {
         const pending: ApprovalDetail = {
             ...detail,
+            diagrams: detail.diagrams.map((diagram) => ({
+                ...diagram,
+                nodes: diagram.nodes.map((node) => ({ ...node, name: 'Finance review' })),
+            })),
             tasks: [
                 ...detail.tasks,
                 {
@@ -264,6 +268,9 @@ describe('approval detail', () => {
         );
         await wrapper.find('[data-testid="decision-return"]').trigger('click');
         expect(wrapper.find('.decision-dialog').text()).toContain('later:return');
+        expect(wrapper.getComponent({ name: 'sw-approval-flow-decision-modal' }).props('steps')).toMatchObject([
+            { id: 'execution', diagramId: 'instance', nodeId: 'review', label: 'Finance review' },
+        ]);
         await wrapper.find('.commit-decision').trigger('click');
         await flushPromises();
 
