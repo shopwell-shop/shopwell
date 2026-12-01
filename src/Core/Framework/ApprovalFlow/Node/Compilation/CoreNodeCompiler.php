@@ -136,9 +136,6 @@ class CoreNodeCompiler implements NodeCompiler
             }
         }
         $userIds = array_values(array_unique($userIds));
-        if ($configuration->policy->kind === ApprovalNodeConfiguration::SINGLE && \count($userIds) > 1) {
-            throw $this->invalidApproval('/policy/kind', 'Single approval requires exactly one distinct user.');
-        }
 
         $fields = [];
         $seenFields = [];

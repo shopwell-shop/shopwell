@@ -30,7 +30,7 @@ class ApprovalAssigneeResolver
     /**
      * @return non-empty-list<string>
      */
-    public function resolveAssignees(ApprovalNodeConfiguration $configuration, NodeExecutionContext $context): array
+    public function resolveAssignees(ApprovalNodeConfiguration $configuration, NodeExecutionContext $context, ?int $maxAssignees): array
     {
         $userIds = [];
         foreach ($configuration->assigneeSources() as $source) {
@@ -42,8 +42,8 @@ class ApprovalAssigneeResolver
         if ($userIds === []) {
             throw ApprovalFlowException::emptyApprovalAssignees();
         }
-        if ($configuration->policy === ApprovalNodeConfiguration::SINGLE && \count($userIds) > 1) {
-            throw ApprovalFlowException::singleApprovalAssigneeRequired();
+        if ($maxAssignees !== null && \count($userIds) > $maxAssignees) {
+            throw ApprovalFlowException::assigneeLimitExceeded($maxAssignees);
         }
 
         foreach ($userIds as $userId) {

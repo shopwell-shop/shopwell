@@ -56,6 +56,8 @@ class ApprovalFlowException extends HttpException
     public const TASK_NOT_PENDING = 'APPROVAL_FLOW__TASK_NOT_PENDING';
     public const TASK_ASSIGNEE_REQUIRED = 'APPROVAL_FLOW__TASK_ASSIGNEE_REQUIRED';
     public const TASK_OUTSIDE_SNAPSHOT = 'APPROVAL_FLOW__TASK_OUTSIDE_SNAPSHOT';
+    public const ASSIGNEE_LIMIT_EXCEEDED = 'APPROVAL_FLOW__ASSIGNEE_LIMIT_EXCEEDED';
+
     public const SINGLE_APPROVAL_ASSIGNEE_REQUIRED = 'APPROVAL_FLOW__SINGLE_APPROVAL_ASSIGNEE_REQUIRED';
     public const UNSUPPORTED_START_ROUTE = 'APPROVAL_FLOW__UNSUPPORTED_START_ROUTE';
     public const UNSUPPORTED_NODE_ROUTE = 'APPROVAL_FLOW__UNSUPPORTED_NODE_ROUTE';
@@ -430,6 +432,20 @@ class ApprovalFlowException extends HttpException
     public static function taskNotFound(string $taskId): self
     {
         return new self(Response::HTTP_NOT_FOUND, self::TASK_NOT_FOUND, 'Approval task "{{ taskId }}" was not found on this instance.', ['taskId' => $taskId]);
+    }
+
+    public static function assigneeLimitExceeded(int $limit): self
+    {
+        if ($limit === 1) {
+            return self::singleApprovalAssigneeRequired();
+        }
+
+        return new self(
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+            self::ASSIGNEE_LIMIT_EXCEEDED,
+            'The approval policy allows at most {{ limit }} distinct assignees.',
+            ['limit' => $limit],
+        );
     }
 
     public static function singleApprovalAssigneeRequired(): self

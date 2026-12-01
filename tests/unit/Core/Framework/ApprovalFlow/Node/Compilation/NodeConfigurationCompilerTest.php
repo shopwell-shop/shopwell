@@ -6,6 +6,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\SingleApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompilerRegistry;
@@ -25,9 +27,16 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(NodeConfigurationCompiler::class)]
 class NodeConfigurationCompilerTest extends TestCase
 {
+    private ApprovalPolicyRegistry $policies;
+
+    protected function setUp(): void
+    {
+        $this->policies = new ApprovalPolicyRegistry([new SingleApprovalPolicy()]);
+    }
+
     public function testCompilesTheExactBusinessConfigurationAndPreservesItsJsonShapes(): void
     {
-        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([new FinanceNodeCompiler()]), new GraphJsonDecoder());
+        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([new FinanceNodeCompiler()]), new GraphJsonDecoder(), $this->policies);
 
         $configuration = $compiler->compile('finance:review', '1.0.0', '{"limit":0,"enabled":false}', '/nodes/1/config');
         $frozen = $compiler->encode('finance:review', '1.0.0', $configuration);
@@ -45,7 +54,7 @@ class NodeConfigurationCompilerTest extends TestCase
         $cause = new class(Response::HTTP_UNPROCESSABLE_ENTITY, 'FINANCE__INVALID_RULE', 'Invalid limit.', ['path' => '/limit']) extends HttpException {};
         $registered = $this->nodeCompiler();
         $registered->method('compile')->willThrowException($cause);
-        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([$registered]), new GraphJsonDecoder());
+        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([$registered]), new GraphJsonDecoder(), $this->policies);
 
         try {
             $compiler->compile('finance:review', '1.0.0', '{}', '/nodes/1/config');
@@ -62,13 +71,13 @@ class NodeConfigurationCompilerTest extends TestCase
         $cause = new \RuntimeException('Compiler unavailable.');
         $registered = $this->nodeCompiler();
         $registered->method('compile')->willThrowException($cause);
-        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([$registered]), new GraphJsonDecoder());
+        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([$registered]), new GraphJsonDecoder(), $this->policies);
         $this->expectExceptionObject($cause);
 
         $compiler->compile('finance:review', '1.0.0', '{}', '/nodes/1/config');
     }
 
-    public function testBusinessCompilerCannotConstructAMultiAssigneeSingleApproval(): void
+    public function testRejectsACompiledBusinessNodeThatExceedsItsPolicyLimit(): void
     {
         $registered = $this->nodeCompiler();
         $registered->method('compile')->willReturnCallback(static fn (): ApprovalNodeConfiguration => new ApprovalNodeConfiguration(
@@ -77,15 +86,20 @@ class NodeConfigurationCompilerTest extends TestCase
             [],
             ApprovalNodeConfiguration::EMPTY_INCIDENT,
         ));
-        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([$registered]), new GraphJsonDecoder());
-        $this->expectExceptionObject(ApprovalFlowException::singleApprovalAssigneeRequired());
-
-        $compiler->compile('finance:review', '1.0.0', '{}', '/nodes/1/config');
+        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([$registered]), new GraphJsonDecoder(), $this->policies);
+        try {
+            $compiler->compile('finance:review', '1.0.0', '{}', '/nodes/1/config');
+            static::fail('An invalid business node must fail before publication.');
+        } catch (ApprovalFlowException $exception) {
+            static::assertSame(ApprovalFlowException::INVALID_NODE_CONFIGURATION, $exception->getErrorCode());
+            static::assertSame('/nodes/1/config', $exception->getParameters()['path']);
+            static::assertEquals(ApprovalFlowException::singleApprovalAssigneeRequired(), $exception->getPrevious());
+        }
     }
 
     public function testMissingExactVersionDoesNotSelectAnotherCompiler(): void
     {
-        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([new FinanceNodeCompiler()]), new GraphJsonDecoder());
+        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([new FinanceNodeCompiler()]), new GraphJsonDecoder(), $this->policies);
         $this->expectExceptionObject(ApprovalFlowException::nodeCompilerNotFound('finance:review', '2.0.0'));
 
         $compiler->compile('finance:review', '2.0.0', '{}', '/nodes/1/config');
@@ -94,7 +108,7 @@ class NodeConfigurationCompilerTest extends TestCase
     public function testEncodingRejectsAListInsteadOfAConfigurationObject(): void
     {
         $registered = new FinanceNodeCompiler();
-        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([$registered]), new GraphJsonDecoder());
+        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([$registered]), new GraphJsonDecoder(), $this->policies);
         $configuration = static::createStub(NodeConfiguration::class);
         $configuration->method('jsonSerialize')->willReturn([]);
         $this->expectExceptionObject(ApprovalFlowException::invalidNodeCompiler(FinanceNodeCompiler::class, 'Compiled configuration must be a JSON object.'));
@@ -105,7 +119,7 @@ class NodeConfigurationCompilerTest extends TestCase
     public function testEncodingFailuresAreCompilerDefectsEvenForHttpValidationExceptions(): void
     {
         $cause = new class(Response::HTTP_BAD_REQUEST, 'FINANCE__SERIALIZATION_FAILURE', 'Cannot encode configuration.') extends HttpException {};
-        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([new FinanceNodeCompiler()]), new GraphJsonDecoder());
+        $compiler = new NodeConfigurationCompiler(new NodeCompilerRegistry([new FinanceNodeCompiler()]), new GraphJsonDecoder(), $this->policies);
         $configuration = static::createStub(NodeConfiguration::class);
         $configuration->method('jsonSerialize')->willThrowException($cause);
 

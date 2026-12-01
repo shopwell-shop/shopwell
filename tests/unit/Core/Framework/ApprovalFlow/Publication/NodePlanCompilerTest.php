@@ -12,6 +12,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\ApprovalExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\NodeExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\NodeExecutorRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\NodeExecutionContext;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphSchemaValidator;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
@@ -194,7 +195,7 @@ class NodePlanCompilerTest extends TestCase
 
             return $configuration;
         });
-        $compiler = new NodePlanCompiler($graphCompiler, new NodeConfigurationCompiler(new NodeCompilerRegistry([$nodeCompiler]), new GraphJsonDecoder()), new GraphJsonDecoder(), $container->get(NodeExecutorRegistry::class));
+        $compiler = new NodePlanCompiler($graphCompiler, new NodeConfigurationCompiler(new NodeCompilerRegistry([$nodeCompiler]), new GraphJsonDecoder(), $container->get(ApprovalPolicyRegistry::class)), new GraphJsonDecoder(), $container->get(NodeExecutorRegistry::class));
 
         $first = $compiler->compile(new DraftGraph(GraphFixture::json()));
         $firstJson = $first->json;
@@ -223,7 +224,7 @@ class NodePlanCompilerTest extends TestCase
         $nodeCompiler = static::createStub(NodeCompiler::class);
         $nodeCompiler->method('getTypes')->willReturn(['core:start' => ['1.0.0']]);
         $nodeCompiler->method('compile')->willReturn($configuration);
-        $compiler = new NodePlanCompiler($graphCompiler, new NodeConfigurationCompiler(new NodeCompilerRegistry([$nodeCompiler]), new GraphJsonDecoder()), new GraphJsonDecoder(), $container->get(NodeExecutorRegistry::class));
+        $compiler = new NodePlanCompiler($graphCompiler, new NodeConfigurationCompiler(new NodeCompilerRegistry([$nodeCompiler]), new GraphJsonDecoder(), $container->get(ApprovalPolicyRegistry::class)), new GraphJsonDecoder(), $container->get(NodeExecutorRegistry::class));
 
         try {
             $compiler->compile(new DraftGraph(GraphFixture::json()));
@@ -275,7 +276,7 @@ class NodePlanCompilerTest extends TestCase
         $nodeCompiler = static::createStub(NodeCompiler::class);
         $nodeCompiler->method('getTypes')->willReturn(['core:start' => ['1.0.0']]);
         $nodeCompiler->method('compile')->willReturn($configuration);
-        $compiler = new NodePlanCompiler($graphCompiler, new NodeConfigurationCompiler(new NodeCompilerRegistry([$nodeCompiler]), new GraphJsonDecoder()), new GraphJsonDecoder(), $container->get(NodeExecutorRegistry::class));
+        $compiler = new NodePlanCompiler($graphCompiler, new NodeConfigurationCompiler(new NodeCompilerRegistry([$nodeCompiler]), new GraphJsonDecoder(), $container->get(ApprovalPolicyRegistry::class)), new GraphJsonDecoder(), $container->get(NodeExecutorRegistry::class));
 
         try {
             $compiler->compile(new DraftGraph(GraphFixture::json()));
@@ -382,7 +383,7 @@ class NodePlanCompilerTest extends TestCase
         $financeCompiler->method('getTypes')->willReturn(['finance:review' => ['1.0.0']]);
         $financeCompiler->method('compile')->willThrowException($failure);
 
-        return new NodePlanCompiler($graphCompiler, new NodeConfigurationCompiler(new NodeCompilerRegistry([$coreCompilers->get('core:start', '1.0.0'), $financeCompiler]), new GraphJsonDecoder()), new GraphJsonDecoder(), $container->get(NodeExecutorRegistry::class));
+        return new NodePlanCompiler($graphCompiler, new NodeConfigurationCompiler(new NodeCompilerRegistry([$coreCompilers->get('core:start', '1.0.0'), $financeCompiler]), new GraphJsonDecoder(), $container->get(ApprovalPolicyRegistry::class)), new GraphJsonDecoder(), $container->get(NodeExecutorRegistry::class));
     }
 
     private function financeContainer(): ContainerBuilder
@@ -409,6 +410,7 @@ class NodePlanCompilerTest extends TestCase
         $container->getDefinition(NodePlanCompiler::class)->setPublic(true);
         $container->getDefinition(GraphPlanCompiler::class)->setPublic(true);
         $container->getDefinition(NodeExecutorRegistry::class)->setPublic(true);
+        $container->getDefinition(ApprovalPolicyRegistry::class)->setPublic(true);
 
         return $container;
     }

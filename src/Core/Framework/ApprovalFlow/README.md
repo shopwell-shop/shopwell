@@ -220,7 +220,8 @@ Trusted in-process compilers are not a security sandbox.
 
 `CoreNodeCompiler` validates exact complete schemas through the strict JSON decoder, then derives `StartNodeConfiguration`, `ApprovalNodeConfiguration` or `EndNodeConfiguration`.
 Explicit user sources merge in first-appearance order, with one entry per distinct user identity.
-Single approval requires exactly one distinct configured user; this does not establish that the user exists or is eligible at runtime.
+The selected policy can limit the number of distinct configured users at publication.
+Node entry checks that limit again after resolving all assignee sources.
 Field access rules preserve authored order; duplicate rules, required noneditable fields and conditional rules without an expression compiler are rejected.
 Unsupported rules remain writable draft content but cannot enter a node configuration plan.
 The derived approval value retains the veto rejection policy and explicit empty-assignee behavior; it does not evaluate votes or resolve the empty set.
@@ -404,7 +405,8 @@ The command checks account status with a shared locking read to serialize agains
 The task records retain the assignee's identity without a foreign key to the user record.
 The command writes a pending task per assignee, moves the execution to `awaiting_approval`, and commits the new instance version and receipt.
 It freezes the group's `ApprovalPolicy` on the execution.
-`ApprovalNodeConfiguration` requires at least one candidate and exactly one for single approval, including configurations constructed by custom compilers.
+`ApprovalNodeConfiguration` requires at least one fixed candidate or assignee source.
+The shared compiler enforces the exact policy version’s assignee limit for built-in and custom node configurations.
 A DAL write or event failure rolls back the command's writes, and the transaction is not automatically retried around callbacks.
 
 `ApprovalInstanceService::decide(instanceId, taskId, commandId, expectedVersion, outcome, reason, Context)` accepts a personal Administration decision.

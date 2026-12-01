@@ -10,7 +10,7 @@ use Shopwell\Core\Framework\Log\Package;
  * @internal
  */
 #[Package('framework')]
-class SingleApprovalPolicy implements ApprovalPolicyHandler
+class SingleApprovalPolicy implements AssigneeLimitedApprovalPolicy
 {
     public function getType(): string
     {
@@ -20,6 +20,11 @@ class SingleApprovalPolicy implements ApprovalPolicyHandler
     public function getVersion(): string
     {
         return '1.0.0';
+    }
+
+    public function getMaxAssignees(): int
+    {
+        return 1;
     }
 
     public function evaluate(array $statuses): ?ApprovalOutcome

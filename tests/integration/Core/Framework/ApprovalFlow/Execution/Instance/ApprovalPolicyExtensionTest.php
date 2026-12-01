@@ -8,13 +8,17 @@ use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\Api\Context\AdminApiSource;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
+use Shopwell\Core\Framework\ApprovalFlow\Binding\ApprovalBindingService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyHandler;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AssigneeLimitedApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\BatchedApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\InitiatorAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalDesignCatalog;
+use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
@@ -47,10 +51,11 @@ class ApprovalPolicyExtensionTest extends TestCase
     {
         $this->filesystem = new Filesystem();
         $this->directory = sys_get_temp_dir() . '/approval-policy-' . Uuid::randomHex();
-        $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [MajorityPolicy::class, OrderedMajorityPolicy::class, IgnoringVetoPolicy::class]);
+        $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [MajorityPolicy::class, OrderedMajorityPolicy::class, IgnoringVetoPolicy::class, TwoReviewerPolicy::class, InitiatorAssigneeSource::class]);
         $this->runtime = ApprovalRuntimeFixture::container(static::getContainer(), $manifest, static function (ContainerBuilder $container): void {
             $container->getDefinition(ApprovalDesignCatalog::class)->setPublic(true);
             $container->register(MajorityPolicy::class)->addTag('approval_flow.approval_policy');
+            $container->register(TwoReviewerPolicy::class)->addTag('approval_flow.approval_policy');
             $container->register(OrderedMajorityPolicy::class)->addTag('approval_flow.approval_policy');
             $container->register(IgnoringVetoPolicy::class)->addTag('approval_flow.approval_policy');
         });
@@ -108,6 +113,59 @@ class ApprovalPolicyExtensionTest extends TestCase
         static::assertSame(ApprovalOutcome::Approved, $result->outcome);
     }
 
+    public function testTaggedPolicyLimitsKnownReviewersAtPublication(): void
+    {
+        $graph = $this->graph('1.1.0', ['first', 'second', 'third']);
+
+        try {
+            ApprovalRuntimeFixture::publish(static::getContainer(), $this->runtime, $graph);
+            static::fail('The two-reviewer policy must reject three distinct fixed users.');
+        } catch (ApprovalFlowException $exception) {
+            static::assertSame(ApprovalFlowException::INVALID_NODE_CONFIGURATION, $exception->getErrorCode());
+            static::assertSame('/nodes/1/config/policy/kind', $exception->getParameters()['path']);
+            $cause = $exception->getPrevious();
+            static::assertInstanceOf(ApprovalFlowException::class, $cause);
+            static::assertSame(ApprovalFlowException::ASSIGNEE_LIMIT_EXCEEDED, $cause->getErrorCode());
+            static::assertSame(['limit' => 2], $cause->getParameters());
+        }
+    }
+
+    public function testTaggedPolicyCountsTheInitiatorOnceBeforeOpeningTasks(): void
+    {
+        $kernel = static::getContainer();
+        $connection = $kernel->get(Connection::class);
+        $first = TestUser::createNewTestUser($connection)->getUserId();
+        $second = TestUser::createNewTestUser($connection)->getUserId();
+        $graph = $this->graph('1.1.0', [$first, $second], includeInitiator: true);
+        $release = ApprovalRuntimeFixture::publish($kernel, $this->runtime, $graph);
+        $this->runtime->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $release, 0, 0, Context::createDefaultContext());
+
+        $requests = $this->runtime->get(ApprovalRequestService::class);
+        $form = '{"amount":100,"currency":"CNY","recipient":"Li","paymentAccount":"Merchant","reason":null}';
+        $context = $this->requestContext($first);
+        $request = $requests->create('payment:transfer', Uuid::randomHex(), 1, hash('sha256', 'revision'), $form, $context);
+        $requests->start($request->getId(), $context);
+        $assignees = $connection->fetchFirstColumn(
+            'SELECT t.assignee_id FROM approval_flow_task t INNER JOIN approval_flow_execution e ON e.id = t.execution_id WHERE e.instance_id = :instance',
+            ['instance' => Uuid::fromHexToBytes($request->getInstanceId())],
+        );
+        static::assertEqualsCanonicalizing([$first, $second], array_map(Uuid::fromBytesToHex(...), $assignees));
+
+        $third = TestUser::createNewTestUser($connection)->getUserId();
+        $context = $this->requestContext($third);
+        $request = $requests->create('payment:transfer', Uuid::randomHex(), 1, hash('sha256', 'revision'), $form, $context);
+        try {
+            $requests->start($request->getId(), $context);
+            static::fail('The initiator is a third distinct reviewer.');
+        } catch (ApprovalFlowException $exception) {
+            static::assertSame(ApprovalFlowException::ASSIGNEE_LIMIT_EXCEEDED, $exception->getErrorCode());
+            static::assertSame(['limit' => 2], $exception->getParameters());
+        }
+        $instanceId = Uuid::fromHexToBytes($request->getInstanceId());
+        static::assertSame('draft', $connection->fetchOne('SELECT status FROM approval_flow_instance WHERE id = ?', [$instanceId]));
+        static::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM approval_flow_execution WHERE instance_id = ?', [$instanceId]));
+    }
+
     public function testChangedPolicyArtifactsCannotCommitAnOpinion(): void
     {
         $connection = static::getContainer()->get(Connection::class);
@@ -152,6 +210,14 @@ class ApprovalPolicyExtensionTest extends TestCase
         $this->runtime->get(ApprovalReleaseCompiler::class)->compile(GraphFixture::codec()->decodeDraft($this->graph('2.0.0')));
     }
 
+    private function requestContext(string $userId): Context
+    {
+        $source = new AdminApiSource($userId);
+        $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create', 'approval_flow:access']);
+
+        return Context::createDefaultContext($source);
+    }
+
     /**
      * @return array{string, string, list<string>}
      */
@@ -180,12 +246,15 @@ class ApprovalPolicyExtensionTest extends TestCase
     /**
      * @param list<string> $reviewers
      */
-    private function graph(string $version, array $reviewers = [], string $policy = 'example:majority'): string
+    private function graph(string $version, array $reviewers = [], string $policy = 'example:majority', bool $includeInitiator = false): string
     {
         /** @var object{nodes: list<object{config: object{policy: \stdClass, assignees: list<object{userIds: list<string>}&\stdClass>}&\stdClass}&\stdClass>}&\stdClass $graph */
         $graph = json_decode(GraphFixture::json(), flags: \JSON_THROW_ON_ERROR);
         if ($reviewers !== []) {
             $graph->nodes[1]->config->assignees[0]->userIds = $reviewers;
+        }
+        if ($includeInitiator) {
+            $graph->nodes[1]->config->assignees[] = (object) ['kind' => 'core:initiator', 'version' => '1.0.0', 'options' => new \stdClass()];
         }
         $graph->nodes[1]->config->policy = (object) ['kind' => $policy, 'version' => $version, 'reject' => 'veto'];
 
@@ -248,5 +317,21 @@ class OrderedMajorityPolicy extends MajorityPolicy implements BatchedApprovalPol
     public function getBatchSize(): int
     {
         return 1;
+    }
+}
+
+/**
+ * @internal
+ */
+class TwoReviewerPolicy extends MajorityPolicy implements AssigneeLimitedApprovalPolicy
+{
+    public function getVersion(): string
+    {
+        return '1.1.0';
+    }
+
+    public function getMaxAssignees(): int
+    {
+        return 2;
     }
 }

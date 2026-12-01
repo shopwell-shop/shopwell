@@ -14,6 +14,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CreateApprovalTasks;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenSubflow;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ReturnToApproval;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AssigneeLimitedApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\BatchedApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalAssigneeResolver;
 use Shopwell\Core\Framework\Log\Package;
@@ -93,8 +94,9 @@ class ApprovalExecutionPreparation
     private function approvalTasks(RequestApprovalEffect $effect, NodeExecutionContext $facts): CreateApprovalTasks
     {
         $configuration = $effect->configuration;
-        $assignees = $this->assignees->resolveAssignees($configuration, $facts);
         $policy = $this->policies->get($configuration->policy, $configuration->policyVersion);
+        $limit = $policy instanceof AssigneeLimitedApprovalPolicy ? $policy->getMaxAssignees() : null;
+        $assignees = $this->assignees->resolveAssignees($configuration, $facts, $limit);
         $batchSize = $policy instanceof BatchedApprovalPolicy ? $policy->getBatchSize() : null;
 
         return new CreateApprovalTasks($assignees, $configuration->policy, $configuration->policyVersion, $configuration->timeout, $batchSize);

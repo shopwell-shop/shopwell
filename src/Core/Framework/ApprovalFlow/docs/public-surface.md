@@ -244,7 +244,7 @@ Register the corresponding tab with `Shopwell.Service('approvalInboxViews').regi
 | Capability | Current implementation | Candidate for extraction |
 | --- | --- | --- |
 | Conditional and parallel branches | Versioned nodes register compilers, executors and topology validators. In the designer, serial steps opt into sibling creation per branch kind through `branchConfiguration`. The add-route dialog creates a fresh step of a selected eligible type. | — |
-| Assignees and voting | Fixed users and dynamic sources resolve through the same versioned registry. Fixed users retain their declared order before runtime groups. | Single-reviewer cardinality is checked both on known users at publication and on distinct resolved users at entry. The cardinality rule could be owned by the voting policy. |
+| Assignees and voting | Fixed users and dynamic sources resolve through the same versioned registry. Versioned voting policies can declare an upper bound on distinct primary assignees through `AssigneeLimitedApprovalPolicy`. | — |
 | Task deadlines | The runtime schedules deadlines and invokes a tagged timeout policy. | The settings panel defaults to `core:notify`. A policy catalogue could let another registered policy supply its label and settings. |
 | Return, transfer and additional review | Each operation has admission rules, a command receipt and recorded history. | The task menu lists the actions explicitly. Action contributions could supply the menu and dialog while commands continue to enforce ownership and valid targets. |
 | Publication | The compiler freezes versions and artifacts. | `NodePlanCompiler` recognizes approval and subflow configuration classes to collect their dependencies. A new kind of dependency would benefit from an explicit configuration contract. |
@@ -268,7 +268,9 @@ Versioned services tagged with `approval_flow.assignee_source` can contribute us
 The compact `core:users` declaration freezes its ordered IDs at publication and resolves them through the registered `core:users@1.0.0` source.
 The built-in `core:initiator@1.0.0` source reads the original requester.
 Its policy type and exact version are frozen on that execution and resolve through `ApprovalPolicyRegistry`.
-Single approval requires exactly one distinct user after all sources have resolved.
+Single approval limits the group to one distinct primary assignee.
+The compiler checks known fixed users against the selected policy version, including rules supplied by custom node compilers.
+Node entry checks the complete deduplicated set before opening any tasks, independently of the policy's batch size.
 An internal personal decision command requires an Administration user with `approval_flow_task:decide`.
 Under the instance lock, it checks the task's instance, assigned identity and the account's current active state before returning any receipt.
 New decisions require a pending task and an execution awaiting approval.

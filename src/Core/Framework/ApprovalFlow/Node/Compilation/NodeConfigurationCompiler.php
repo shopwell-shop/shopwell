@@ -3,7 +3,11 @@
 namespace Shopwell\Core\Framework\ApprovalFlow\Node\Compilation;
 
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AssigneeLimitedApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\CoreNodeType;
+use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\ApprovalNodeConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Configuration\NodeConfiguration;
 use Shopwell\Core\Framework\HttpException;
 use Shopwell\Core\Framework\Log\Package;
@@ -20,6 +24,7 @@ class NodeConfigurationCompiler
     public function __construct(
         private readonly NodeCompilerRegistry $nodeCompilers,
         private readonly GraphJsonDecoder $jsonDecoder,
+        private readonly ApprovalPolicyRegistry $policies,
     ) {
     }
 
@@ -49,6 +54,17 @@ class NodeConfigurationCompiler
                 $reason,
                 $exception,
             );
+        }
+
+        if ($configuration instanceof ApprovalNodeConfiguration) {
+            $policy = $this->policies->get($configuration->policy, $configuration->policyVersion);
+            $limit = $policy instanceof AssigneeLimitedApprovalPolicy ? $policy->getMaxAssignees() : null;
+            if ($limit !== null && \count(array_unique($configuration->userIds)) > $limit) {
+                $cause = ApprovalFlowException::assigneeLimitExceeded($limit);
+                $policyPath = $type === CoreNodeType::APPROVAL ? $path . '/policy/kind' : $path;
+
+                throw ApprovalFlowException::invalidNodeConfiguration($type, $version, $policyPath, $cause->getMessage(), $cause);
+            }
         }
 
         return $configuration;

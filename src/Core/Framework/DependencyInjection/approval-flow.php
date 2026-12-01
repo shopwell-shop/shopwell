@@ -436,7 +436,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $services->set(NodeExecutorRegistry::class)
         ->args([tagged_iterator('approval_flow.node_executor')]);
     $services->set(NodeConfigurationCompiler::class)
-        ->args([service(NodeCompilerRegistry::class), service(GraphJsonDecoder::class)]);
+        ->args([service(NodeCompilerRegistry::class), service(GraphJsonDecoder::class), service(ApprovalPolicyRegistry::class)]);
     $services->set(NodePlanCompiler::class)
         ->args([service(GraphPlanCompiler::class), service(NodeConfigurationCompiler::class), service(GraphJsonDecoder::class), service(NodeExecutorRegistry::class)]);
     $artifactSchemaFile = __DIR__ . '/../ApprovalFlow/Resources/schema/publication/1.0.0/artifact-manifest.schema.json';
