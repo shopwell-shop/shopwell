@@ -7,6 +7,7 @@
         <service id="Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\GoodTaggedService" class="Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\GoodTaggedService">
             <tag name="test.mapped"/>
             <tag name="test.union"/>
+            <tag name="kernel.event_subscriber"/>
             <tag name="shopwell.inactiveFeature" flag="v6.8.0.0"/>
         </service>
         <service id="Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\InternalContractConsumer" class="Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\InternalContractConsumer">
@@ -14,6 +15,12 @@
         </service>
         <service id="Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\LocatorConsumer" class="Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\LocatorConsumer">
             <argument type="service" id=".service_locator.test_mapped"/>
+        </service>
+        <service id="Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\WrongLocatorConsumer" class="Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\WrongLocatorConsumer">
+            <argument type="service" id=".service_locator.test_mapped"/>
+        </service>
+        <service id="test.declared_locator" class="Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\WrongLocatorConsumer">
+            <argument key="$services" type="tagged_locator" tag="test.mapped"/>
         </service>
         <service id=".service_locator.test_mapped" class="Symfony\Component\DependencyInjection\ServiceLocator">
             <argument type="collection">

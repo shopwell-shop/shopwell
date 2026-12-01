@@ -14,7 +14,11 @@ use PHPStan\Rules\RuleError;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Symfony\ServiceDefinition;
 use PHPStan\Symfony\ServiceMap;
+use PHPStan\Type\Generic\GenericObjectType;
+use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
+use PHPStan\Type\TypeTraverser;
+use PHPStan\Type\VerbosityLevel;
 use Shopwell\Core\Framework\Log\Package;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Contracts\Service\ServiceProviderInterface;
@@ -23,6 +27,9 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
  * Keeps tagged service implementations and their consumers aligned with declared tag contracts.
  * Checks service classes through PHPStan's service map and tagged iterator/locator constructor
  * arguments through the compiled container XML and constructor attributes.
+ *
+ * @phpstan-type TaggedArgument array{tag: string, argument: int|string, kind: 'iterator'|'locator'}
+ * @phpstan-type ResolvedLocator array{argument: int|string, members: list<string>}
  *
  * @implements Rule<InClassNode>
  *
@@ -37,9 +44,9 @@ class TaggedServiceContractRule implements Rule
     private ?array $servicesByClass = null;
 
     /**
-     * @var array<string, list<array{tag: string, argument: int|string, kind: 'iterator'|'locator'}>>|null
+     * @var array<string, list<TaggedArgument|ResolvedLocator>>|null
      */
-    private ?array $taggedArgumentsByServiceId = null;
+    private ?array $argumentsByServiceId = null;
 
     /**
      * @param array<string, class-string|list<class-string>> $tagContracts
@@ -75,9 +82,11 @@ class TaggedServiceContractRule implements Rule
                 $errors[] = $error;
             }
 
-            foreach ($this->getTaggedArgumentsByServiceId()[$service->getId()] ?? [] as $argument) {
-                foreach ($this->checkTaggedArgument($class, $service->getId(), $argument) as $error) {
-                    $errors[] = $error;
+            foreach ($this->getArgumentsByServiceId()[$service->getId()] ?? [] as $argument) {
+                if (isset($argument['members'])) {
+                    array_push($errors, ...$this->checkLocatorMembers($class, $service->getId(), $argument));
+                } else {
+                    array_push($errors, ...$this->checkTaggedArgument($class, $service->getId(), $argument));
                 }
             }
         }
@@ -130,7 +139,45 @@ class TaggedServiceContractRule implements Rule
     }
 
     /**
-     * @param array{tag: string, argument: int|string, kind: 'iterator'|'locator'} $argument
+     * @param ResolvedLocator $locator
+     *
+     * @return list<RuleError>
+     */
+    private function checkLocatorMembers(ClassReflection $class, string $serviceId, array $locator): array
+    {
+        $parameter = $this->getConstructorParameter($class, $locator['argument']);
+        if ($parameter === null) {
+            return [];
+        }
+
+        $expected = $parameter->getType()->getTemplateType(ServiceProviderInterface::class, 'T');
+        if ($expected->getObjectClassNames() === []) {
+            return [];
+        }
+
+        // Container entries declare service classes. Tag contracts describe that same level of type.
+        $contract = TypeTraverser::map($expected, static fn (Type $type, callable $traverse): Type => $type instanceof GenericObjectType
+            ? new ObjectType($type->getClassName())
+            : $traverse($type));
+
+        $errors = [];
+        foreach ($locator['members'] as $member) {
+            if ($contract->accepts(new ObjectType($member), true)->no()) {
+                $errors[] = RuleErrorBuilder::message(\sprintf(
+                    'Service "%s" injects a locator containing "%s" into parameter $%s, which expects "%s".',
+                    $serviceId,
+                    $member,
+                    $parameter->getName(),
+                    $contract->describe(VerbosityLevel::typeOnly())
+                ))->identifier('shopwell.taggedServiceContract')->build();
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * @param TaggedArgument $argument
      *
      * @return list<RuleError>
      */
@@ -322,81 +369,52 @@ class TaggedServiceContractRule implements Rule
     }
 
     /**
-     * @return array<string, list<array{tag: string, argument: int|string, kind: 'iterator'|'locator'}>>
+     * @return array<string, list<TaggedArgument|ResolvedLocator>>
      */
-    private function getTaggedArgumentsByServiceId(): array
+    private function getArgumentsByServiceId(): array
     {
-        if ($this->taggedArgumentsByServiceId !== null) {
-            return $this->taggedArgumentsByServiceId;
+        if ($this->argumentsByServiceId !== null) {
+            return $this->argumentsByServiceId;
         }
 
-        $this->taggedArgumentsByServiceId = [];
+        $this->argumentsByServiceId = [];
 
         $container = $this->loadContainerXml();
 
         if ($container === null || \count($container->services) === 0) {
-            return $this->taggedArgumentsByServiceId;
+            return $this->argumentsByServiceId;
         }
 
-        $locatorTagsByServiceId = $this->getLocatorTagsByServiceId($container);
-
+        $membersByLocator = $this->getLocatorMembers($container);
         foreach ($container->services->service as $service) {
-            $serviceId = $this->getXmlAttribute($service, 'id');
-
-            if ($serviceId === null) {
-                continue;
-            }
-
-            $argumentIndex = 0;
-
+            $serviceId = (string) $service['id'];
+            $index = 0;
             foreach ($service->argument as $argument) {
-                $type = $this->getXmlAttribute($argument, 'type');
+                $key = (string) ($argument['key'] ?? $index);
+                $parameter = ctype_digit($key) ? (int) $key : $key;
+                ++$index;
 
-                if ($type === 'tagged_iterator') {
-                    $tag = $this->getXmlAttribute($argument, 'tag');
-
-                    if ($tag !== null) {
-                        $this->taggedArgumentsByServiceId[$serviceId][] = [
-                            'tag' => $tag,
-                            'argument' => $argumentIndex,
-                            'kind' => 'iterator',
-                        ];
-                    }
-
-                    ++$argumentIndex;
-
-                    continue;
-                }
-
-                if ($type !== 'service') {
-                    ++$argumentIndex;
-
-                    continue;
-                }
-
-                $locatorServiceId = $this->getXmlAttribute($argument, 'id');
-
-                if ($locatorServiceId === null) {
-                    continue;
-                }
-
-                foreach ($locatorTagsByServiceId[$locatorServiceId] ?? [] as $tag) {
-                    $this->taggedArgumentsByServiceId[$serviceId][] = [
-                        'tag' => $tag,
-                        'argument' => $argumentIndex,
-                        'kind' => 'locator',
+                $type = (string) $argument['type'];
+                if ($type === 'tagged_iterator' || $type === 'tagged_locator') {
+                    $this->argumentsByServiceId[$serviceId][] = [
+                        'tag' => (string) $argument['tag'],
+                        'argument' => $parameter,
+                        'kind' => $type === 'tagged_iterator' ? 'iterator' : 'locator',
+                    ];
+                } elseif ($type === 'service' && isset($membersByLocator[(string) $argument['id']])) {
+                    $this->argumentsByServiceId[$serviceId][] = [
+                        'argument' => $parameter,
+                        'members' => $membersByLocator[(string) $argument['id']],
                     ];
                 }
-
-                ++$argumentIndex;
             }
         }
 
-        return $this->taggedArgumentsByServiceId;
+        return $this->argumentsByServiceId;
     }
 
     /**
-     * @return list<array{tag: string, argument: int|string, kind: 'iterator'|'locator'}>
+     * @return list<TaggedArgument>
      */
     private function getAttributeTaggedArguments(InClassNode $node): array
     {
@@ -470,68 +488,32 @@ class TaggedServiceContractRule implements Rule
     }
 
     /**
+     * A compiled locator retains its members, but Symfony can share it across tags with identical entries.
+     *
      * @return array<string, list<string>>
      */
-    private function getLocatorTagsByServiceId(\SimpleXMLElement $container): array
+    private function getLocatorMembers(\SimpleXMLElement $container): array
     {
-        $tagsByServiceId = [];
-
+        $members = [];
         foreach ($container->services->service as $service) {
-            if ($this->getXmlAttribute($service, 'class') !== ServiceLocator::class) {
+            if ((string) $service['class'] !== ServiceLocator::class) {
                 continue;
             }
 
-            $serviceId = $this->getXmlAttribute($service, 'id');
-
-            if ($serviceId === null) {
-                continue;
-            }
-
-            $tags = [];
-
-            foreach ($service->argument->argument as $locatorEntry) {
-                if ($this->getXmlAttribute($locatorEntry, 'type') !== 'service_closure') {
+            $classes = [];
+            foreach ($service->argument->argument as $entry) {
+                if ((string) $entry['type'] !== 'service_closure') {
                     continue;
                 }
 
-                $referencedServiceId = $this->getXmlAttribute($locatorEntry, 'id');
-
-                if ($referencedServiceId === null) {
-                    continue;
-                }
-
-                $referencedService = $this->serviceMap->getService($referencedServiceId);
-
-                if ($referencedService === null) {
-                    continue;
-                }
-
-                foreach ($referencedService->getTags() as $tag) {
-                    /** @phpstan-ignore phpstanApi.method (ServiceTag is returned by the public ServiceDefinition API, but this accessor is not marked API) */
-                    $tagName = $tag->getName();
-
-                    if ($tagName === 'shopwell.feature' || $tagName === 'shopwell.inactiveFeature') {
-                        continue;
-                    }
-
-                    $tags[] = $tagName;
+                $class = $this->serviceMap->getService((string) $entry['id'])?->getClass();
+                if ($class !== null) {
+                    $classes[$class] = true;
                 }
             }
-
-            $tags = array_values(array_unique($tags));
-
-            if ($tags !== []) {
-                $tagsByServiceId[$serviceId] = $tags;
-            }
+            $members[(string) $service['id']] = array_keys($classes);
         }
 
-        return $tagsByServiceId;
-    }
-
-    private function getXmlAttribute(\SimpleXMLElement $element, string $name): ?string
-    {
-        $attributes = $element->attributes();
-
-        return isset($attributes[$name]) ? (string) $attributes[$name] : null;
+        return $members;
     }
 }

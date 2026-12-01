@@ -35,6 +35,7 @@ class TaggedServiceContractRuleTest extends RuleTestCase
             $fixtureDir . '/UnionMappedConsumer.php',
             $fixtureDir . '/WrongContract.php',
             $fixtureDir . '/WrongMappedConsumer.php',
+            $fixtureDir . '/WrongLocatorConsumer.php',
         ], [
             [
                 'Service "Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\BadTaggedService" is tagged with "test.mapped" but its class "Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\BadTaggedService" does not implement or extend the configured tag contract "Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\Contract".',
@@ -43,6 +44,14 @@ class TaggedServiceContractRuleTest extends RuleTestCase
             [
                 'Tagged service tag "test.unmapped" is consumed as "Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\UnmappedContract", but the tag has no declared contract in TaggedServiceContractRule. Add the tag contract to the rule configuration or mark "Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\UnmappedContract" as @internal.',
                 5,
+            ],
+            [
+                'Service "Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\WrongLocatorConsumer" injects a locator containing "Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\GoodTaggedService" into parameter $services, which expects "Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\WrongContract".',
+                7,
+            ],
+            [
+                'Service "test.declared_locator" injects services tagged with "test.mapped" into parameter $services, but the parameter is not typed as the configured tag contract "Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\Contract".',
+                7,
             ],
             [
                 'Service "Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\WrongMappedConsumer" injects services tagged with "test.mapped" into parameter $services, but the parameter is not typed as the configured tag contract "Shopwell\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\TaggedServiceContractRule\Contract".',
