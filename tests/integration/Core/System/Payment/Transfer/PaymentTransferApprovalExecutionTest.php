@@ -21,6 +21,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\ApprovalTimeoutPolicy
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Timeout\OverdueApprovalTask;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestQuery;
+use Shopwell\Core\Framework\ApprovalFlow\Query\ApprovalRequestView;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
@@ -134,6 +135,56 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         static::getContainer()->get(PaymentTransferResultBooker::class)->claim($this->transfer);
 
         static::assertSame(1, static::getContainer()->get(PaymentTransferService::class)->getById($this->transfer->id)->submitAttempts);
+    }
+
+    public function testActivatingAReleaseWithFinanceReviewOnlyChangesNewTransferRequests(): void
+    {
+        $kernel = static::getContainer();
+        $system = Context::createDefaultContext();
+        $releases = $this->runtime->get(ApprovalReleaseService::class);
+        $binding = $kernel->get(ApprovalBindingStore::class)->active('payment:transfer', $system);
+        $original = $releases->read($binding->getReleaseId(), $system);
+        $financeId = TestUser::createNewTestUser($this->connection)->getUserId();
+        $finance = $this->reviewerContext($financeId);
+        $graph = $this->graphWithFinalReview($financeId);
+        $draft = $this->runtime->get(ApprovalDraftService::class)->save($original->getDefinitionId(), $original->getDraftRevision(), $graph, $system);
+        $updated = $releases->publish($draft->definitionId, $draft->revision, $releases->preview($draft, $draft->revision), $system);
+        static::assertTrue($releases->read($original->getId(), $system)->getActive());
+        static::assertFalse($releases->read($updated->id, $system)->getActive());
+
+        $this->runtime->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $updated->id, 1, 1, $system);
+        $newTransfer = PaymentTransferApprovalFixture::create($kernel);
+        $newRequest = $this->submitForApproval($newTransfer);
+        $reviewer = $this->reviewerContext();
+        static::assertEqualsCanonicalizing([$this->request->getId(), $newRequest->getId()], $this->pendingRequestIds($reviewer));
+        static::assertSame([], $this->pendingRequestIds($finance));
+        static::assertFalse($releases->read($original->getId(), $system)->getActive());
+        static::assertTrue($releases->read($updated->id, $system)->getActive());
+
+        $handler = $kernel->get(PaymentTransferApprovalResultHandler::class);
+        $approved = $this->complete(ApprovalOutcome::Approved);
+        static::assertSame($original->getId(), $approved->releaseId);
+        $handler->handle($approved, $this->request, $system);
+        static::assertSame($this->transfer->recipientId, $kernel->get(PaymentTransferApprovalService::class)->assertApproved($this->transfer)->id);
+        static::assertSame([$newRequest->getId()], $this->pendingRequestIds($reviewer));
+
+        $instanceId = $newRequest->getInstanceId();
+        $instances = $this->runtime->get(ApprovalInstanceService::class);
+        $review = $this->pendingReview($instanceId);
+        $decision = $instances->decide($instanceId, $review['taskId'], Uuid::randomHex(), 2, ApprovalOutcome::Approved, '', $reviewer);
+        $progress = $instances->progress($instanceId, $review['executionId'], Uuid::randomHex(), $decision->aggregateVersion, $system);
+        static::assertSame([], $this->pendingRequestIds($reviewer));
+        static::assertSame([$newRequest->getId()], $this->pendingRequestIds($finance));
+        $this->assertClaimBlocked('pending', $newTransfer);
+
+        $review = $this->pendingReview($instanceId);
+        $decision = $instances->decide($instanceId, $review['taskId'], Uuid::randomHex(), $progress->aggregateVersion, ApprovalOutcome::Rejected, 'Recipient not verified.', $finance);
+        $instances->progress($instanceId, $review['executionId'], Uuid::randomHex(), $decision->aggregateVersion, $system);
+        $rejected = $this->approvalResult($instanceId);
+        static::assertSame($updated->id, $rejected->releaseId);
+        $handler->handle($rejected, $newRequest, $system);
+        static::assertSame([], $this->pendingRequestIds($finance));
+        $this->assertClaimBlocked('rejected', $newTransfer);
     }
 
     public function testThePayoutUsesTheApprovedRecipientAndCannotBeSubmittedTwice(): void
@@ -637,16 +688,7 @@ class PaymentTransferApprovalExecutionTest extends TestCase
 
     public function testReturnedTransferCannotClaimAPayoutUntilTheReopenedReviewsPass(): void
     {
-        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(GraphFixture::json()));
-        $second = clone $graph->nodes[1];
-        $second->id = 'final-review';
-        $graph->nodes[] = $second;
-        $toEnd = clone $graph->connections[1];
-        $toEnd->id = 'final-review-end';
-        $toEnd->source = $second->id;
-        $graph->connections[1]->target = $second->id;
-        $graph->connections[] = $toEnd;
-        $this->submitTransfer(json_encode($graph, \JSON_THROW_ON_ERROR), 1);
+        $this->submitTransfer($this->graphWithFinalReview($this->reviewerId), 1);
 
         $instanceId = $this->request->getInstanceId();
         $instances = $this->runtime->get(ApprovalInstanceService::class);
@@ -896,16 +938,17 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         );
     }
 
-    private function assertClaimBlocked(string $reason): void
+    private function assertClaimBlocked(string $reason, ?PaymentTransferEntity $transfer = null): void
     {
+        $transfer ??= $this->transfer;
         try {
-            static::getContainer()->get(PaymentTransferResultBooker::class)->claim($this->transfer);
+            static::getContainer()->get(PaymentTransferResultBooker::class)->claim($transfer);
             static::fail('The transfer must not acquire a payout attempt.');
         } catch (PaymentTransferApprovalException $exception) {
             static::assertEquals(PaymentTransferApprovalException::blocked($reason), $exception);
         }
 
-        static::assertSame(0, static::getContainer()->get(PaymentTransferService::class)->getById($this->transfer->id)->submitAttempts);
+        static::assertSame(0, static::getContainer()->get(PaymentTransferService::class)->getById($transfer->id)->submitAttempts);
     }
 
     private function submitter(GatewayInterface $gateway): PaymentTransferSubmitter
@@ -942,6 +985,12 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         $this->runtime->get(ApprovalBindingService::class)->activateRelease('payment:transfer', '1.0.0', $releaseId, $bindingVersion, $bindingVersion, $system);
         $credentials = $kernel->get(PaymentCredentialCipher::class)->encrypt(['app_id' => 'test-merchant']);
         $this->transfer = PaymentTransferApprovalFixture::create($kernel, $credentials);
+        $this->request = $this->submitForApproval($this->transfer);
+    }
+
+    private function submitForApproval(PaymentTransferEntity $transfer): ApprovalRequestEntity
+    {
+        $kernel = static::getContainer();
         $source = new AdminApiSource($this->reviewerId);
         $source->setPermissions(['approval_flow_request:create', 'approval_flow_instance:create']);
         $service = new PaymentTransferApprovalRequestService(
@@ -949,7 +998,25 @@ class PaymentTransferApprovalExecutionTest extends TestCase
             $this->runtime->get(ApprovalRequestService::class),
             $kernel->get(PaymentTransferPresenter::class),
         );
-        $this->request = $service->submit($this->transfer->id, Context::createDefaultContext($source));
+
+        return $service->submit($transfer->id, Context::createDefaultContext($source));
+    }
+
+    private function graphWithFinalReview(string $finalReviewerId): string
+    {
+        $graph = GraphFixture::codec()->decodeWritable(new DraftGraph(str_replace('finance-user', $this->reviewerId, GraphFixture::json())));
+        $second = clone $graph->nodes[1];
+        $second->id = 'final-review';
+        $second->config = clone $second->config;
+        $second->config->assignees = [(object) ['kind' => 'core:users', 'userIds' => [$finalReviewerId]]];
+        $graph->nodes[] = $second;
+        $toEnd = clone $graph->connections[1];
+        $toEnd->id = 'final-review-end';
+        $toEnd->source = $second->id;
+        $graph->connections[1]->target = $second->id;
+        $graph->connections[] = $toEnd;
+
+        return json_encode($graph, \JSON_THROW_ON_ERROR);
     }
 
     private function graphWithFinancialReview(string $releaseId): string
@@ -970,12 +1037,22 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         return json_encode($graph, \JSON_THROW_ON_ERROR);
     }
 
-    private function reviewerContext(): Context
+    private function reviewerContext(?string $userId = null): Context
     {
-        $source = new AdminApiSource($this->reviewerId);
+        $source = new AdminApiSource($userId ?? $this->reviewerId);
         $source->setPermissions([ApprovalInstanceService::DECIDE_PRIVILEGE]);
 
         return Context::createDefaultContext($source);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function pendingRequestIds(Context $user): array
+    {
+        $page = static::getContainer()->get(ApprovalRequestQuery::class)->search(ApprovalRequestView::Todo, 25, 0, null, $user);
+
+        return array_column($page['data'], 'id');
     }
 
     /**
