@@ -161,6 +161,10 @@ class PaymentTransferApprovalExecutionTest extends TestCase
         static::assertFalse($releases->read($original->getId(), $system)->getActive());
         static::assertTrue($releases->read($updated->id, $system)->getActive());
 
+        $requests = $kernel->get(ApprovalRequestQuery::class);
+        static::assertSame($original->getDraftRevision(), $requests->detail($this->request->getId(), $reviewer)['diagrams'][0]['draftRevision']);
+        static::assertSame($draft->revision, $requests->detail($newRequest->getId(), $reviewer)['diagrams'][0]['draftRevision']);
+
         $handler = $kernel->get(PaymentTransferApprovalResultHandler::class);
         $approved = $this->complete(ApprovalOutcome::Approved);
         static::assertSame($original->getId(), $approved->releaseId);

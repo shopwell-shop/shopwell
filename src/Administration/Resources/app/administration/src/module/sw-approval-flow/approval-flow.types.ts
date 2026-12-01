@@ -75,6 +75,7 @@ interface ApprovalTask extends Pick<Entity<'approval_flow_task'>, 'id' | 'execut
 /** @private */
 export interface ApprovalDiagram extends ApprovalCanvasGraph {
     id: string;
+    draftRevision: number;
     meta: ApprovalCanvasGraph['meta'] & { name: string };
     nodes: (ApprovalCanvasGraph['nodes'][number] & {
         name: string | null;

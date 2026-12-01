@@ -153,6 +153,7 @@
             "back": "Back to approvals",
             "summary": "Request information",
             "form": "Submitted form",
+            "flowVersion": "Flow version v{revision}",
             "progress": "Process progress",
             "decisions": "Review history",
             "numberedBranch": "Branch {number}",

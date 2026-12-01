@@ -425,6 +425,7 @@
                 "additionalProperties": false,
                 "required": [
                     "id",
+                    "draftRevision",
                     "meta",
                     "nodes",
                     "connections",
@@ -433,6 +434,10 @@
                 "properties": {
                     "id": {
                         "type": "string"
+                    },
+                    "draftRevision": {
+                        "type": "integer",
+                        "description": "The revision of the release used to execute this diagram."
                     },
                     "meta": {
                         "type": "object",

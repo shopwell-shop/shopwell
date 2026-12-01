@@ -33,6 +33,7 @@ export const detail: ApprovalDetail = {
     diagrams: [
         {
             id: 'instance',
+            draftRevision: 2,
             meta: { name: 'Transfer', editingMode: 'oa' },
             connections: [],
             takenConnections: [],

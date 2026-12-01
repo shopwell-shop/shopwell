@@ -3,6 +3,34 @@ import { shallowMount } from '@vue/test-utils';
 import { createWrapper, detail } from './create-wrapper';
 
 describe('approval progress', () => {
+    /** @characterization */
+    it('shows the revision of the diagram being viewed when switching between a request and its subflow', async () => {
+        const root = detail.diagrams[0];
+        const subflow = { ...root, id: 'finance', meta: { ...root.meta, name: 'Finance' }, draftRevision: 7 };
+        const wrapper = shallowMount(await wrapTestComponent('sw-approval-flow-progress', { sync: true }), {
+            props: { diagrams: [root, subflow], steps: [] },
+            global: {
+                provide: { approvalDesignerService: { getNode: () => undefined } },
+                mocks: { $t: (key: string, params?: { revision: number }) => params?.revision ?? key, $te: () => false },
+                stubs: {
+                    'mt-card': { template: '<section><header><slot name="headerRight"/></header><slot/></section>' },
+                    'mt-badge': { template: '<span><slot/></span>' },
+                    'mt-tabs': {
+                        props: ['items'],
+                        template: `<nav><button v-for="item in items" :key="item.name" :aria-label="item.label" @click="$emit('new-item-active', item.name)">{{ item.label }}</button></nav>`,
+                    },
+                    'sw-approval-flow-canvas': { name: 'sw-approval-flow-canvas', props: ['document'], template: '<div/>' },
+                },
+            },
+        });
+
+        expect(wrapper.get('header').text()).toBe(String(root.draftRevision));
+        await wrapper.get('[aria-label="2 · Finance"]').trigger('click');
+
+        expect(wrapper.getComponent({ name: 'sw-approval-flow-canvas' }).props('document')).toEqual(subflow);
+        expect(wrapper.get('header').text()).toBe('7');
+    });
+
     it('labels my parallel tasks from their own published diagrams and keeps the step number for unnamed nodes', async () => {
         const diagram = detail.diagrams[0];
         const review = diagram.nodes[0];
@@ -97,6 +125,7 @@ describe('approval progress', () => {
                     $t: (key: string) => (key === 'example.below' ? '低于阈值' : key),
                 },
                 stubs: {
+                    'mt-card': { template: '<section><slot/></section>' },
                     'sw-approval-flow-canvas': { name: 'sw-approval-flow-canvas', props: ['views'], template: '<div/>' },
                 },
             },

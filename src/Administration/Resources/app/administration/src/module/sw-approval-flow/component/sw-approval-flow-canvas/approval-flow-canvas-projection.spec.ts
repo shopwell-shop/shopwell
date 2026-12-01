@@ -331,6 +331,20 @@ describe('approval canvas node icons', () => {
         }
     });
 
+    /** @characterization */
+    it('centers a terminal title alone and puts progress on a separate line when present', () => {
+        const terminal = { title: '发起申请', shape: 'terminal' as const };
+        const { nodes } = projectGraph(graph, { left: terminal, end: { ...terminal, summary: '已完成' } });
+        const title = nodes[0].attrs?.title;
+        const progress = nodes[2].attrs;
+
+        expect(title?.y).toBe(Number(nodes[0].height) / 2);
+        expect(progress?.title?.y).toBeLessThan(Number(title?.y));
+        expect(progress?.summary?.y).toBeGreaterThan(Number(title?.y));
+        expect(progress?.summary?.x).toBe(progress?.title?.x);
+        expect(progress?.summary?.textWrap).toEqual(progress?.title?.textWrap);
+    });
+
     it('places each registered Meteor icon on its own card, including terminals', () => {
         const { nodes } = projectGraph(graph, {
             left: { title: 'Approval', icon: 'regular-check-circle' },

@@ -18,7 +18,7 @@ use Shopwell\Core\Framework\Log\Package;
  * @phpstan-type Branch array{id: string, label: string|null}
  * @phpstan-type DiagramNode array{id: string, name: string|null, type: string, typeVersion: string, position: object{x: int|float, y: int|float}, ports: list<Port>, labelSnippet: string|null, branches: list<Branch>}
  * @phpstan-type Diagram array{meta: array{name: string, editingMode: string}, nodes: list<DiagramNode>, connections: list<array{id: string, source: string, sourcePort: string, target: string, targetPort: string}>}
- * @phpstan-type InstanceDiagram array{id: string, takenConnections: list<string>, meta: Diagram['meta'], nodes: list<DiagramNode>, connections: Diagram['connections']}
+ * @phpstan-type InstanceDiagram array{id: string, draftRevision: int, takenConnections: list<string>, meta: Diagram['meta'], nodes: list<DiagramNode>, connections: Diagram['connections']}
  */
 #[Package('framework')]
 class ApprovalDiagramReader
@@ -39,7 +39,12 @@ class ApprovalDiagramReader
         $drawings = [];
         foreach ($releases as $diagramId => $release) {
             $drawing = $drawings[$release->getId()] ??= $this->drawing($release);
-            $diagrams[] = ['id' => $diagramId, 'takenConnections' => array_values($takenConnections[$diagramId] ?? []), ...$drawing];
+            $diagrams[] = [
+                'id' => $diagramId,
+                'draftRevision' => $release->getDraftRevision(),
+                'takenConnections' => array_values($takenConnections[$diagramId] ?? []),
+                ...$drawing,
+            ];
         }
 
         return $diagrams;

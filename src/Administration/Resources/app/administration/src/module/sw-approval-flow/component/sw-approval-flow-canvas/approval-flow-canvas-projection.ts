@@ -56,6 +56,8 @@ function connectionCell(id: string): string {
 function terminalAttributes(view: ApprovalNodeView, hasActions: boolean): NodeMetadata['attrs'] {
     const left = (NODE_WIDTH - TERMINAL_WIDTH) / 2;
     const middle = NODE_HEIGHT / 2;
+    const textInset = 35;
+    const textWidth = TERMINAL_WIDTH - textInset - 12 - (hasActions ? NODE_ACTION_SIZE : 0);
 
     return {
         body: {
@@ -71,21 +73,26 @@ function terminalAttributes(view: ApprovalNodeView, hasActions: boolean): NodeMe
         },
         title: {
             ...LABEL_STYLE,
-            x: left + 35,
-            y: middle,
+            x: left + textInset,
+            y: view.summary ? middle - 8 : middle,
             text: view.title,
             fill: TEXT,
             fontSize: 13,
             fontWeight: 600,
+            fontFamily: 'system-ui, sans-serif',
+            lineHeight: '16px',
+            textWrap: { width: textWidth, height: 16, ellipsis: true },
         },
         summary: {
             ...LABEL_STYLE,
-            x: left + 83,
-            y: middle,
+            x: left + textInset,
+            y: middle + 9,
             text: view.summary ?? '',
             fill: MUTED_TEXT,
             fontSize: 12,
-            textWrap: { width: hasActions ? 62 : 84, height: 19, ellipsis: true },
+            fontFamily: 'system-ui, sans-serif',
+            lineHeight: '16px',
+            textWrap: { width: textWidth, height: 16, ellipsis: true },
         },
     };
 }

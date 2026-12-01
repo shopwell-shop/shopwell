@@ -1,8 +1,15 @@
 {% block sw_approval_flow_progress %}
-<div
+<mt-card
     v-if="diagram"
     class="sw-approval-flow-progress"
+    :title="$t('sw-approval-flow.detail.progress')"
+    position-identifier="sw-approval-flow-detail-progress"
 >
+    <template #headerRight>
+        <mt-badge size="s" variant="neutral">
+            {{ $t('sw-approval-flow.detail.flowVersion', { revision: diagram.draftRevision }) }}
+        </mt-badge>
+    </template>
     <mt-tabs
         v-if="diagrams.length > 1"
         :items="tabs"
@@ -79,5 +86,5 @@
             </span>
         </li>
     </ul>
-</div>
+</mt-card>
 {% endblock %}

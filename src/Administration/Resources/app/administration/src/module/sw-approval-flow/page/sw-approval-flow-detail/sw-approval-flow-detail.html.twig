@@ -217,15 +217,10 @@
                 </mt-card>
                 {% endblock %}
                 {% block sw_approval_flow_detail_progress %}
-                <mt-card
-                    :title="$t('sw-approval-flow.detail.progress')"
-                    position-identifier="sw-approval-flow-detail-progress"
-                >
-                    <sw-approval-flow-progress
-                        :diagrams="detail.diagrams"
-                        :steps="steps"
-                    />
-                </mt-card>
+                <sw-approval-flow-progress
+                    :diagrams="detail.diagrams"
+                    :steps="steps"
+                />
                 {% endblock %}
                 {% block sw_approval_flow_detail_decisions %}
                 <mt-card
