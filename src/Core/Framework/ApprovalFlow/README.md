@@ -794,7 +794,9 @@ The node context retains immutable submission evidence and the current scope arr
 `ApprovalTransitionPlanner` computes an ordered `ApprovalExecutionPlan` from these inputs without performing I/O.
 When a node advances, the plan closes its waiting scope if present, completes the node and activates its published successor in that order.
 When a completed approval advances, the plan marks it as advanced and activates its successor.
-`ApprovalExecutionPlanWriter` checks the locked execution against the prepared plan and dispatches its ordered changes to the node, scope, task, return and cancellation writers within the instance transaction.
+`ApprovalExecutionPlanWriter` checks the locked execution against the prepared plan and dispatches its ordered changes to the responsible writers within the instance transaction.
+A subflow end returns to its caller on approval or cancels the instance on rejection.
+The root end checks for unfinished executions, open scopes and outstanding tasks before returning an outcome to the instance command.
 
 This follows the StateMachine command boundary, Cart fact preparation, ContentSystem mutation and persistence separation, and Content Flow's structured execution types.
 Control-action registration, generation reset and node re-entry remain future work.

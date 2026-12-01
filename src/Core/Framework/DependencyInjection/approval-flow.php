@@ -46,6 +46,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\EndExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\NodeExecutorRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\StartExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\SubflowExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceCompletion;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStore;
@@ -56,12 +57,13 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ActivateRoutes;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlanWriter;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CloseScope;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteExecution;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteGraph;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteInstance;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CreateApprovalTasks;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\MarkExecutionAdvanced;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenScope;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenSubflow;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\RejectInstance;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ReturnFromSubflow;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ReturnToApproval;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\WaitForArrival;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AllApprovalPolicy;
@@ -300,6 +302,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
         service('approval_flow_execution_scope.repository'), service('approval_flow_execution_branch.repository'), service(ApprovalInstanceWriteGuard::class),
     ]);
     $services->set(ApprovalReturnStore::class)->args([service(Connection::class), service(ApprovalExecutionStore::class), service(ApprovalTaskGroupWriter::class)]);
+    $services->set(ApprovalInstanceCompletion::class)->args([service(Connection::class), service(ApprovalExecutionStore::class)]);
     $services->set(ApprovalScopeWriter::class)->args([
         service(Connection::class), service(ApprovalExecutionStore::class), service(ApprovalExecutionScopeStore::class),
         service('approval_flow_execution_scope.repository'), service('approval_flow_execution_branch.repository'), service(ApprovalExecutionCancellation::class), service(ApprovalInstanceWriteGuard::class),
@@ -318,7 +321,8 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
             WaitForArrival::class => closure([service(ApprovalExecutionStore::class), 'waitForArrival']),
             ReturnToApproval::class => closure([service(ApprovalReturnStore::class), 'returnToApproval']),
             RejectInstance::class => closure([service(ApprovalExecutionCancellation::class), 'reject']),
-            CompleteGraph::class => closure([service(ApprovalScopeWriter::class), 'completeGraph']),
+            CompleteInstance::class => closure([service(ApprovalInstanceCompletion::class), 'complete']),
+            ReturnFromSubflow::class => closure([service(ApprovalScopeWriter::class), 'returnFromSubflow']),
         ],
     ]);
     $services->set(ApprovalTransitionPlanner::class);
@@ -335,7 +339,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
         service(ApprovalExecutionStore::class), service(ApprovalExecutionScopeStore::class), service(ApprovalExecutionPlanWriter::class), service(ApprovalExecutionPreparation::class), service(ApprovalReleaseLoader::class), service('event_dispatcher'),
     ]);
     $services->set(StartInstanceHandler::class)->args([
-        service(ApprovalExecutionStore::class), service(ApprovalFlowExecutor::class), service(ApprovalReleaseLoader::class),
+        service(ApprovalExecutionStore::class), service(ApprovalFlowExecutor::class), service(ApprovalReleaseLoader::class), service('approval_flow_task.repository'),
     ]);
     $services->set(WithdrawInstanceHandler::class)->args([service(ApprovalExecutionCancellation::class)]);
     $entryServices = [

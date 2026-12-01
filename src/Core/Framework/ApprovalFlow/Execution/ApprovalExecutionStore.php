@@ -17,6 +17,8 @@ use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Uuid\Uuid;
 
 /**
+ * Progression reads use locking reads to see committed work even inside an older outer transaction snapshot.
+ *
  * @internal
  *
  * @codeCoverageIgnore
@@ -53,6 +55,7 @@ class ApprovalExecutionStore
         if ($row === false) {
             throw ApprovalFlowException::executionNotFound($executionId, $instanceId);
         }
+        // The DAL must also see this execution in the caller's snapshot before it can update it.
         if ($this->connection->getTransactionNestingLevel() > 1 && $this->connection->fetchOne('SELECT 1 FROM approval_flow_execution WHERE id = :id', ['id' => Uuid::fromHexToBytes($executionId)]) === false) {
             throw ApprovalFlowException::executionOutsideSnapshot($executionId);
         }
@@ -101,14 +104,6 @@ class ApprovalExecutionStore
         }
     }
 
-    public function hasTasks(string $instanceId): bool
-    {
-        return $this->connection->fetchOne(
-            'SELECT task.id FROM approval_flow_task task INNER JOIN approval_flow_execution e ON e.id = task.execution_id WHERE e.instance_id = :instance LIMIT 1 FOR UPDATE',
-            ['instance' => Uuid::fromHexToBytes($instanceId)],
-        ) !== false;
-    }
-
     public function completedApproval(string $instanceId, string $executionId): ApprovalExecutionState
     {
         $execution = $this->execution($instanceId, $executionId);
@@ -143,6 +138,11 @@ class ApprovalExecutionStore
     public function completeExecution(ApprovalExecutionCommandContext $command, ApprovalExecutionState $execution): void
     {
         $this->updateExecution($execution->id, ['status' => ApprovalNodeExecutionStatus::Completed->value, 'advanced' => true], $command->context);
+    }
+
+    public function recordGraphOutcome(string $executionId, ApprovalOutcome $outcome, Context $context): void
+    {
+        $this->updateExecution($executionId, ['status' => ApprovalNodeExecutionStatus::Completed->value, 'advanced' => true, 'outcome' => $outcome->value], $context);
     }
 
     public function waitForArrival(ApprovalExecutionCommandContext $command, ApprovalExecutionState $execution): void

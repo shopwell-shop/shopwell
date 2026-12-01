@@ -222,6 +222,31 @@ class ApprovalParallelExecutionTest extends TestCase
         static::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM approval_flow_result'));
     }
 
+    public function testRejectedSubflowEndCancelsThePendingSiblingAndCompletesTheInstance(): void
+    {
+        /** @var GraphPayload $graph */
+        $graph = json_decode(str_replace('finance-user', $this->reviewerId, GraphFixture::json()), flags: \JSON_THROW_ON_ERROR);
+        $graph->nodes[2]->config->outcome = ApprovalOutcome::Rejected->value;
+        $child = ApprovalRuntimeFixture::publish($this->runtime, $this->runtime, json_encode($graph, \JSON_THROW_ON_ERROR));
+        $this->startGraph($this->graphWithSubflow($child));
+        $siblingTask = $this->pendingTask('manager');
+        $review = $this->vote('review', 2, ApprovalOutcome::Approved);
+
+        $completed = $this->instances->progress($this->instanceId, $review, Uuid::randomHex(), 3, Context::createDefaultContext());
+
+        static::assertSame(ApprovalInstanceStatus::Completed, $completed->status);
+        static::assertSame(ApprovalOutcome::Rejected, $completed->outcome);
+        static::assertSame(0, $this->pendingTasks());
+        static::assertSame(ApprovalTaskCompletionReason::PROCESS_REJECTED, $this->connection->fetchOne(
+            'SELECT completion_reason FROM approval_flow_task WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($siblingTask['id'])],
+        ));
+        static::assertSame(['rejected'], $this->connection->fetchFirstColumn(
+            'SELECT outcome FROM approval_flow_result WHERE instance_id = :instance',
+            ['instance' => Uuid::fromHexToBytes($this->instanceId)],
+        ));
+    }
+
     public function testChildDecisionVerifiesItsOwnReleaseInsideAParallelBranch(): void
     {
         $child = ApprovalRuntimeFixture::publish($this->runtime, $this->runtime, ParallelApprovalFixture::graph($this->reviewerId));

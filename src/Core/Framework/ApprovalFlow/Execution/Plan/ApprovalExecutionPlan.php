@@ -2,6 +2,7 @@
 
 namespace Shopwell\Core\Framework\ApprovalFlow\Execution\Plan;
 
+use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionState;
 use Shopwell\Core\Framework\Log\Package;
@@ -62,7 +63,15 @@ final readonly class ApprovalExecutionPlan
 
     public static function completeGraph(ApprovalExecutionState $execution, ApprovalOutcome $outcome): self
     {
-        return new self($execution, [new CompleteGraph($outcome)]);
+        if ($execution->waitingScopeId !== null) {
+            throw ApprovalFlowException::invalidExecutionScope($execution->nodeId, 'A child scope must return before the process can complete.');
+        }
+
+        $step = $execution->scopeId === null
+            ? new CompleteInstance($outcome)
+            : new ReturnFromSubflow($execution->scopeId, $outcome);
+
+        return new self($execution, [$step]);
     }
 
     public static function reject(ApprovalExecutionState $execution): self

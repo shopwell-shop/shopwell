@@ -15,11 +15,10 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceWrit
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ActivateRoutes;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CloseScope;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenScope;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenSubflow;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ReturnFromSubflow;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCompletionReason;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\Log\Package;
@@ -101,46 +100,21 @@ class ApprovalScopeWriter
         });
     }
 
-    public function completeGraph(ApprovalExecutionCommandContext $command, ApprovalExecutionState $execution, CompleteGraph $step): ?ApprovalOutcome
+    public function returnFromSubflow(ApprovalExecutionCommandContext $command, ApprovalExecutionState $execution, ReturnFromSubflow $step): ?ApprovalOutcome
     {
-        $scope = $execution->scopeId === null ? null : $this->scopeStore->scope($command->instanceId, $execution->scopeId);
-        if ($execution->waitingScopeId !== null || ($scope !== null && $scope['subflowReleaseId'] === null)) {
+        $scope = $this->scopeStore->scope($command->instanceId, $step->scopeId);
+        if ($scope['subflowReleaseId'] === null) {
             throw ApprovalFlowException::invalidExecutionScope($execution->nodeId, 'A child scope must return before the process can complete.');
         }
-        if ($scope !== null) {
-            $this->recordGraphOutcome($execution->id, $step->outcome, $command->context);
-            if ($step->outcome === ApprovalOutcome::Rejected) {
-                $this->cancellation->reject($command);
 
-                return $step->outcome;
-            }
-
-            $this->wakeScope($scope, $command->context, $step->outcome);
-
-            return null;
+        $this->executions->recordGraphOutcome($execution->id, $step->outcome, $command->context);
+        if ($step->outcome === ApprovalOutcome::Rejected) {
+            return $this->cancellation->reject($command);
         }
 
-        $unsettled = $this->connection->fetchOne(
-            'SELECT id FROM approval_flow_execution WHERE instance_id = :instance AND id <> :execution AND (advanced = 0 OR status NOT IN (:completed, :cancelled)) LIMIT 1 FOR UPDATE',
-            ['instance' => Uuid::fromHexToBytes($command->instanceId), 'execution' => Uuid::fromHexToBytes($execution->id), 'completed' => ApprovalNodeExecutionStatus::Completed->value, 'cancelled' => ApprovalNodeExecutionStatus::Cancelled->value],
-        );
-        $openScope = $this->connection->fetchOne(
-            'SELECT id FROM approval_flow_execution_scope WHERE instance_id = :instance AND status = :status LIMIT 1 FOR UPDATE',
-            ['instance' => Uuid::fromHexToBytes($command->instanceId), 'status' => ApprovalExecutionScopeStatus::Open->value],
-        );
-        if ($unsettled !== false || $openScope !== false) {
-            throw ApprovalFlowException::invalidNodeProgression($execution->id, 'Other node executions are still active.');
-        }
-        $pending = $this->connection->fetchOne(
-            'SELECT task.id FROM approval_flow_task task INNER JOIN approval_flow_execution e ON e.id = task.execution_id WHERE e.instance_id = :instance AND task.status IN (:pending, :blocked) LIMIT 1 FOR UPDATE',
-            ['instance' => Uuid::fromHexToBytes($command->instanceId), 'pending' => ApprovalTaskStatus::Pending->value, 'blocked' => ApprovalTaskStatus::Blocked->value],
-        );
-        if ($pending !== false) {
-            throw ApprovalFlowException::invalidNodeProgression($execution->id, 'Approval tasks are still pending.');
-        }
-        $this->recordGraphOutcome($execution->id, $step->outcome, $command->context);
+        $this->wakeScope($scope, $command->context, $step->outcome);
 
-        return $step->outcome;
+        return null;
     }
 
     private function createScope(string $instanceId, ApprovalExecutionState $execution, string $joinNodeId, Context $context, ?string $subflowReleaseId = null): string
@@ -159,11 +133,6 @@ class ApprovalScopeWriter
         });
 
         return $id;
-    }
-
-    private function recordGraphOutcome(string $executionId, ApprovalOutcome $outcome, Context $context): void
-    {
-        $this->executions->updateExecution($executionId, ['status' => ApprovalNodeExecutionStatus::Completed->value, 'advanced' => true, 'outcome' => $outcome->value], $context);
     }
 
     /**

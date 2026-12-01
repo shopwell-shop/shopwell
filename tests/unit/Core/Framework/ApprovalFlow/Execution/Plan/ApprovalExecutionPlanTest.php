@@ -4,6 +4,7 @@ namespace Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Execution\Plan;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionState;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionStatus;
@@ -15,6 +16,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CreateApprovalTasks;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\MarkExecutionAdvanced;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenSubflow;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\RejectInstance;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ReturnFromSubflow;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ReturnToApproval;
 use Shopwell\Core\Framework\Log\Package;
 
@@ -56,6 +58,23 @@ class ApprovalExecutionPlanTest extends TestCase
         $plan = ApprovalExecutionPlan::advanceApproval($state, $routes);
 
         static::assertEquals([new MarkExecutionAdvanced(), $routes], $plan->steps);
+    }
+
+    public function testSubflowEndReturnsItsOutcomeToItsOwnScope(): void
+    {
+        $state = new ApprovalExecutionState('execution', 'end', ApprovalNodeExecutionStatus::Waiting, scopeId: 'child');
+
+        $plan = ApprovalExecutionPlan::completeGraph($state, ApprovalOutcome::Approved);
+
+        static::assertEquals([new ReturnFromSubflow('child', ApprovalOutcome::Approved)], $plan->steps);
+    }
+
+    public function testEndCannotCompleteWhileWaitingForItsChildScope(): void
+    {
+        $state = new ApprovalExecutionState('execution', 'end', ApprovalNodeExecutionStatus::Waiting, waitingScopeId: 'child');
+        $this->expectExceptionObject(ApprovalFlowException::invalidExecutionScope('end', 'A child scope must return before the process can complete.'));
+
+        ApprovalExecutionPlan::completeGraph($state, ApprovalOutcome::Approved);
     }
 
     public function testRejectingAnInstanceDoesNotActivateAnyRoute(): void
