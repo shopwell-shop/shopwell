@@ -10,6 +10,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopwell\Core\Framework\Log\Package;
+use Shopwell\Core\Framework\Util\Hasher;
 use Shopwell\Core\Framework\Uuid\Uuid;
 
 /**
@@ -199,6 +200,14 @@ class PaymentTransferApprovalRequestStore
             'paymentAccountLabel' => $account['name'],
             'snapshot' => $snapshot,
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $snapshot
+     */
+    public static function revision(array $snapshot): string
+    {
+        return Hasher::hash(json_encode($snapshot, \JSON_THROW_ON_ERROR), 'sha256');
     }
 
     /**

@@ -24,9 +24,9 @@ class ParallelGraphValidator implements GraphTopologyValidator
         $splits = [];
         $joins = [];
         foreach ($graph->nodes as $index => $node) {
-            if ($node->type === ParallelSplitConfiguration::TYPE) {
+            if ($node->type === ParallelSplitConfiguration::TYPE && $node->typeVersion === ParallelSplitConfiguration::VERSION) {
                 $splits[$index] = $node;
-            } elseif ($node->type === ParallelJoinConfiguration::TYPE) {
+            } elseif ($node->type === ParallelJoinConfiguration::TYPE && $node->typeVersion === ParallelJoinConfiguration::VERSION) {
                 $joins[$node->id] = $index;
             }
         }

@@ -45,12 +45,13 @@ final class ConditionScalar implements ConditionOperator
 
     public function evaluate(object $rule, array $values, bool $unanswered): bool
     {
+        if ($unanswered) {
+            return false;
+        }
+
         $value = $rule->value ?? null;
         if (\is_int($value) || \is_float($value)) {
-            return !$unanswered && ConditionNumber::matches($rule, $values);
-        }
-        if ($unanswered && \is_bool($value)) {
-            return false;
+            return ConditionNumber::matches($rule, $values);
         }
 
         $actual = $values[$rule->field] ?? null;

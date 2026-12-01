@@ -40,6 +40,8 @@ class PaymentTransferApprovalBindingSubscriberTest extends TestCase
             new NodeTypeSpecification('test:route', '1.0.0', 'route', 'test', '{"$id":"urn:test:route","type":"object"}', ['in' => 'input', 'out' => 'output'], [NodeEffectType::Advance]),
             new NodeTypeSpecification('test:review', '1.0.0', 'review', 'test', '{"$id":"urn:test:review","type":"object"}', ['in' => 'input', 'out' => 'output'], [NodeEffectType::RequestApproval]),
             new NodeTypeSpecification('test:complete', '1.0.0', 'complete', 'test', '{"$id":"urn:test:complete","type":"object"}', ['in' => 'input', 'out' => 'output'], [NodeEffectType::Advance, NodeEffectType::Complete]),
+            new NodeTypeSpecification('core:approval', '2.0.0', 'review', 'test', '{"$id":"urn:test:review:2","type":"object"}', ['in' => 'input', 'out' => 'output'], [NodeEffectType::RequestApproval]),
+            new NodeTypeSpecification('payment:transfer-amount', '2.0.0', 'amount', 'test', '{"$id":"urn:test:amount:2","type":"object"}', ['in' => 'input', 'out' => 'output'], [NodeEffectType::Advance]),
         ]);
         $this->subscriber = new PaymentTransferApprovalBindingSubscriber(new NodeTypeRegistry([$core, $plugin]));
     }
@@ -108,6 +110,24 @@ class PaymentTransferApprovalBindingSubscriberTest extends TestCase
         $this->expectExceptionObject(PaymentTransferApprovalException::blocked('amount_branch_requires_transfer'));
 
         $this->subscriber->validate($this->event(json_encode($graph, \JSON_THROW_ON_ERROR), type: 'purchase:order'));
+    }
+
+    public function testTransferApprovalRequiresASupportedApprovalNodeVersion(): void
+    {
+        $graph = $this->graph(GraphFixture::json());
+        $graph->nodes[1]->typeVersion = '2.0.0';
+        $this->expectExceptionObject(PaymentTransferApprovalException::blocked('unsupported_approval_node'));
+
+        $this->subscriber->validate($this->event(json_encode($graph, \JSON_THROW_ON_ERROR)));
+    }
+
+    public function testAnotherAmountVersionCanDeclareItsOwnOutputPorts(): void
+    {
+        $graph = $this->graph($this->withPreapprovalNode('payment:transfer-amount'));
+        $graph->nodes[3]->typeVersion = '2.0.0';
+        $this->expectNotToPerformAssertions();
+
+        $this->subscriber->validate($this->event(json_encode($graph, \JSON_THROW_ON_ERROR)));
     }
 
     public function testAllowsAnExtensionThatOnlyAdvancesBeforeMandatoryApproval(): void

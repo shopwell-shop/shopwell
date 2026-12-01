@@ -27,12 +27,12 @@ class ConditionBindingSubscriber implements EventSubscriberInterface
 
     public function validate(ApprovalBindingValidationEvent $event): void
     {
-        /** @var object{nodes: list<object{type: string, config: object{branches: non-empty-list<Branch>}}>} $graph */
+        /** @var object{nodes: list<object{type: string, typeVersion: string, config: object{branches: non-empty-list<Branch>}}>} $graph */
         $graph = json_decode($event->graphJson, flags: \JSON_THROW_ON_ERROR);
         $schema = json_decode($event->businessType->formSchema, associative: true, flags: \JSON_THROW_ON_ERROR);
 
         foreach ($graph->nodes as $index => $node) {
-            if ($node->type !== ConditionNodeConfiguration::TYPE) {
+            if ($node->type !== ConditionNodeConfiguration::TYPE || $node->typeVersion !== ConditionNodeConfiguration::VERSION) {
                 continue;
             }
             foreach (ConditionNodeConfiguration::comparisons($node->config->branches) as $path => $rule) {

@@ -182,6 +182,7 @@
             "addSignTarget": "加签人",
             "addSignReason": "加签原因",
             "transfer": "转交",
+            "reviewerSearchFailed": "暂时无法加载审批人，请重新搜索。",
             "searchReviewer": "搜索姓名或账号",
             "transferTarget": "接手人",
             "transferReason": "转交原因",

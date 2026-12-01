@@ -120,7 +120,7 @@ class ApprovalTaskDecisionStore
         } else {
             $outcome = $this->evaluateGroup(
                 $execution,
-                Uuid::fromBytesToHex($task['release_id']),
+                $this->executionStore->releaseId($instanceId, $execution->scopeId, Uuid::fromBytesToHex($task['release_id'])),
                 $taskId,
                 $afterTaskId === null,
                 $decisionStatus,

@@ -222,6 +222,16 @@ class ApprovalParallelExecutionTest extends TestCase
         static::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM approval_flow_result'));
     }
 
+    public function testChildDecisionVerifiesItsOwnReleaseInsideAParallelBranch(): void
+    {
+        $child = ApprovalRuntimeFixture::publish($this->runtime, $this->runtime, ParallelApprovalFixture::graph($this->reviewerId));
+        $this->startGraph($this->graphWithSubflow($child));
+        $this->connection->update('approval_flow_release', ['contract_json' => '{}'], ['id' => Uuid::fromHexToBytes($child)]);
+
+        $this->expectExceptionObject(ApprovalFlowException::releaseVerificationFailed($child, 'contractJson'));
+        $this->vote('finance', 2, ApprovalOutcome::Approved);
+    }
+
     public function testEarlyJoinCancelsWorkInAnOutstandingSubflow(): void
     {
         $child = ApprovalRuntimeFixture::publish($this->runtime, $this->runtime, str_replace('finance-user', $this->reviewerId, GraphFixture::json()));
@@ -242,8 +252,14 @@ class ApprovalParallelExecutionTest extends TestCase
         $this->startGraph(ParallelApprovalFixture::graph($this->reviewerId, minimum: 1));
         $finance = $this->vote('finance', 2, ApprovalOutcome::Approved);
 
+        $scopeStatuses = [];
+        EventHookDispatcher::fromContainer(static::getContainer())->on('approval_flow_execution_scope.written', function () use (&$scopeStatuses): void {
+            $scopeStatuses[] = $this->connection->fetchOne('SELECT status FROM approval_flow_execution_scope WHERE instance_id = :instance', ['instance' => Uuid::fromHexToBytes($this->instanceId)]);
+        });
+
         $completed = $this->instances->progress($this->instanceId, $finance, Uuid::randomHex(), 3, Context::createDefaultContext());
 
+        static::assertSame(['completed'], $scopeStatuses);
         static::assertSame(ApprovalOutcome::Approved, $completed->outcome);
         static::assertSame(0, $this->pendingTasks());
         static::assertSame(ApprovalTaskCompletionReason::SCOPE_RESOLVED, $this->connection->fetchOne('SELECT completion_reason FROM approval_flow_task WHERE status = :status', ['status' => 'cancelled']));

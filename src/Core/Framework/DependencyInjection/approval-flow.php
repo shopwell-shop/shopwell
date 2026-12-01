@@ -120,6 +120,8 @@ use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\RemindOverdueApprovalsTas
 use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\RemindOverdueApprovalsTaskHandler;
 use Shopwell\Core\Framework\ApprovalFlow\Telemetry\ApprovalFlowHealthCollector;
 use Shopwell\Core\Framework\Telemetry\Metrics\Meter;
+use Symfony\Component\Config\Resource\FileResource;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -129,9 +131,12 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_locator;
 
-return static function (ContainerConfigurator $container): void {
+return static function (ContainerConfigurator $container, ContainerBuilder $builder): void {
     $services = $container->services();
-    $graphSchema = (new Filesystem())->readFile(__DIR__ . '/../ApprovalFlow/Resources/schema/graph/1.0.0/approval-graph.schema.json');
+    $filesystem = new Filesystem();
+    $graphSchemaFile = __DIR__ . '/../ApprovalFlow/Resources/schema/graph/1.0.0/approval-graph.schema.json';
+    $builder->addResource(new FileResource($graphSchemaFile));
+    $graphSchema = $filesystem->readFile($graphSchemaFile);
     $services->set(ApprovalDesignCatalog::class)->args([service(NodeTypeRegistry::class), service(ApprovalBusinessTypeRegistry::class), service(ApprovalPolicyRegistry::class), $graphSchema]);
     $services->set(ApprovalFormReader::class);
     $services->set(ApprovalDiagramReader::class)->args([service(NodeTypeRegistry::class)]);
@@ -412,13 +417,14 @@ return static function (ContainerConfigurator $container): void {
         ->args([service(NodeCompilerRegistry::class), service(GraphJsonDecoder::class)]);
     $services->set(NodePlanCompiler::class)
         ->args([service(GraphPlanCompiler::class), service(NodeConfigurationCompiler::class), service(GraphJsonDecoder::class), service(NodeExecutorRegistry::class)]);
-    $artifactSchema = (new Filesystem())->readFile(__DIR__ . '/../ApprovalFlow/Resources/schema/publication/1.0.0/artifact-manifest.schema.json');
+    $artifactSchemaFile = __DIR__ . '/../ApprovalFlow/Resources/schema/publication/1.0.0/artifact-manifest.schema.json';
+    $builder->addResource(new FileResource($artifactSchemaFile));
     $services->set(ArtifactManifestLoader::class)
         ->args([
             service('filesystem'),
             service(GraphJsonDecoder::class),
             service(GraphSchemaValidator::class),
-            $artifactSchema,
+            $filesystem->readFile($artifactSchemaFile),
             '%env(resolve:APPROVAL_FLOW_ARTIFACT_MANIFEST)%',
         ]);
     $services->set(ApprovalReleaseCompiler::class)

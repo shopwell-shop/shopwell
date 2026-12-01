@@ -2,6 +2,7 @@
 import useNotification from 'src/app/composables/use-notification';
 import type { HttpError } from 'src/core/factory/http-client.types';
 import type { ApprovalDetail, ApprovalTaskAction, FormValue } from '../../approval-flow.types';
+import type { HistoryNode } from '../../component/sw-approval-flow-history-line';
 import template from './sw-approval-flow-detail.html.twig';
 import './sw-approval-flow-detail.scss';
 
@@ -17,8 +18,6 @@ type TaskActionTarget = {
 };
 
 type FormRow = { path: string; value: FormValue; component?: string };
-
-type HistoryNode = { diagramId: string; nodeId: string; label: string };
 
 type HistoryEntry = {
     key: string;

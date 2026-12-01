@@ -32,6 +32,7 @@ use Shopwell\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\System\User\UserCollection;
+use Shopwell\Core\System\User\UserEntity;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -118,11 +119,12 @@ class ApprovalRequestQuery
         }
         $result = $this->requests->search($criteria, $context);
         $requests = $result->getEntities();
-        $names = $this->userNames(array_values($requests->map(static fn (ApprovalRequestEntity $request): string => $request->getInitiatorId())), $context);
+        $initiatorIds = $requests->map(static fn (ApprovalRequestEntity $request): string => $request->getInitiatorId());
+        $initiators = $this->loadUsers(array_values($initiatorIds), $context);
         $deadlines = $view === ApprovalRequestView::Todo ? $this->pendingTaskDeadlines($requests, $userId) : [];
         $data = [];
         foreach ($requests as $request) {
-            $summary = $this->summary($request, $names[$request->getInitiatorId()] ?? null);
+            $summary = $this->summary($request, $initiators->get($request->getInitiatorId())?->getName());
             if ($view === ApprovalRequestView::Todo) {
                 $summary['dueAt'] = $deadlines[$request->getInstanceId()] ?? null;
             }
@@ -218,7 +220,7 @@ class ApprovalRequestQuery
         \assert($form instanceof \stdClass);
         $binding = $request->getBinding();
         \assert($binding !== null);
-        $names = $this->userNames([$request->getInitiatorId(), ...array_column($tasks, 'assigneeId')], $context);
+        $participants = $this->loadUsers([$request->getInitiatorId(), ...array_column($tasks, 'assigneeId')], $context);
         $history = $this->taskHistory($executions, $operations);
         $withdrawalAction = null;
         $nextReminderAt = null;
@@ -232,7 +234,7 @@ class ApprovalRequestQuery
         }
 
         return [
-            'request' => $this->summary($request, $names[$request->getInitiatorId()] ?? null),
+            'request' => $this->summary($request, $participants->get($request->getInitiatorId())?->getName()),
             'nextReminderAt' => $nextReminderAt?->format(\DateTimeInterface::RFC3339_EXTENDED),
             'canResubmitForm' => $this->resubmission->isAvailable($request, $context),
             'withdrawalAction' => $withdrawalAction,
@@ -240,8 +242,7 @@ class ApprovalRequestQuery
             'form' => $form,
             'formLabels' => $this->forms->labels($form, $binding->getFormSchema()),
             'formSections' => $this->forms->sections($form, $binding->getFormSchema()),
-            'participantNames' => (object) $names,
-            'participantUsernames' => (object) $this->usernamesForSharedNames($names, $context),
+            ...$this->participantNames($participants),
             'diagrams' => $this->diagrams->read($releases, $takenConnections),
             'executions' => $steps,
             'tasks' => $tasks,
@@ -487,53 +488,42 @@ class ApprovalRequestQuery
 
     /**
      * @param list<string> $ids
-     *
-     * @return array<string, string>
      */
-    private function userNames(array $ids, Context $context): array
+    private function loadUsers(array $ids, Context $context): UserCollection
     {
         if ($ids === []) {
-            return [];
-        }
-        $criteria = (new Criteria(array_values(array_unique($ids))))->addFields(['id', 'name']);
-        $names = [];
-        foreach ($this->users->search($criteria, $context)->getEntities() as $user) {
-            $name = $user->get('name');
-            \assert(\is_string($name));
-            $names[$user->getId()] = $name;
+            return new UserCollection();
         }
 
-        return $names;
+        $criteria = new Criteria(array_values(array_unique($ids)));
+
+        return $this->users->search($criteria, $context)->getEntities();
     }
 
     /**
-     * @param array<string, string> $names Participant names keyed by user ID.
-     *
-     * @return array<string, string>
+     * @return array{participantNames: \stdClass, participantUsernames: \stdClass}
      */
-    private function usernamesForSharedNames(array $names, Context $context): array
+    private function participantNames(UserCollection $participants): array
     {
+        $names = $participants->map(static fn (UserEntity $user): string => $user->getName());
         $counts = array_count_values($names);
-        $ids = array_keys(array_filter($names, static fn (string $name): bool => $counts[$name] > 1));
-        if ($ids === []) {
-            return [];
-        }
-
-        $criteria = (new Criteria($ids))->addFields(['id', 'username']);
         $usernames = [];
-        foreach ($this->users->search($criteria, $context)->getEntities() as $user) {
-            $username = $user->get('username');
-            \assert(\is_string($username));
-            $usernames[$user->getId()] = $username;
+        foreach ($participants as $user) {
+            if ($counts[$user->getName()] > 1) {
+                $usernames[$user->getId()] = $user->getUsername();
+            }
         }
 
-        return $usernames;
+        return [
+            'participantNames' => (object) $names,
+            'participantUsernames' => (object) $usernames,
+        ];
     }
 
     private function userId(Context $context): string
     {
         $source = $context->getSource();
-        if (!$source instanceof AdminApiSource || $source->getUserId() === null || $source->getIntegrationId() !== null) {
+        if (!$source instanceof AdminApiSource || !$source->isDirectUser()) {
             throw ApprovalFlowException::requestActorRequired();
         }
 

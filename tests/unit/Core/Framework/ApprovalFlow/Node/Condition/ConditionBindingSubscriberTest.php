@@ -25,6 +25,7 @@ class ConditionBindingSubscriberTest extends TestCase
         $subscriber = new ConditionBindingSubscriber(ConditionOperatorFixture::registry());
         $graph = json_encode(['nodes' => [[
             'type' => ConditionNodeConfiguration::TYPE,
+            'typeVersion' => ConditionNodeConfiguration::VERSION,
             'config' => ['branches' => [[
                 'id' => 'bulk',
                 'label' => 'Bulk',
@@ -43,9 +44,26 @@ class ConditionBindingSubscriberTest extends TestCase
         $subscriber->validate(new ApprovalBindingValidationEvent($this->purchase('1.0.0', ['=']), $graph, $context));
     }
 
+    public function testOtherNodeVersionsOwnTheirConditionConfiguration(): void
+    {
+        $graph = '{"nodes":[{"type":"core:condition","typeVersion":"2.0.0","config":{}},{"type":"core:condition","typeVersion":"1.0.0","config":{"branches":[{"groups":[[{"field":"quantity","operator":">=","value":10}]]}]}}]}';
+
+        $this->expectExceptionObject(ApprovalFlowException::invalidNodeConfiguration(
+            ConditionNodeConfiguration::TYPE,
+            ConditionNodeConfiguration::VERSION,
+            '/nodes/1/config/branches/0/groups/0/0',
+            'Unsupported condition for field "quantity" in purchase:order@1.0.0.',
+        ));
+        (new ConditionBindingSubscriber(ConditionOperatorFixture::registry()))->validate(new ApprovalBindingValidationEvent(
+            $this->purchase('1.0.0', ['=']),
+            $graph,
+            Context::createDefaultContext(),
+        ));
+    }
+
     public function testAChoiceRuleUsesTheStableValueFromTheBoundFormVersion(): void
     {
-        $graph = '{"nodes":[{"type":"core:condition","config":{"branches":[{"id":"travel","label":"Travel","groups":[[{"field":"mode","operator":"selected","value":"rail"}]]}]}}]}';
+        $graph = '{"nodes":[{"type":"core:condition","typeVersion":"1.0.0","config":{"branches":[{"id":"travel","label":"Travel","groups":[[{"field":"mode","operator":"selected","value":"rail"}]]}]}}]}';
         $subscriber = new ConditionBindingSubscriber(ConditionOperatorFixture::registry());
         $context = Context::createDefaultContext();
         foreach (['Train', 'High speed rail'] as $title) {
@@ -64,7 +82,7 @@ class ConditionBindingSubscriberTest extends TestCase
 
     public function testOnlyDecimalFieldsCanUseAFractionalThreshold(): void
     {
-        $graph = '{"nodes":[{"type":"core:condition","config":{"branches":[{"id":"long","label":"Long","groups":[[{"field":"mode","operator":">=","value":2.5}]]}]}}]}';
+        $graph = '{"nodes":[{"type":"core:condition","typeVersion":"1.0.0","config":{"branches":[{"id":"long","label":"Long","groups":[[{"field":"mode","operator":">=","value":2.5}]]}]}}]}';
         $subscriber = new ConditionBindingSubscriber(ConditionOperatorFixture::registry());
         $context = Context::createDefaultContext();
         $subscriber->validate(new ApprovalBindingValidationEvent($this->travel(['type' => 'number']), $graph, $context));
@@ -85,7 +103,7 @@ class ConditionBindingSubscriberTest extends TestCase
     public function testRejectsIncompatibleRules(array $property, string|bool $value, string $operator): void
     {
         $rule = ['field' => 'mode', 'operator' => $operator, 'value' => $value];
-        $graph = ['nodes' => [['type' => ConditionNodeConfiguration::TYPE, 'config' => ['branches' => [
+        $graph = ['nodes' => [['type' => ConditionNodeConfiguration::TYPE, 'typeVersion' => ConditionNodeConfiguration::VERSION, 'config' => ['branches' => [
             ['id' => 'early', 'label' => 'Early', 'groups' => [[$rule]]],
         ]]]]];
         $this->expectException(ApprovalFlowException::class);

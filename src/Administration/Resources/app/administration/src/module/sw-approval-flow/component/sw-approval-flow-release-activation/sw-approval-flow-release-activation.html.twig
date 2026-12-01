@@ -20,11 +20,11 @@
             <mt-select
                 v-if="businessOptions.length > 1"
                 :model-value="business.key"
-                @update:model-value="businessKey = $event"
                 :label="$t('sw-approval-flow.designer.businessType')"
                 :options="businessOptions"
                 :hide-clearable-button="true"
                 :disabled="isActivating"
+                @update:model-value="businessKey = $event"
             />
             <p
                 v-else

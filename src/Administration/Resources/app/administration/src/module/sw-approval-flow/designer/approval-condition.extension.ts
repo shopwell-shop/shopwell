@@ -79,13 +79,14 @@ function comparisonValue(rule: ConditionRule, field: ConditionField | undefined,
     if (typeof rule.value === 'boolean') {
         return translate(rule.value ? 'global.default.yes' : 'global.default.no');
     }
-    return rule.currency && typeof rule.value === 'number'
-        ? new Intl.NumberFormat(Shopwell.Store.get('session').currentLocale ?? 'en-US', {
-              maximumFractionDigits: 20,
-          }).format(Number(fromMinorUnits(rule.value, rule.currency))) +
-              ' ' +
-              rule.currency
-        : (field?.options?.find((option) => option.value === rule.value)?.label ?? rule.value);
+    if (rule.currency && typeof rule.value === 'number') {
+        // Intl accepts decimal strings directly, preserving every minor unit at the safe-integer limit.
+        const amount = fromMinorUnits(rule.value, rule.currency) as Intl.StringNumericLiteral;
+        const locale = Shopwell.Store.get('session').currentLocale ?? 'en-US';
+        const formatted = new Intl.NumberFormat(locale, { maximumFractionDigits: 20 }).format(amount);
+        return `${formatted} ${rule.currency}`;
+    }
+    return field?.options?.find((option) => option.value === rule.value)?.label ?? rule.value;
 }
 
 function describeRule(

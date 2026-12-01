@@ -1,0 +1,46 @@
+{% block sw_approval_flow_task_menu %}
+<mt-dropdown-menu-root>
+    <mt-dropdown-menu-trigger as-child>
+        <mt-button
+            data-testid="decision-more"
+            variant="tertiary"
+            size="small"
+            square
+            :title="$t('global.sw-data-grid.actionsMenu')"
+            :aria-label="$t('global.sw-data-grid.actionsMenu')"
+        >
+            <mt-icon
+                name="solid-ellipsis-h-s"
+                decorative
+            />
+        </mt-button>
+    </mt-dropdown-menu-trigger>
+    <mt-dropdown-menu-portal>
+        <mt-action-menu align="end">
+            <mt-action-menu-item
+                v-if="!additionalReview"
+                data-testid="decision-return"
+                icon="regular-reply"
+                @select="$emit('select', 'return')"
+            >
+                {{ $t('sw-approval-flow.decision.return') }}
+            </mt-action-menu-item>
+            <mt-action-menu-item
+                data-testid="decision-transfer"
+                icon="regular-exchange-s"
+                @select="$emit('select', 'transfer')"
+            >
+                {{ $t('sw-approval-flow.decision.transfer') }}
+            </mt-action-menu-item>
+            <mt-action-menu-item
+                v-if="!additionalReview"
+                data-testid="decision-add-sign"
+                icon="regular-user-plus"
+                @select="$emit('select', 'addSign')"
+            >
+                {{ $t('sw-approval-flow.decision.addSign') }}
+            </mt-action-menu-item>
+        </mt-action-menu>
+    </mt-dropdown-menu-portal>
+</mt-dropdown-menu-root>
+{% endblock %}

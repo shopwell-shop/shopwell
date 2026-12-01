@@ -1,5 +1,6 @@
 /** @sw-package framework */
 import { flushPromises, shallowMount } from '@vue/test-utils';
+import type ApprovalFlowDesigner from '../index';
 import type { CanvasExtension } from 'src/core/canvas-editor/canvas-extension.types';
 import type { ApprovalNodePresentation } from '../../../designer/approval-designer.service';
 import ApprovalDesignerService from '../../../designer/approval-designer.service';
@@ -109,6 +110,9 @@ export async function createWrapper(
     const saveDraft = jest.fn<Promise<ApprovalDesignDraft>, [string, number, string]>();
     const designer = new ApprovalDesignerService();
     const focusCanvas = jest.fn();
+    const getDefinition = jest.fn().mockResolvedValue({
+        draft: { revision: 3, graphJson: JSON.stringify(document) },
+    });
     if (extension) {
         designer.registerExtension(extension);
     }
@@ -119,17 +123,13 @@ export async function createWrapper(
             ...type.presentation,
         });
     }
-    const component = await wrapTestComponent('sw-approval-flow-designer', { sync: true });
+    const component = (await wrapTestComponent('sw-approval-flow-designer', { sync: true })) as typeof ApprovalFlowDesigner;
     const wrapper = shallowMount(component, {
         props: { definitionId },
         global: {
             provide: {
                 repositoryFactory: {
-                    create: () => ({
-                        get: jest.fn().mockResolvedValue({
-                            draft: { revision: 3, graphJson: JSON.stringify(document) },
-                        }),
-                    }),
+                    create: () => ({ get: getDefinition }),
                 },
                 approvalDesignerService: designer,
                 approvalFlowDesignApiService: {
@@ -217,5 +217,5 @@ export async function createWrapper(
     });
     await flushPromises();
 
-    return { wrapper, saveDraft, focusCanvas };
+    return { wrapper, saveDraft, focusCanvas, getDefinition };
 }

@@ -23,8 +23,18 @@ async function createWrapper(
                 'mt-button': { props: ['disabled'], template: '<button :disabled="disabled"><slot/></button>' },
                 'mt-banner': { template: '<div role="alert"><slot/></div>' },
                 'mt-select': {
-                    props: ['modelValue', 'options', 'disabled'],
-                    template: `<select :value="modelValue" :disabled="disabled" @change="$emit('update:modelValue', $event.target.value || null)"><option value=""/><option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option></select>`,
+                    props: [
+                        'modelValue',
+                        'options',
+                        'disabled',
+                        'searchFunction',
+                        'hint',
+                    ],
+                    template: `<div>
+                        <input v-if="searchFunction" type="search" @input="searchFunction({ searchTerm: $event.target.value })">
+                        <p v-if="hint">{{ hint }}</p>
+                        <select :value="modelValue" :disabled="disabled" @change="$emit('update:modelValue', $event.target.value || null)"><option value=""/><option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option></select>
+                    </div>`,
                 },
                 'mt-switch': {
                     props: ['modelValue', 'disabled'],
@@ -166,6 +176,39 @@ describe('personal approval decision confirmation', () => {
             reason: 'Please review.',
         });
         expect(wrapper.emitted('completed')).toHaveLength(1);
+    });
+
+    /** @characterization */
+    it('keeps the reason and allows transfer after a failed reviewer search recovers', async () => {
+        const candidates = [{ id: 'lin', name: 'Lin', username: 'lin.finance' }];
+        const transferCandidates = jest
+            .fn()
+            .mockResolvedValueOnce(candidates)
+            .mockRejectedValueOnce(new Error())
+            .mockResolvedValue(candidates);
+        const transferTask = jest.fn().mockResolvedValue({});
+        const { wrapper } = await createWrapper(undefined, 'transfer', { transferCandidates, transferTask });
+        await flushPromises();
+
+        await wrapper.get('textarea').setValue('Please check the invoice.');
+        await wrapper.get('input[type="search"]').setValue('finance');
+        await flushPromises();
+        expect(wrapper.text()).toContain('sw-approval-flow.decision.reviewerSearchFailed');
+        expect(wrapper.find('[data-testid="decision-refresh"]').exists()).toBe(false);
+
+        await wrapper.get('input[type="search"]').setValue('lin');
+        await flushPromises();
+        expect(wrapper.text()).not.toContain('sw-approval-flow.decision.reviewerSearchFailed');
+        await wrapper.get('select').setValue('lin');
+        await wrapper.get('[data-testid="decision-submit"]').trigger('click');
+        expect(transferTask).toHaveBeenCalledWith(
+            'instance',
+            'task',
+            expect.objectContaining({
+                assigneeId: 'lin',
+                reason: 'Please check the invoice.',
+            }),
+        );
     });
 
     it('can add a reviewer while submitting an approval', async () => {

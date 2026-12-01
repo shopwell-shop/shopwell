@@ -6,7 +6,6 @@ use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestEntity;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
-use Shopwell\Core\Framework\Util\Hasher;
 use Shopwell\Core\System\Payment\Transfer\Api\PaymentTransferPresenter;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferEntity;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferRecipientEntity;
@@ -55,7 +54,7 @@ class PaymentTransferApprovalRequestService
                 'paymentAccount' => $facts['paymentAccountLabel'],
                 'reason' => $snapshot['reason'],
             ], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
-            $revision = Hasher::hash(json_encode($snapshot, \JSON_THROW_ON_ERROR), 'sha256');
+            $revision = PaymentTransferApprovalRequestStore::revision($snapshot);
             $request = $this->requests->create(self::BUSINESS_TYPE, $transferId, 1, $revision, $formJson, $context);
             if ($previous !== null) {
                 $snapshot['previousTransfer'] = ['id' => $previous->id, 'transferNo' => $previous->transferNo];

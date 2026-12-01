@@ -160,7 +160,7 @@ class ApprovalInstanceService
     private function taskActor(Context $context): string
     {
         $source = $context->getSource();
-        if (!$source instanceof AdminApiSource || !$source->isAllowed(self::DECIDE_PRIVILEGE) || $source->getUserId() === null || $source->getIntegrationId() !== null) {
+        if (!$source instanceof AdminApiSource || !$source->isDirectUser() || !$source->isAllowed(self::DECIDE_PRIVILEGE)) {
             throw ApprovalFlowException::missingPrivileges([self::DECIDE_PRIVILEGE]);
         }
 

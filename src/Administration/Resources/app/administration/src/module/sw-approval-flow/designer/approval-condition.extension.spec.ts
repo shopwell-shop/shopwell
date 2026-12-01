@@ -4,6 +4,38 @@ import { registerConditionNode } from './approval-condition.extension';
 import type { ApprovalNodeDescriptor } from '../approval-flow-design.types';
 
 describe('conditional branch presentation', () => {
+    /**
+     * @regression
+     * @see https://github.com/shopwell-shop/shopwell/blob/ce836af32cda828c747bfa4e7914c105993fec35/src/Administration/Resources/app/administration/src/module/sw-approval-flow/designer/approval-condition.extension.ts#L85
+     * @seeException The audit reproduced this against the linked revision before the fix.
+     */
+    it('keeps the last minor unit of a large currency threshold visible in the branch summary', () => {
+        const designer = new ApprovalDesignerService();
+        registerConditionNode(designer);
+        const view = designer.getNode('core:condition@1.0.0')?.view?.(
+            {
+                id: 'condition',
+                type: 'core:condition',
+                typeVersion: '1.0.0',
+                config: {
+                    branches: [
+                        {
+                            id: 'large',
+                            label: 'Large payment',
+                            groups: [[{ field: 'amount', operator: '>=', value: Number.MAX_SAFE_INTEGER, currency: 'CNY' }]],
+                        },
+                    ],
+                },
+                ports: [],
+                position: { x: 0, y: 0 },
+                extensions: {},
+            },
+            (key) => key,
+        );
+
+        expect(view?.outputDescriptions?.large).toBe('amount ≥ 90,071,992,547,409.91 CNY');
+    });
+
     it('describes the selected stable output using the business field and currency precision', () => {
         const designer = new ApprovalDesignerService();
         registerConditionNode(designer);

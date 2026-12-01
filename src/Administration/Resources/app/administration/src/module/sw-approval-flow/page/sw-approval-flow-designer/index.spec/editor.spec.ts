@@ -21,6 +21,40 @@ function buttonWithLabel(wrapper: Awaited<ReturnType<typeof createWrapper>>['wra
 }
 
 describe('approval flow designer', () => {
+    /**
+     * @regression
+     * @see https://github.com/shopwell-shop/shopwell/blob/ce836af32cda828c747bfa4e7914c105993fec35/src/Administration/Resources/app/administration/src/module/sw-approval-flow/page/sw-approval-flow-designer/index.ts#L263
+     * @seeException The audit reproduced this against the linked revision before the fix.
+     */
+    it('disposes the previous draft when opening a definition that fails to load', async () => {
+        const dispose = jest.fn();
+        const { wrapper, getDefinition } = await createWrapper(
+            true,
+            connectedGraph(),
+            [],
+            {
+                name: 'example:session-lifecycle',
+                setup: () => dispose,
+            },
+            {
+                stubs: {
+                    'sw-page': { template: '<div><slot name="smart-bar-header"/><slot name="content"/></div>' },
+                },
+            },
+        );
+        expect(wrapper.get('h2').text()).toBe('Transfer review');
+
+        getDefinition.mockRejectedValueOnce(new Error('Draft unavailable'));
+        await wrapper.setProps({ definitionId: '22222222222222222222222222222222' });
+        await flushPromises();
+
+        expect(wrapper.get('[role="alert"]').text()).toContain('sw-approval-flow.design.detailError');
+        expect(wrapper.get('h2').text()).toBe('sw-approval-flow.designer.title');
+        expect(dispose).toHaveBeenCalledTimes(1);
+        wrapper.unmount();
+        expect(dispose).toHaveBeenCalledTimes(1);
+    });
+
     it('saves the selected version of a registered voting policy and retains unavailable draft versions', async () => {
         const type = 'example:majority';
         const approvalPolicies = ['1.0.0', '2.0.0'].map((version) => ({

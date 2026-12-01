@@ -73,8 +73,8 @@ class ApprovalFormResubmission
     {
         $source = $context->getSource();
         if ($request->getInstance()?->getStatus() !== ApprovalInstanceStatus::Withdrawn
-            || !$source instanceof AdminApiSource || $source->getIntegrationId() !== null
-            || $source->getUserId() !== $request->getInitiatorId() || !$context->isAllowed('approval_flow:submit')) {
+            || !$source instanceof AdminApiSource || !$source->isSelf($request->getInitiatorId())
+            || !$context->isAllowed('approval_flow:submit')) {
             return null;
         }
 

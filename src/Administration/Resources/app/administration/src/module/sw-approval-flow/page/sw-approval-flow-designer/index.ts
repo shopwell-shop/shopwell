@@ -82,12 +82,6 @@ export default Shopwell.Component.wrapComponentConfig({
         readOnly(): boolean {
             return !this.canEdit || this.isSaving;
         },
-        selectedNodeId(): string | null {
-            return this.editorState?.selection.nodeId ?? null;
-        },
-        selectedConnection(): string | null {
-            return this.editorState?.selection.connectionId ?? null;
-        },
         toolbarActions() {
             return this.editorState ? (this.editorSession?.actions('toolbar') ?? []) : [];
         },
@@ -262,6 +256,12 @@ export default Shopwell.Component.wrapComponentConfig({
 
         async loadDesigner(): Promise<void> {
             const sequence = ++this.loadSequence;
+            this.reset();
+            this.closeCanvasMenu();
+            this.settingsFocus = null;
+            this.catalog = null;
+            this.revision = null;
+            this.showDraftSettings = true;
             this.isLoading = true;
             this.loadError = false;
             this.saveError = null;

@@ -68,12 +68,14 @@ final readonly class ApprovalExecutionGraph
     public function successors(string $nodeId, ?array $outputPorts = null): array
     {
         $routes = [];
+        $unconnectedPorts = array_fill_keys($outputPorts ?? [], true);
         foreach ($this->outgoing[$nodeId] ?? [] as $connection) {
             if ($outputPorts === null || \in_array($connection['sourcePort'], $outputPorts, true)) {
                 $routes[] = ['connectionId' => $connection['connectionId'], 'nextNodeId' => $connection['nextNodeId']];
+                unset($unconnectedPorts[$connection['sourcePort']]);
             }
         }
-        if ($routes === [] || ($outputPorts === null && \count($routes) !== 1)) {
+        if ($routes === [] || $unconnectedPorts !== [] || ($outputPorts === null && \count($routes) !== 1)) {
             throw ApprovalFlowException::unsupportedNodeRoute($this->releaseId, $nodeId);
         }
 

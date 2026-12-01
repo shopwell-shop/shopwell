@@ -62,6 +62,16 @@ class ApprovalExecutionGraphTest extends TestCase
         $index->successors('start', ['missing']);
     }
 
+    public function testEverySelectedOutputMustHaveAnOutgoingConnection(): void
+    {
+        /** @var GraphPayload $graph */
+        $graph = json_decode(GraphFixture::json(), flags: \JSON_THROW_ON_ERROR);
+        $index = new ApprovalExecutionGraph('release', 'start', 'end', $graph);
+        $this->expectExceptionObject(ApprovalFlowException::unsupportedNodeRoute('release', 'start'));
+
+        $index->successors('start', ['out', 'unconnected']);
+    }
+
     public function testAScopeCannotReuseItsEnclosingReturnBoundary(): void
     {
         /** @var GraphPayload $graph */

@@ -40,6 +40,8 @@ class ConditionMatcherTest extends TestCase
     {
         yield 'an unanswered number is not unequal' => [(object) ['field' => 'field', 'operator' => '!=', 'value' => 0], '{"type":"number"}'];
         yield 'an unanswered boolean does not mean no' => [(object) ['field' => 'field', 'operator' => '=', 'value' => false], '{"type":"boolean"}'];
+        yield 'an unanswered text field does not satisfy equality' => [(object) ['field' => 'field', 'operator' => '=', 'value' => 'rail'], '{"type":"string","x-shopwell-condition":{"operators":["="]}}'];
+        yield 'an unanswered text field does not satisfy inequality' => [(object) ['field' => 'field', 'operator' => '!=', 'value' => 'rail'], '{"type":"string","x-shopwell-condition":{"operators":["!="]}}'];
         yield 'an unanswered date is not before the deadline' => [(object) ['field' => 'field', 'operator' => 'before', 'value' => '2028-03-01'], '{"type":"string","format":"date"}'];
     }
 }

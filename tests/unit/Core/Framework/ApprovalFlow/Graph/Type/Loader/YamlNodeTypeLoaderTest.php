@@ -14,6 +14,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\NodeEffectType;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelJoinConfiguration;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Parallel\ParallelSplitConfiguration;
 use Shopwell\Core\Framework\Log\Package;
+use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
@@ -132,6 +133,38 @@ class YamlNodeTypeLoaderTest extends TestCase
         $loader = new YamlNodeTypeLoader(new Filesystem(), [new NodeTypeSourceDirectory('plugin:absent', __DIR__ . '/not-installed')]);
 
         static::assertSame([], $loader->load());
+    }
+
+    public function testReportsUnreadableDeclarationsWithTheirSource(): void
+    {
+        $cause = new IOException('Cannot read declaration.');
+        $filesystem = static::createStub(Filesystem::class);
+        $filesystem->method('exists')->willReturn(true);
+        $filesystem->method('readFile')->willThrowException($cause);
+        $loader = new YamlNodeTypeLoader($filesystem, [new NodeTypeSourceDirectory('test', __DIR__ . '/_fixtures/unknown-field')]);
+
+        $this->expectExceptionObject(ApprovalFlowException::invalidNodeType('test:review.yaml', 'declaration could not be read', $cause));
+        $loader->load();
+    }
+
+    public function testBothSchemasMustResolveInsideTheDeclarationDirectory(): void
+    {
+        $directory = __DIR__ . '/_fixtures/draft-outside';
+        $filesystem = static::createStub(Filesystem::class);
+        $filesystem->method('exists')->willReturn(true);
+        $filesystem->method('readFile')->willReturnOnConsecutiveCalls(
+            "type: test:node\nversion: 1.0.0\nlabelSnippet: test.node\nconfigurationSchema: node.json\ndraftConfigurationSchema: draft.json\nports: {in: input}\nallowedEffects: [advance]",
+            '{"$id":"urn:test:node","type":"object"}',
+        );
+        $filesystem->method('readlink')->willReturnMap([
+            [$directory, true, '/declarations'],
+            [$directory . '/node.json', true, '/declarations/node.json'],
+            [$directory . '/draft.json', true, '/elsewhere/draft.json'],
+        ]);
+        $loader = new YamlNodeTypeLoader($filesystem, [new NodeTypeSourceDirectory('test', $directory)]);
+
+        $this->expectExceptionObject(ApprovalFlowException::invalidNodeType('test:review.yaml', 'draftConfigurationSchema must resolve to a JSON file beside the declaration'));
+        $loader->load();
     }
 
     public function testRejectsUnknownDeclarationFieldsInsteadOfIgnoringTypos(): void

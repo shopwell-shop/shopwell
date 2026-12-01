@@ -99,47 +99,10 @@
                             />
                         </div>
                         <div class="sw-approval-flow-detail__task-buttons">
-                            <mt-dropdown-menu-root>
-                                <mt-dropdown-menu-trigger as-child>
-                                    <mt-button
-                                        data-testid="decision-more"
-                                        variant="tertiary"
-                                        size="small"
-                                        square
-                                        :title="$t('global.sw-data-grid.actionsMenu')"
-                                        :aria-label="$t('global.sw-data-grid.actionsMenu')"
-                                    >
-                                        <mt-icon name="solid-ellipsis-h-s" decorative />
-                                    </mt-button>
-                                </mt-dropdown-menu-trigger>
-                                <mt-dropdown-menu-portal>
-                                    <mt-action-menu align="end">
-                                        <mt-action-menu-item
-                                            v-if="!task.isAdditionalReview"
-                                            data-testid="decision-return"
-                                            icon="regular-reply"
-                                            @select="openDecision(task, 'return')"
-                                        >
-                                            {{ $t('sw-approval-flow.decision.return') }}
-                                        </mt-action-menu-item>
-                                        <mt-action-menu-item
-                                            data-testid="decision-transfer"
-                                            icon="regular-exchange-s"
-                                            @select="openDecision(task, 'transfer')"
-                                        >
-                                            {{ $t('sw-approval-flow.decision.transfer') }}
-                                        </mt-action-menu-item>
-                                        <mt-action-menu-item
-                                            v-if="!task.isAdditionalReview"
-                                            data-testid="decision-add-sign"
-                                            icon="regular-user-plus"
-                                            @select="openDecision(task, 'addSign')"
-                                        >
-                                            {{ $t('sw-approval-flow.decision.addSign') }}
-                                        </mt-action-menu-item>
-                                    </mt-action-menu>
-                                </mt-dropdown-menu-portal>
-                            </mt-dropdown-menu-root>
+                            <sw-approval-flow-task-menu
+                                :additional-review="task.isAdditionalReview"
+                                @select="openDecision(task, $event)"
+                            />
                             <mt-button
                                 data-testid="decision-reject"
                                 variant="secondary"
@@ -244,36 +207,13 @@
                             :key="entry.key"
                         >
                             <div class="sw-approval-flow-detail__history-heading">
-                                <i18n-t
-                                    :keypath="entry.node ? 'sw-approval-flow.detail.historyAtNode' : 'sw-approval-flow.detail.historyAction'"
-                                    tag="span"
-                                >
-                                    <template #actor><strong>{{ personName(entry.assigneeId) }}</strong></template>
-                                    <template #node>
-                                        <mt-link
-                                            v-if="entry.node"
-                                            as="button"
-                                            :aria-label="$t('sw-approval-flow.detail.locateTask', { name: entry.node.label })"
-                                            @click="$refs.progress?.focusNode(entry.node.diagramId, entry.node.nodeId)"
-                                        >
-                                            {{ entry.node.label }}
-                                        </mt-link>
-                                    </template>
-                                    <template #action>
-                                        <i18n-t v-if="entry.target" keypath="sw-approval-flow.detail.returnedTo">
-                                            <template #step>
-                                                <mt-link
-                                                    as="button"
-                                                    :aria-label="$t('sw-approval-flow.detail.locateTask', { name: entry.target.label })"
-                                                    @click="$refs.progress?.focusNode(entry.target.diagramId, entry.target.nodeId)"
-                                                >
-                                                    {{ entry.target.label }}
-                                                </mt-link>
-                                            </template>
-                                        </i18n-t>
-                                        <template v-else>{{ entry.label }}</template>
-                                    </template>
-                                </i18n-t>
+                                <sw-approval-flow-history-line
+                                    :actor="personName(entry.assigneeId)"
+                                    :action="entry.label"
+                                    :node="entry.node"
+                                    :target="entry.target"
+                                    @locate="$refs.progress?.focusNode($event.diagramId, $event.nodeId)"
+                                />
                                 <time v-if="entry.recordedAt" :datetime="entry.recordedAt">{{ date(entry.recordedAt) }}</time>
                             </div>
                             <p v-if="entry.reason !== null">

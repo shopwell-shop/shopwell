@@ -6,6 +6,7 @@ use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\NodeEffectType;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Specification\NodeTypeSpecification;
 use Shopwell\Core\Framework\Log\Package;
+use Symfony\Component\Filesystem\Exception\IOExceptionInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -42,6 +43,8 @@ class YamlNodeTypeLoader implements NodeTypeLoader
                     $data = Yaml::parse($this->filesystem->readFile($file->getPathname()), Yaml::PARSE_OBJECT_FOR_MAP);
                 } catch (ParseException $exception) {
                     throw ApprovalFlowException::invalidNodeType($source, 'declaration is not valid YAML', $exception);
+                } catch (IOExceptionInterface $exception) {
+                    throw ApprovalFlowException::invalidNodeType($source, 'declaration could not be read', $exception);
                 }
                 $types[] = $this->loadSpecification($data, $directory->path, $source);
             }
@@ -64,13 +67,7 @@ class YamlNodeTypeLoader implements NodeTypeLoader
                 throw ApprovalFlowException::invalidNodeType($source, $field . ' must be a string');
             }
         }
-        $schemaFile = $data['configurationSchema'];
-        if (!preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_.-]*\.json$/D', $schemaFile)) {
-            throw ApprovalFlowException::invalidNodeType($source, 'configurationSchema must name a JSON file beside the declaration');
-        }
-        if (!$this->filesystem->exists($directory . '/' . $schemaFile)) {
-            throw ApprovalFlowException::invalidNodeType($source, 'configurationSchema file is missing');
-        }
+        $schema = $this->readSchema($directory, $data['configurationSchema'], $source, 'configurationSchema');
         $ports = $data['ports'] ?? null;
         if (!$ports instanceof \stdClass || get_object_vars($ports) === []) {
             throw ApprovalFlowException::invalidNodeType($source, 'ports must be a named map');
@@ -102,14 +99,7 @@ class YamlNodeTypeLoader implements NodeTypeLoader
 
         $draftSchema = null;
         if (\array_key_exists('draftConfigurationSchema', $data)) {
-            $draftFile = $data['draftConfigurationSchema'];
-            if (!\is_string($draftFile) || !preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_.-]*\.json$/D', $draftFile)) {
-                throw ApprovalFlowException::invalidNodeType($source, 'draftConfigurationSchema must name a JSON file beside the declaration');
-            }
-            if (!$this->filesystem->exists($directory . '/' . $draftFile)) {
-                throw ApprovalFlowException::invalidNodeType($source, 'draftConfigurationSchema file is missing');
-            }
-            $draftSchema = $this->filesystem->readFile($directory . '/' . $draftFile);
+            $draftSchema = $this->readSchema($directory, $data['draftConfigurationSchema'], $source, 'draftConfigurationSchema');
         }
 
         return new NodeTypeSpecification(
@@ -117,11 +107,31 @@ class YamlNodeTypeLoader implements NodeTypeLoader
             $data['version'],
             $data['labelSnippet'],
             $source,
-            $this->filesystem->readFile($directory . '/' . $schemaFile),
+            $schema,
             $ports,
             $allowedEffects,
             $draftSchema,
             $outputPortsFrom,
         );
+    }
+
+    private function readSchema(string $directory, mixed $filename, string $source, string $field): string
+    {
+        if (!\is_string($filename) || !preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_.-]*\.json$/D', $filename)) {
+            throw ApprovalFlowException::invalidNodeType($source, $field . ' must name a JSON file beside the declaration');
+        }
+        $path = $this->filesystem->readlink($directory . '/' . $filename, canonicalize: true);
+        if ($path === null) {
+            throw ApprovalFlowException::invalidNodeType($source, $field . ' file is missing');
+        }
+        if (\dirname($path) !== $this->filesystem->readlink($directory, canonicalize: true)) {
+            throw ApprovalFlowException::invalidNodeType($source, $field . ' must resolve to a JSON file beside the declaration');
+        }
+
+        try {
+            return $this->filesystem->readFile($path);
+        } catch (IOExceptionInterface $exception) {
+            throw ApprovalFlowException::invalidNodeType($source, $field . ' could not be read', $exception);
+        }
     }
 }

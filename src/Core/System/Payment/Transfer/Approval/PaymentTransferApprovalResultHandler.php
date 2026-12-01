@@ -9,7 +9,6 @@ use Shopwell\Core\Framework\ApprovalFlow\Result\ApprovalResultHandler;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\Log\Package;
-use Shopwell\Core\Framework\Util\Hasher;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferStates;
 
@@ -35,7 +34,7 @@ class PaymentTransferApprovalResultHandler implements ApprovalResultHandler
 
     public function getType(): string
     {
-        return 'payment:transfer';
+        return PaymentTransferApprovalRequestService::BUSINESS_TYPE;
     }
 
     public function getVersion(): string
@@ -62,7 +61,7 @@ class PaymentTransferApprovalResultHandler implements ApprovalResultHandler
                 throw PaymentTransferApprovalException::resultConflict($request->getId(), 'The transfer is bound to another approval request.');
             }
             $facts = $this->requests->snapshot($transferId, requirePayoutEligibility: false);
-            $revision = Hasher::hash(json_encode($facts['snapshot'], \JSON_THROW_ON_ERROR), 'sha256');
+            $revision = PaymentTransferApprovalRequestStore::revision($facts['snapshot']);
             if ($facts['submitAttempts'] !== 0 || $facts['state'] !== PaymentTransferStates::STATE_CREATED || !hash_equals($request->getBusinessRevision(), $revision)) {
                 throw PaymentTransferApprovalException::resultConflict($request->getId(), 'The transfer no longer matches the submitted revision.');
             }

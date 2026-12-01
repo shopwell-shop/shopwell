@@ -213,6 +213,12 @@ Shopwell.Component.register('sw-approval-flow-submit-modal', () => import('./com
 /** @private */
 Shopwell.Component.register('sw-approval-flow-list', () => import('./page/sw-approval-flow-list'));
 /** @private */
+Shopwell.Component.register('sw-approval-flow-task-menu', () => import('./component/sw-approval-flow-task-menu'));
+
+/** @private */
+Shopwell.Component.register('sw-approval-flow-history-line', () => import('./component/sw-approval-flow-history-line'));
+
+/** @private */
 Shopwell.Component.register('sw-approval-flow-detail', () => import('./page/sw-approval-flow-detail'));
 /** @private */
 Shopwell.Component.register('sw-approval-flow-status-badge', () => import('./component/sw-approval-flow-status-badge'));

@@ -4,7 +4,6 @@ namespace Shopwell\Core\System\Payment\Transfer\Approval;
 
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\Log\Package;
-use Shopwell\Core\Framework\Util\Hasher;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferEntity;
 use Shopwell\Core\System\Payment\Transfer\PaymentTransferRecipientEntity;
 
@@ -40,7 +39,7 @@ class PaymentTransferApprovalResultVerifier
 
             $facts = $this->requests->snapshot($transfer->id, requirePayoutEligibility: true);
             $snapshot = $facts['snapshot'];
-            $revision = Hasher::hash(json_encode($snapshot, \JSON_THROW_ON_ERROR), 'sha256');
+            $revision = PaymentTransferApprovalRequestStore::revision($snapshot);
             if (!hash_equals($approval['revision'], $revision)) {
                 throw PaymentTransferApprovalException::blocked('changed_transfer');
             }

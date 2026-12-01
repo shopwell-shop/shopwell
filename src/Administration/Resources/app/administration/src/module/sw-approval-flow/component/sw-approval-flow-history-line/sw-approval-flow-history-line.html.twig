@@ -1,0 +1,39 @@
+{% block sw_approval_flow_history_line %}
+<i18n-t
+    :keypath="node ? 'sw-approval-flow.detail.historyAtNode' : 'sw-approval-flow.detail.historyAction'"
+    tag="span"
+>
+    <template #actor>
+        <strong>{{ actor }}</strong>
+    </template>
+    <template #node>
+        <mt-link
+            v-if="node"
+            as="button"
+            :aria-label="$t('sw-approval-flow.detail.locateTask', { name: node.label })"
+            @click="$emit('locate', node)"
+        >
+            {{ node.label }}
+        </mt-link>
+    </template>
+    <template #action>
+        <i18n-t
+            v-if="target"
+            keypath="sw-approval-flow.detail.returnedTo"
+        >
+            <template #step>
+                <mt-link
+                    as="button"
+                    :aria-label="$t('sw-approval-flow.detail.locateTask', { name: target.label })"
+                    @click="$emit('locate', target)"
+                >
+                    {{ target.label }}
+                </mt-link>
+            </template>
+        </i18n-t>
+        <template v-else>
+            {{ action }}
+        </template>
+    </template>
+</i18n-t>
+{% endblock %}

@@ -182,6 +182,7 @@
             "addSignTarget": "Preliminary reviewer",
             "addSignReason": "Reason for adding a reviewer",
             "transfer": "Transfer",
+            "reviewerSearchFailed": "Could not load reviewers. Search again.",
             "searchReviewer": "Search by name or username",
             "transferTarget": "Hand over to",
             "transferReason": "Reason for transfer",

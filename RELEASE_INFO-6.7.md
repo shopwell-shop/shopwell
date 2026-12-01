@@ -329,6 +329,7 @@ Single and multiple choice fields keep stable option values when their labels ch
 Approval details display the selected labels from the request’s frozen form version.
 Condition branches can match a selected or unselected option by its stable value on single and multiple choice fields.
 An unanswered choice matches neither comparison.
+An omitted optional text value also matches neither equality nor inequality.
 Integer and number fields support numeric branch comparisons by default, including fractional thresholds for number fields.
 An omitted optional number matches no numeric comparison, and explicit field operator declarations take precedence.
 Calendar date fields support `before`, `on`, and `after` comparisons with a fixed `YYYY-MM-DD` value.
@@ -386,6 +387,8 @@ Provide the Administration snippet `sw-approval-flow.designer.policy.<namespace>
 Publication pins the selected strategy version and deployment artifact; voting verifies the frozen release and rejects a result that contradicts the published veto rule.
 Node executors receive an optional immutable `NodeExecutionContext` with the submitted form snapshot and can select published output ports through `AdvanceEffect`.
 This supports extension-owned conditional routing along one active path.
+Every output port selected by an executor must have a published connection.
+If a selected port is unconnected, progression fails before any of its selected branches start.
 The transfer amount node splits transfer approval at a configurable threshold in a selected currency.
 Transfers in other currencies take the higher approval path.
 To publish flows using this node, include its compiler and executor in the deployment approval artifact manifest.

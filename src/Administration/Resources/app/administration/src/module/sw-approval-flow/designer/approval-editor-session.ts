@@ -68,8 +68,16 @@ export function useApprovalEditorSession() {
     const graph = shallowRef<ApprovalDesignGraph | null>(null);
     const saved = shallowRef<string | null>(null);
 
-    function load(next: CanvasEditorSession<ApprovalDesignGraph>, persisted: boolean): void {
+    function reset(): void {
         session.value?.dispose();
+        session.value = null;
+        state.value = null;
+        graph.value = null;
+        saved.value = null;
+    }
+
+    function load(next: CanvasEditorSession<ApprovalDesignGraph>, persisted: boolean): void {
+        reset();
         session.value = next;
         state.value = next.getState();
         graph.value = state.value.document;
@@ -87,7 +95,7 @@ export function useApprovalEditorSession() {
         return session.value?.execute(name, payload) ?? false;
     }
 
-    onScopeDispose(() => session.value?.dispose());
+    onScopeDispose(reset);
 
     const selectedEdge = computed(() =>
         graph.value?.connections.find((edge) => edge.id === state.value?.selection.connectionId),
@@ -118,12 +126,15 @@ export function useApprovalEditorSession() {
 
     return {
         edgeActionIds,
+        selectedNodeId: computed(() => state.value?.selection.nodeId ?? null),
+        selectedConnection: computed(() => state.value?.selection.connectionId ?? null),
         selectedEdge,
         editorSession: session,
         editorState: state,
         graph,
         isDirty: computed(() => graph.value !== null && JSON.stringify(graph.value) !== saved.value),
         load,
+        reset,
         execute,
         acceptSaved: (graphJson: string) => {
             saved.value = graphJson;

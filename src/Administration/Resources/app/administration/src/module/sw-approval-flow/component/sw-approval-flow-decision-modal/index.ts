@@ -51,6 +51,7 @@ export default Shopwell.Component.wrapComponentConfig({
         targetId: string | null;
         targetOptions: TargetOption[];
         searchRevision: number;
+        reviewerSearchFailed: boolean;
         isLoadingTargets: boolean;
         isSubmitting: boolean;
         isActive: boolean;
@@ -63,6 +64,7 @@ export default Shopwell.Component.wrapComponentConfig({
             targetId: null,
             targetOptions: [],
             searchRevision: 0,
+            reviewerSearchFailed: false,
             isLoadingTargets: false,
             isSubmitting: false,
             isActive: true,
@@ -111,6 +113,8 @@ export default Shopwell.Component.wrapComponentConfig({
     },
     methods: {
         onPostApprovalChange(enabled: boolean): void {
+            this.searchRevision += 1;
+            this.reviewerSearchFailed = false;
             this.addReviewer = enabled;
             this.targetId = null;
             if (enabled && !this.targetOptions.length && !this.isLoadingTargets) {
@@ -120,8 +124,10 @@ export default Shopwell.Component.wrapComponentConfig({
         async loadTargets(): Promise<void> {
             this.isLoadingTargets = true;
             try {
-                const options = this.needsReviewer ? await this.findReviewerOptions('') : await this.findReturnOptions();
-                if (this.isActive) {
+                const options = this.needsReviewer
+                    ? await this.searchReviewers({ searchTerm: '' })
+                    : await this.findReturnOptions();
+                if (this.isActive && options) {
                     this.targetOptions = options;
                 }
             } catch {
@@ -168,14 +174,21 @@ export default Shopwell.Component.wrapComponentConfig({
         },
         async searchReviewers({ searchTerm }: { searchTerm: string }): Promise<TargetOption[] | undefined> {
             const revision = ++this.searchRevision;
+            this.reviewerSearchFailed = false;
             try {
                 const options = await this.findReviewerOptions(searchTerm);
                 if (this.isActive && revision === this.searchRevision) {
                     return options;
                 }
-            } catch {
-                if (this.isActive && revision === this.searchRevision) {
-                    this.failure = 'unavailable';
+            } catch (error) {
+                if (this.isActive && revision === this.searchRevision && !this.command) {
+                    const status = (error as HttpError | null)?.response?.status;
+                    const failure = submissionFailures[status ?? 0];
+                    if (failure) {
+                        this.failure = failure;
+                    } else {
+                        this.reviewerSearchFailed = true;
+                    }
                 }
             }
 

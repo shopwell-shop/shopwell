@@ -600,23 +600,19 @@ class ApprovalExecutionStore
             'SELECT id, parent_id, status FROM approval_flow_execution_scope WHERE instance_id = :instance FOR UPDATE',
             ['instance' => Uuid::fromHexToBytes($instanceId)],
         );
-        $selected = $scopeId === null ? array_column($scopeRows, 'id') : [Uuid::fromHexToBytes($scopeId)];
-        // Expand descendants from current locking reads; a nested scope can have its own suspended join.
-        do {
-            $previousCount = \count($selected);
-            foreach ($scopeRows as $scope) {
-                if (\in_array($scope['parent_id'], $selected, true) && !\in_array($scope['id'], $selected, true)) {
-                    $selected[] = $scope['id'];
-                }
-            }
-        } while (\count($selected) !== $previousCount);
+        $closingScopeId = $scopeId === null ? null : Uuid::fromHexToBytes($scopeId);
         $parameters = ['instance' => Uuid::fromHexToBytes($instanceId)];
         $filter = '';
         $types = [];
-        if ($scopeId !== null) {
+        if ($closingScopeId === null) {
+            $selected = array_column($scopeRows, 'id');
+        } else {
+            $descendants = $this->descendantScopeIds($scopeRows, $closingScopeId);
+            $selected = [$closingScopeId, ...$descendants];
+            // Keep this scope's join alive while cancelling any joins waiting on descendants.
             $filter = ' AND (scope_id IN (:scopes) OR waiting_scope_id IN (:descendants))';
             $parameters['scopes'] = $selected;
-            $parameters['descendants'] = array_values(array_filter($selected, static fn (string $id): bool => $id !== Uuid::fromHexToBytes($scopeId)));
+            $parameters['descendants'] = $descendants;
             $types = ['scopes' => ArrayParameterType::BINARY, 'descendants' => ArrayParameterType::BINARY];
         }
         $executions = $this->connection->fetchAllAssociative(
@@ -649,8 +645,9 @@ class ApprovalExecutionStore
                 });
             }
             $updates = [];
+            $selectedIds = array_fill_keys($selected, true);
             foreach ($scopeRows as $scope) {
-                if (\in_array($scope['id'], $selected, true) && $scope['status'] === ApprovalExecutionScopeStatus::Open->value) {
+                if ($scope['id'] !== $closingScopeId && isset($selectedIds[$scope['id']]) && $scope['status'] === ApprovalExecutionScopeStatus::Open->value) {
                     $updates[] = ['id' => Uuid::fromBytesToHex($scope['id']), 'status' => ApprovalExecutionScopeStatus::Cancelled->value];
                 }
             }
@@ -660,6 +657,34 @@ class ApprovalExecutionStore
                 });
             }
         }
+    }
+
+    /**
+     * @param list<array<string, mixed>> $scopeRows
+     *
+     * @return list<string> Binary scope UUIDs
+     */
+    private function descendantScopeIds(array $scopeRows, string $rootId): array
+    {
+        $children = [];
+        foreach ($scopeRows as $scope) {
+            if ($scope['parent_id'] !== null) {
+                $children[$scope['parent_id']][] = $scope['id'];
+            }
+        }
+
+        $queue = [$rootId];
+        $visited = [$rootId => true];
+        for ($index = 0; $index < \count($queue); ++$index) {
+            foreach ($children[$queue[$index]] ?? [] as $childId) {
+                if (!isset($visited[$childId])) {
+                    $visited[$childId] = true;
+                    $queue[] = $childId;
+                }
+            }
+        }
+
+        return \array_slice($queue, 1);
     }
 
     /**

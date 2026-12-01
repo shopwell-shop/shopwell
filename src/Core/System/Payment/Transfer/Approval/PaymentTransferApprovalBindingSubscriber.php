@@ -54,6 +54,9 @@ class PaymentTransferApprovalBindingSubscriber implements EventSubscriberInterfa
                 $pending[] = $node->id;
             }
             if ($node->type === CoreNodeType::APPROVAL) {
+                if ($node->typeVersion !== CoreNodeCompiler::VERSION) {
+                    throw PaymentTransferApprovalException::blocked('unsupported_approval_node');
+                }
                 /** @var ApprovalConfiguration $configuration */
                 $configuration = $node->config;
                 $this->validateApproval($configuration);
@@ -90,15 +93,18 @@ class PaymentTransferApprovalBindingSubscriber implements EventSubscriberInterfa
     {
         $ports = [];
         foreach ($graph->nodes as $node) {
-            if ($node->type === PaymentTransferAmountNodeConfiguration::TYPE) {
+            if ($node->type !== PaymentTransferAmountNodeConfiguration::TYPE) {
+                continue;
+            }
+            if ($businessType !== PaymentTransferApprovalRequestService::BUSINESS_TYPE) {
+                throw PaymentTransferApprovalException::blocked('amount_branch_requires_transfer');
+            }
+            if ($node->typeVersion === PaymentTransferAmountNodeConfiguration::VERSION) {
                 $ports[$node->id] = [];
             }
         }
         if ($ports === []) {
             return;
-        }
-        if ($businessType !== PaymentTransferApprovalRequestService::BUSINESS_TYPE) {
-            throw PaymentTransferApprovalException::blocked('amount_branch_requires_transfer');
         }
 
         foreach ($graph->connections as $connection) {

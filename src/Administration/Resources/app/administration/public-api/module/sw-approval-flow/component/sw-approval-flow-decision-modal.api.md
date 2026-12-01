@@ -36,6 +36,7 @@ data
   isLoadingTargets: any  [private]
   isSubmitting: any  [private]
   reason: any  [private]
+  reviewerSearchFailed: any  [private]
   searchRevision: any  [private]
   targetId: any  [private]
   targetOptions: any  [private]

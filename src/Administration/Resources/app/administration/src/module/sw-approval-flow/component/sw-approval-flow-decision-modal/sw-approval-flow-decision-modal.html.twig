@@ -27,6 +27,7 @@
         :options="targetOptions"
         :placeholder="needsReviewer ? $t('sw-approval-flow.decision.searchReviewer') : undefined"
         :search-function="needsReviewer ? searchReviewers : undefined"
+        :hint="reviewerSearchFailed ? $t('sw-approval-flow.decision.reviewerSearchFailed') : undefined"
         :disabled="command !== null"
         required
         @item-add="rememberTarget"

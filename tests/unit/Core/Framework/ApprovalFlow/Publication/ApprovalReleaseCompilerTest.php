@@ -52,6 +52,17 @@ class ApprovalReleaseCompilerTest extends TestCase
         $this->filesystem->remove($this->directory);
     }
 
+    public function testContainerTracksSchemasEmbeddedInTheReleaseCompiler(): void
+    {
+        $framework = \dirname(__DIR__, 6) . '/src/Core/Framework';
+        $container = new ContainerBuilder();
+        (new PhpFileLoader($container, new FileLocator($framework . '/DependencyInjection')))->load('approval-flow.php');
+        $resources = array_map(strval(...), $container->getResources());
+
+        static::assertContains($framework . '/ApprovalFlow/Resources/schema/graph/1.0.0/approval-graph.schema.json', $resources);
+        static::assertContains($framework . '/ApprovalFlow/Resources/schema/publication/1.0.0/artifact-manifest.schema.json', $resources);
+    }
+
     public function testPublicationAssemblyRequiresDeploymentConfiguration(): void
     {
         $this->setEnvVars(['APPROVAL_FLOW_ARTIFACT_MANIFEST' => null]);

@@ -129,6 +129,8 @@ export async function createWrapper(
                 },
                 'mt-link': { template: '<button><slot/></button>' },
                 'router-link': { props: ['to'], template: '<a :data-route="to.name"><slot/></a>' },
+                'sw-approval-flow-task-menu': await wrapTestComponent('sw-approval-flow-task-menu', { sync: true }),
+                'sw-approval-flow-history-line': await wrapTestComponent('sw-approval-flow-history-line', { sync: true }),
                 'sw-approval-flow-progress': await wrapTestComponent('sw-approval-flow-progress', { sync: true }),
                 'sw-approval-flow-canvas': {
                     name: 'sw-approval-flow-canvas',
