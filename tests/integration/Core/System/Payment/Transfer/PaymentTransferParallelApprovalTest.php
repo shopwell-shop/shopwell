@@ -165,9 +165,19 @@ class PaymentTransferParallelApprovalTest extends TestCase
         $targets = $instances->returnTargets($instanceId, $recheckId, $finance);
         static::assertSame([$firstReview->getExecutionId()], array_column($targets, 'executionId'));
         static::assertSame(['finance'], array_column($targets, 'nodeId'));
+        $openVersion = $query->detail($request->getId(), $manager)['request']['aggregateVersion'];
         $instances->returnApproval($instanceId, $recheckId, Uuid::randomHex(), $progress->aggregateVersion, $targets[0]['executionId'], 'Check the amount again.', $finance);
 
+        try {
+            $instances->decide($instanceId, $managerTask->getId(), Uuid::randomHex(), $openVersion, ApprovalOutcome::Approved, 'Before refresh', $manager);
+            static::fail('The open approval dialog used the version from before the finance return.');
+        } catch (ApprovalFlowException $exception) {
+            static::assertSame(ApprovalFlowException::INSTANCE_VERSION_CONFLICT, $exception->getErrorCode());
+            static::assertSame(409, $exception->getStatusCode());
+        }
+
         $detail = $query->detail($request->getId(), $manager);
+        static::assertSame([$firstReview->getId()], array_column($detail['decisions'], 'taskId'));
         static::assertSame([$recheckId], array_column($detail['returns'], 'taskId'));
         static::assertSame([$firstReview->getExecutionId()], array_column($detail['returns'], 'targetExecutionId'));
         $steps = array_column($detail['executions'], null, 'id');
@@ -186,9 +196,13 @@ class PaymentTransferParallelApprovalTest extends TestCase
         static::assertSame($managerTask->getId(), $byAssignee[$managerId]['id']);
         static::assertSame($managerTask->getExecutionId(), $byAssignee[$managerId]['executionId']);
 
-        $approved = $instances->decide($instanceId, $managerTask->getId(), Uuid::randomHex(), $detail['request']['aggregateVersion'], ApprovalOutcome::Approved, '', $manager);
+        $approved = $instances->decide($instanceId, $managerTask->getId(), Uuid::randomHex(), $detail['request']['aggregateVersion'], ApprovalOutcome::Approved, 'Confirmed after refresh', $manager);
         $waiting = $instances->progress($instanceId, $managerTask->getExecutionId(), Uuid::randomHex(), $approved->aggregateVersion, $system);
         static::assertSame(ApprovalInstanceStatus::Running, $waiting->status);
+        $history = $query->detail($request->getId(), $manager)['decisions'];
+        static::assertSame([$firstReview->getId(), $managerTask->getId()], array_column($history, 'taskId'));
+        static::assertSame('approved', $history[1]['decision']);
+        static::assertSame('Confirmed after refresh', $history[1]['reason']);
         static::assertSame([], $query->search(ApprovalRequestView::Todo, 25, 0, null, $manager)['data']);
         static::assertSame([$request->getId()], array_column($query->search(ApprovalRequestView::Todo, 25, 0, null, $finance)['data'], 'id'));
     }
