@@ -2,6 +2,12 @@
 
 ## Core
 
+### Approval node publication dependencies
+
+Implement `ReleaseDependentNodeConfiguration::collectDependencies()` on a compiled node configuration to declare the policy versions, assignee source identities and published subflow IDs it uses.
+Derive these references from the frozen configuration so preview, publication and release verification collect the same dependencies.
+Use `NodeConfigurationDependencies::serviceClasses()` for additional service artifacts.
+
 ### Registered actions on approval tasks
 
 Administration modules can use `Shopwell.Service('approvalTaskActions').register()` to add a task-specific menu item that opens their own dialog.

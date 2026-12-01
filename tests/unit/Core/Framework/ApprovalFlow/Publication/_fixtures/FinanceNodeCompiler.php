@@ -24,6 +24,6 @@ class FinanceNodeCompiler implements NodeCompiler
             throw new \RuntimeException('Invalid finance fixture configuration.');
         }
 
-        return new FinanceNodeConfiguration($data['limit'], $data['enabled']);
+        return new FinanceNodeConfiguration($data['limit'], $data['enabled'], $data['reviewReleaseId'] ?? null);
     }
 }

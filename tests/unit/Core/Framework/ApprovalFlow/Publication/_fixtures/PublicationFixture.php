@@ -15,6 +15,8 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\SingleApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\UserAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphJsonDecoder;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphSchemaValidator;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeSourceDirectory;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\YamlNodeTypeLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\CoreNodeCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompilerRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Copy\ApprovalCopyDelivery;
@@ -25,7 +27,9 @@ use Shopwell\Core\Framework\ApprovalFlow\Publication\Artifact\ArtifactManifestLo
 use Shopwell\Core\Framework\ApprovalFlow\Publication\NodePlanCompiler;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -45,6 +49,18 @@ final class PublicationFixture
         $container->getDefinition(ApprovalReleaseCompiler::class)->setPublic(true);
 
         return $container;
+    }
+
+    public static function registerFinanceNode(ContainerBuilder $container): void
+    {
+        $container->register('finance.node_loader', YamlNodeTypeLoader::class)
+            ->setArguments([
+                new Reference('filesystem'),
+                [new Definition(NodeTypeSourceDirectory::class, ['finance', __DIR__ . '/../../Graph/Type/Registry/_fixtures'])],
+            ])
+            ->addTag('approval_flow.node_type_loader');
+        $container->register(FinanceNodeCompiler::class)->addTag('approval_flow.node_compiler');
+        $container->register(FinanceNodeExecutor::class)->addTag('approval_flow.node_executor');
     }
 
     public static function releaseCompiler(

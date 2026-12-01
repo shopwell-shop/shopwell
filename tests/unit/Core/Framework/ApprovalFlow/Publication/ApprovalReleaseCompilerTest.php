@@ -7,11 +7,10 @@ use PHPUnit\Framework\TestCase;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\EndExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\NodeExecutionContext;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AllApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\ApprovalAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\UserAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
-use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeSourceDirectory;
-use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\YamlNodeTypeLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\Artifact\ArtifactManifestLoader;
 use Shopwell\Core\Framework\Log\Package;
@@ -22,10 +21,8 @@ use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Publication\_fixtures\Financ
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Publication\_fixtures\PublicationFixture;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\EnvNotFoundException;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
-use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
@@ -95,14 +92,7 @@ class ApprovalReleaseCompilerTest extends TestCase
     {
         $path = PublicationFixture::writeManifest($this->filesystem, $this->directory, [FinanceNodeCompiler::class, FinanceNodeExecutor::class]);
         $container = PublicationFixture::container($path);
-        $container->register('finance.node_loader', YamlNodeTypeLoader::class)
-            ->setArguments([
-                new Reference('filesystem'),
-                [new Definition(NodeTypeSourceDirectory::class, ['finance', __DIR__ . '/../Graph/Type/Registry/_fixtures'])],
-            ])
-            ->addTag('approval_flow.node_type_loader');
-        $container->register(FinanceNodeCompiler::class)->addTag('approval_flow.node_compiler');
-        $container->register(FinanceNodeExecutor::class)->addTag('approval_flow.node_executor');
+        PublicationFixture::registerFinanceNode($container);
         $container->compile();
         $compiler = $container->get(ApprovalReleaseCompiler::class);
         static::assertInstanceOf(ApprovalReleaseCompiler::class, $compiler);
@@ -113,6 +103,8 @@ class ApprovalReleaseCompilerTest extends TestCase
         $dependencies = json_decode($release->dependenciesJson, associative: true, flags: \JSON_THROW_ON_ERROR);
         static::assertContains(FinanceNodeCompiler::class, array_column($dependencies['services'], 'class'));
         static::assertContains(FinanceNodeExecutor::class, array_column($dependencies['services'], 'class'));
+        static::assertContains(AllApprovalPolicy::class, array_column($dependencies['services'], 'class'));
+        static::assertContains(UserAssigneeSource::class, array_column($dependencies['services'], 'class'));
     }
 
     public function testPublicationPinsARegisteredAssigneeSourceWithoutResolvingIt(): void

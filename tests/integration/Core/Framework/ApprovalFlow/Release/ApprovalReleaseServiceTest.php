@@ -10,6 +10,8 @@ use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraft;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Executor\NodeExecutorRegistry;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\Codec\GraphCodec;
+use Shopwell\Core\Framework\ApprovalFlow\Graph\DraftGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Node\Compilation\NodeCompilerRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\ApprovalReleaseCompiler;
 use Shopwell\Core\Framework\ApprovalFlow\Publication\NodePlanCompiler;
@@ -29,8 +31,12 @@ use Shopwell\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopwell\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopwell\Core\Framework\Uuid\Uuid;
 use Shopwell\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
+use Shopwell\Tests\Integration\Core\Framework\ApprovalFlow\Execution\Instance\_fixtures\ApprovalRuntimeFixture;
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Graph\_fixtures\GraphFixture;
+use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Publication\_fixtures\FinanceNodeCompiler;
+use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Publication\_fixtures\FinanceNodeExecutor;
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Publication\_fixtures\PublicationFixture;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
@@ -94,6 +100,35 @@ class ApprovalReleaseServiceTest extends TestCase
         static::assertSame($content->nodePlanJson, $stored->getNodePlanJson());
         static::assertSame($content->dependenciesJson, $stored->getDependenciesJson());
         static::assertSame($draft->revision, $this->drafts->read($draft->definitionId, $context)->revision);
+    }
+
+    public function testPublicationChecksTheSubflowDeclaredByAnExtensionNode(): void
+    {
+        $manifest = PublicationFixture::writeManifest($this->filesystem, $this->directory, [FinanceNodeCompiler::class, FinanceNodeExecutor::class]);
+        $runtime = ApprovalRuntimeFixture::container(static::getContainer(), $manifest, static function (ContainerBuilder $container): void {
+            PublicationFixture::registerFinanceNode($container);
+            $container->getDefinition(GraphCodec::class)->setPublic(true);
+        });
+        $childId = ApprovalRuntimeFixture::publish($runtime, $runtime, GraphFixture::json());
+        $fixture = $this->filesystem->readFile(\dirname(__DIR__, 5) . '/unit/Core/Framework/ApprovalFlow/Graph/_fixtures/finance-transfer.json');
+        $graph = $runtime->get(GraphCodec::class)->decodeWritable(new DraftGraph($fixture));
+        $review = $graph->nodes[1]->config;
+        $review->reviewReleaseId = $childId;
+
+        $parentId = ApprovalRuntimeFixture::publish($runtime, $runtime, json_encode($graph, \JSON_THROW_ON_ERROR));
+
+        $context = Context::createDefaultContext();
+        $stored = $this->publisher->read($parentId, $context);
+        $plan = json_decode($stored->getNodePlanJson(), associative: true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame($childId, $plan['nodes'][1]['configuration']['reviewReleaseId']);
+
+        $missingId = Uuid::randomHex();
+        $review->reviewReleaseId = $missingId;
+        $draft = $runtime->get(ApprovalDraftService::class)->create('Missing review flow', json_encode($graph, \JSON_THROW_ON_ERROR), $context);
+        $compiled = $runtime->get(ApprovalReleaseCompiler::class)->compile($draft->graph);
+        $this->expectExceptionObject(ApprovalFlowException::releaseNotFound($missingId));
+
+        $runtime->get(ApprovalReleaseService::class)->publish($draft->definitionId, $draft->revision, $compiled->hash, $context);
     }
 
     public function testStaleDraftRevisionCannotPublishAnEarlierPreview(): void

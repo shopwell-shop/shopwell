@@ -4,14 +4,16 @@ namespace Shopwell\Core\Framework\ApprovalFlow\Node\Configuration;
 
 use Shopwell\Core\Framework\Log\Package;
 
-/**
- * @codeCoverageIgnore
- */
 #[Package('framework')]
-final readonly class SubflowNodeConfiguration implements NodeConfiguration
+final readonly class SubflowNodeConfiguration implements ReleaseDependentNodeConfiguration
 {
     public function __construct(public string $releaseId)
     {
+    }
+
+    public function collectDependencies(NodeReleaseDependencies $dependencies): void
+    {
+        $dependencies->addSubflowRelease($this->releaseId);
     }
 
     /**

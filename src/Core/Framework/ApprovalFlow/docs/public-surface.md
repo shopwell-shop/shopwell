@@ -247,7 +247,7 @@ Register the corresponding tab with `Shopwell.Service('approvalInboxViews').regi
 | Assignees and voting | Fixed users and dynamic sources resolve through the same versioned registry. Versioned voting policies can declare an upper bound on distinct primary assignees through `AssigneeLimitedApprovalPolicy`. | — |
 | Task deadlines | The runtime schedules deadlines and invokes a tagged timeout policy. | The settings panel lists registered timeout policies and defaults to `core:notify`. |
 | Return, transfer and additional review | Each operation has admission rules, a command receipt and recorded history. Return, transfer and preliminary review contribute their menu items and dialog through the task action registry. | — |
-| Publication | The compiler freezes versions and artifacts. | `NodePlanCompiler` recognizes approval and subflow configuration classes to collect their dependencies. A new kind of dependency would benefit from an explicit configuration contract. |
+| Publication | Compiled node configurations can implement `ReleaseDependentNodeConfiguration` to declare exact voting policies, assignee sources and published subflows. The compiler collects repeated references once in node order and resolves the required artifacts. | — |
 
 The engine owns command locking, replay, version checks and the accounting of arrivals within a scope.
 Voting rules, routing choices and participant notifications can vary independently of those guarantees.

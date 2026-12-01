@@ -11,7 +11,7 @@ use Shopwell\Core\Framework\Log\Package;
  * Compiled approval rules shared by compilers, executors and task-planning intents.
  */
 #[Package('framework')]
-final readonly class ApprovalNodeConfiguration implements NodeConfiguration
+final readonly class ApprovalNodeConfiguration implements ReleaseDependentNodeConfiguration
 {
     public const SINGLE = 'core:single';
 
@@ -77,6 +77,14 @@ final readonly class ApprovalNodeConfiguration implements NodeConfiguration
         }
 
         yield from $this->sources;
+    }
+
+    public function collectDependencies(NodeReleaseDependencies $dependencies): void
+    {
+        $dependencies->addPolicy($this->policy, $this->policyVersion);
+        foreach ($this->assigneeSources() as $source) {
+            $dependencies->addAssigneeSource($source->identity);
+        }
     }
 
     /**
