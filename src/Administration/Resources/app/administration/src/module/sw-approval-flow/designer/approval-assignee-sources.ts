@@ -1,9 +1,13 @@
 /** @sw-package framework */
 import type { ApprovalJsonValue } from '../approval-flow-design.types';
-import type { ApprovalAssigneeToggle } from './approval-designer.service';
+import type ApprovalDesignerService from './approval-designer.service';
+import type { ApprovalAssigneeOptions, ApprovalAssigneeEditor } from './approval-designer.service';
 import type { ApprovalDesignNode } from './approval-editor-session';
 
-type AssigneeSource = { kind: string; userIds?: string[]; version?: string } & Record<string, ApprovalJsonValue>;
+type AssigneeSource = { kind: string; userIds?: string[]; version?: string; options?: ApprovalAssigneeOptions } & Record<
+    string,
+    ApprovalJsonValue
+>;
 
 /** @private */
 export function assigneeSources(node: ApprovalDesignNode): AssigneeSource[] {
@@ -17,24 +21,17 @@ export function reviewerUserIds(node: ApprovalDesignNode): string[] {
     return [...new Set(sources.flatMap((source) => source.userIds ?? []))];
 }
 
-const ROLE_SOURCE = 'acl:roles';
-const ROLE_VERSION = '1.0.0';
+type SourceIdentity = Pick<ApprovalAssigneeEditor, 'kind' | 'version'>;
 
-function isRoleSource(source: AssigneeSource): boolean {
-    return source.kind === ROLE_SOURCE && source.version === ROLE_VERSION;
+function matchesSource(source: AssigneeSource, identity: SourceIdentity): boolean {
+    return source.kind === identity.kind && source.version === identity.version;
 }
 
 /** @private */
-export function reviewerRoleIds(node: ApprovalDesignNode): string[] {
-    const roleIds = assigneeSources(node)
-        .filter(isRoleSource)
-        .flatMap((source) => {
-            const options = source.options as { roleIds?: string[] };
-
-            return Array.isArray(options?.roleIds) ? options.roleIds : [];
-        });
-
-    return [...new Set(roleIds)];
+export function assigneeOptions(node: ApprovalDesignNode, identity: SourceIdentity): ApprovalAssigneeOptions[] {
+    return assigneeSources(node)
+        .filter((source) => matchesSource(source, identity))
+        .map((source) => source.options ?? {});
 }
 
 /** @public */
@@ -57,25 +54,31 @@ export function sourceLabels(
 /** @private */
 export function assigneeSummary(
     node: ApprovalDesignNode,
-    toggles: ApprovalAssigneeToggle[],
+    designer: ApprovalDesignerService,
     translate: (key: string, count?: number) => string,
     names?: ApprovalAssigneeNames,
 ): string {
     const labels = sourceLabels(reviewerUserIds(node), names?.users, (count) =>
         translate('sw-approval-flow.designer.reviewerCount', count),
     );
-    const roleIds = reviewerRoleIds(node);
-    if (roleIds.some((id) => names?.roles[id])) {
-        labels.push(translate('sw-approval-flow.designer.reviewerRoles'));
+    const editors = designer.getAssigneeEditors();
+    for (const editor of editors) {
+        const options = assigneeOptions(node, editor);
+        if (options.length) {
+            const summary = editor.summary(options, translate, names);
+            if (summary) {
+                labels.push(summary);
+            }
+        }
     }
-    labels.push(...sourceLabels(roleIds, names?.roles, (count) => translate('sw-approval-flow.designer.roleCount', count)));
 
+    const toggles = designer.getAssigneeToggles();
     for (const source of assigneeSources(node)) {
-        if (source.kind === 'core:users' || isRoleSource(source)) {
+        if (source.kind === 'core:users' || editors.some((editor) => matchesSource(source, editor))) {
             continue;
         }
 
-        const toggle = toggles.find(({ kind, version }) => kind === source.kind && version === source.version);
+        const toggle = toggles.find((item) => matchesSource(source, item));
         labels.push(
             translate(toggle?.summarySnippet ?? toggle?.labelSnippet ?? 'sw-approval-flow.designer.dynamicReviewers'),
         );
@@ -84,28 +87,26 @@ export function assigneeSummary(
     return labels.join(' · ');
 }
 
-/** @private */
-export function withReviewerRoles(node: ApprovalDesignNode, roleIds: string[]): AssigneeSource[] {
-    return withAssigneeSource(node, ROLE_SOURCE, ROLE_VERSION, roleIds.length ? { roleIds } : null);
-}
-
-/** Replace one versioned source, or remove it when its control is cleared. @private */
-export function withAssigneeSource(
+/** Replace only the matching version’s entries, preserving the order of all other sources. @private */
+export function withAssigneeOptions(
     node: ApprovalDesignNode,
-    kind: string,
-    version: string,
-    options: Record<string, ApprovalJsonValue> | null,
+    { kind, version }: SourceIdentity,
+    options: ApprovalAssigneeOptions[],
 ): AssigneeSource[] {
-    const sources = assigneeSources(node).filter((source) => {
-        if (source.kind === 'core:users') {
-            return Boolean(source.userIds?.length);
+    const replacements = options.map((entry) => ({ kind, version, options: entry }));
+    const sources: AssigneeSource[] = [];
+    let index = 0;
+    for (const source of assigneeSources(node)) {
+        if (source.kind === kind && source.version === version) {
+            if (index < replacements.length) {
+                sources.push(replacements[index++]);
+            }
+        } else if (source.kind !== 'core:users' || source.userIds?.length) {
+            sources.push(source);
         }
-
-        return source.kind !== kind || source.version !== version;
-    });
-    if (options !== null) {
-        sources.push({ kind, version, options });
     }
+
+    sources.push(...replacements.slice(index));
 
     return sources.length ? sources : [{ kind: 'core:users' }];
 }

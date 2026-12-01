@@ -98,6 +98,22 @@ export interface ApprovalAssigneeToggle {
     summarySnippet?: string;
 }
 
+/** The exact source version owns its settings, summary and optional directory lookups. @public */
+export interface ApprovalAssigneeEditor {
+    kind: string;
+    version: string;
+    settingsComponent: string;
+    summary: (
+        options: ApprovalAssigneeOptions[],
+        translate: (key: string, count?: number) => string,
+        names?: ApprovalAssigneeNames,
+    ) => string;
+    directoryIds?: (options: ApprovalAssigneeOptions[], entity: 'user' | 'acl_role') => string[];
+}
+
+/** Options for one authored occurrence of a versioned assignee source. @public */
+export type ApprovalAssigneeOptions = Record<string, ApprovalJsonValue>;
+
 /** @public */
 export interface ApprovalDesignerExtension {
     name: string;
@@ -115,19 +131,35 @@ export default class ApprovalDesignerService {
 
     private readonly extensions = new Map<string, ApprovalDesignerExtension>();
 
-    private readonly assigneeToggles = new Map<string, ApprovalAssigneeToggle>();
+    private readonly assigneeSources = new Map<string, ApprovalAssigneeEditor | ApprovalAssigneeToggle>();
+
+    registerAssigneeEditor(editor: ApprovalAssigneeEditor): void {
+        this.registerAssigneeSource(editor);
+    }
 
     registerAssigneeToggle(toggle: ApprovalAssigneeToggle): void {
-        const key = `${toggle.kind}@${toggle.version}`;
-        if (this.assigneeToggles.has(key)) {
-            throw new Error(`Approval assignee toggle already registered: ${key}`);
+        this.registerAssigneeSource(toggle);
+    }
+
+    private registerAssigneeSource(source: ApprovalAssigneeEditor | ApprovalAssigneeToggle): void {
+        const key = `${source.kind}@${source.version}`;
+        if (this.assigneeSources.has(key)) {
+            throw new Error(`Approval assignee source already registered: ${key}`);
         }
 
-        this.assigneeToggles.set(key, toggle);
+        this.assigneeSources.set(key, source);
+    }
+
+    getAssigneeEditors(): ApprovalAssigneeEditor[] {
+        return Array.from(this.assigneeSources.values()).filter(
+            (source): source is ApprovalAssigneeEditor => 'settingsComponent' in source,
+        );
     }
 
     getAssigneeToggles(): ApprovalAssigneeToggle[] {
-        return Array.from(this.assigneeToggles.values());
+        return Array.from(this.assigneeSources.values()).filter(
+            (source): source is ApprovalAssigneeToggle => 'labelSnippet' in source,
+        );
     }
 
     /** Register a contribution for approval designer sessions opened after registration. */

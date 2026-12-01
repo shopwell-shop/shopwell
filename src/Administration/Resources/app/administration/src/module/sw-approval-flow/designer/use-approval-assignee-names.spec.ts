@@ -2,7 +2,9 @@
 import { computed, defineComponent, shallowRef } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { ApprovalDesignGraph } from '../approval-flow-design.types';
-import { assigneeSummary, reviewerRoleIds, reviewerUserIds } from './approval-assignee-sources';
+import { roleAssigneeEditor } from './approval-role-assignee.extension';
+import { registerApprovalNode } from './approval-node.extension';
+import { assigneeSummary } from './approval-assignee-sources';
 import ApprovalDesignerService from './approval-designer.service';
 import { useApprovalAssigneeNames } from './use-approval-assignee-names';
 
@@ -24,6 +26,13 @@ const node: ApprovalDesignGraph['nodes'][number] = {
 
 describe('approval card reviewers', () => {
     it('distinguishes a fixed member from a named role and a dynamic supervisor rule', () => {
+        const designer = new ApprovalDesignerService();
+        designer.registerAssigneeEditor(roleAssigneeEditor);
+        designer.registerAssigneeToggle({
+            kind: 'organization:direct-supervisor',
+            version: '1.0.0',
+            labelSnippet: 'Supervisor',
+        });
         const summary = assigneeSummary(
             {
                 ...node,
@@ -35,7 +44,7 @@ describe('approval card reviewers', () => {
                     ],
                 },
             },
-            [{ kind: 'organization:direct-supervisor', version: '1.0.0', labelSnippet: 'Supervisor' }],
+            designer,
             (key) => (key === 'sw-approval-flow.designer.reviewerRoles' ? 'Approver roles' : key),
             { users: { one: 'Chen' }, roles: { finance: 'Finance' } },
         );
@@ -53,11 +62,9 @@ describe('approval card reviewers', () => {
             layout: { algorithm: '', nodes: [] },
         });
         const designer = new ApprovalDesignerService();
-        designer.registerNode('core:approval@1.0.0', {
-            settingsComponent: 'sw-approval-flow-node-settings',
-            initialConfiguration: () => ({}),
-            directoryIds: (item, entity) => (entity === 'user' ? reviewerUserIds(item) : reviewerRoleIds(item)),
-        });
+        registerApprovalNode(designer);
+        designer.registerAssigneeEditor(roleAssigneeEditor);
+        designer.registerAssigneeToggle({ kind: 'core:initiator', version: '1.0.0', labelSnippet: 'Requester' });
         designer.registerNode('example:audit@2.0.0', {
             settingsComponent: 'example-audit-settings',
             initialConfiguration: () => ({}),
@@ -73,12 +80,7 @@ describe('approval card reviewers', () => {
                     const names = useApprovalAssigneeNames(graph);
                     return {
                         summary: computed(() =>
-                            assigneeSummary(
-                                node,
-                                [{ kind: 'core:initiator', version: '1.0.0', labelSnippet: 'Requester' }],
-                                (key, count) => (count ? key + ' ' + count : key),
-                                names.value,
-                            ),
+                            assigneeSummary(node, designer, (key, count) => (count ? key + ' ' + count : key), names.value),
                         ),
                     };
                 },

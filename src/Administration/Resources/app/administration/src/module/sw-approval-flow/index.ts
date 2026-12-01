@@ -1,6 +1,7 @@
 /** @sw-package framework */
 import './acl';
 import './sw-approval-flow-listing.scss';
+import { roleAssigneeEditor } from './designer/approval-role-assignee.extension';
 import { registerApprovalNode } from './designer/approval-node.extension';
 import { approvalInboxViews, type ApprovalInboxViews } from './approval-inbox-views';
 import ApprovalDesignerService from './designer/approval-designer.service';
@@ -49,6 +50,7 @@ Shopwell.Service().register('approvalDesignerService', () => {
     const designer = new ApprovalDesignerService();
     const settingsComponent = 'sw-approval-flow-node-settings';
 
+    designer.registerAssigneeEditor(roleAssigneeEditor);
     designer.registerAssigneeToggle({
         kind: 'core:initiator',
         version: '1.0.0',
@@ -133,6 +135,11 @@ Shopwell.Component.register('sw-approval-flow-user-picker', () => import('./comp
 Shopwell.Component.register('sw-approval-flow-field-access', () => import('./component/sw-approval-flow-field-access'));
 /** @private */
 Shopwell.Component.register('sw-approval-flow-copy-settings', () => import('./component/sw-approval-flow-copy-settings'));
+/** @private */
+Shopwell.Component.register(
+    'sw-approval-flow-role-assignee-settings',
+    () => import('./component/sw-approval-flow-role-assignee-settings'),
+);
 /** @private */
 Shopwell.Component.register('sw-approval-flow-node-settings', () => import('./component/sw-approval-flow-node-settings'));
 /** @private */

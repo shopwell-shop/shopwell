@@ -252,6 +252,16 @@ Register the corresponding tab with `Shopwell.Service('approvalInboxViews').regi
 The engine owns command locking, replay, version checks and the accounting of arrivals within a scope.
 Voting rules, routing choices and participant notifications can vary independently of those guarantees.
 
+### Assignee settings in the designer
+
+Register a parameterized source with `approvalDesignerService.registerAssigneeEditor({ kind, version, settingsComponent, summary, directoryIds })`.
+The type and version must match the backend source.
+The settings component receives `options`, an ordered array of option objects for this version, and `disabled` for read-only views.
+Emit `update:options` with the replacement array, or an empty array to remove the source.
+The editor owns its fields and the summary shown on the approval card.
+Its optional `directoryIds` callback can request user or role names through the designer’s existing permission-aware lookup.
+Sources with empty options can use `registerAssigneeToggle` for a switch.
+
 ## Instance lifecycle boundary
 
 `ApprovalInstanceStatus` is the closed enum used by the instance and operation DAL models.

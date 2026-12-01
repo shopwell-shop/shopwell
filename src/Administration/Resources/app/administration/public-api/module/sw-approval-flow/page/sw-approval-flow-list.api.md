@@ -16,7 +16,7 @@ inject
   approvalFlowApiService  [private]
 
 props
-  view: ListView  [private]
+  view: ApprovalView  [private]
 
 data
   draftAction: any  [private]
@@ -50,7 +50,7 @@ methods
   onPageChange(arg0: { page: number; limit: number }): void  [private]
   onSearch(value: string): void  [private]
   onStatusChange(status: ApprovalStatus | '', close: () => void): void  [private]
-  onViewChange(view: ListView): void  [private]
+  onViewChange(view: ApprovalView): void  [private]
   renameDraft(draft: SubmissionDraft): void  [private]
 
 blocks

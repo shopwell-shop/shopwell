@@ -1,7 +1,6 @@
 /** @sw-package framework */
 import { approvalEntryLabel } from '../../designer/approval-design-graph';
 import type { PropType } from 'vue';
-import type Repository from 'src/core/data/repository.data';
 import type { ApprovalDesignNode } from '../../designer/approval-editor-session';
 import type {
     ApprovalBusinessDescriptor,
@@ -10,13 +9,16 @@ import type {
     ApprovalPolicyDescriptor,
 } from '../../approval-flow-design.types';
 import {
+    assigneeOptions,
     assigneeSources,
-    reviewerRoleIds,
     reviewerUserIds,
-    withAssigneeSource,
-    withReviewerRoles,
+    withAssigneeOptions,
 } from '../../designer/approval-assignee-sources';
-import type { ApprovalAssigneeToggle } from '../../designer/approval-designer.service';
+import type {
+    ApprovalAssigneeEditor,
+    ApprovalAssigneeOptions,
+    ApprovalAssigneeToggle,
+} from '../../designer/approval-designer.service';
 import template from './sw-approval-flow-node-settings.html.twig';
 
 type ApprovalTimeout = { minutes: number; policy: string };
@@ -24,7 +26,7 @@ type ApprovalTimeout = { minutes: number; policy: string };
 /** @private */
 export default Shopwell.Component.wrapComponentConfig({
     template,
-    inject: ['repositoryFactory', 'acl', 'approvalDesignerService'],
+    inject: ['acl', 'approvalDesignerService'],
     props: {
         node: { type: Object as PropType<ApprovalDesignNode>, required: true },
         businessType: { type: String, default: undefined },
@@ -41,19 +43,8 @@ export default Shopwell.Component.wrapComponentConfig({
         canReadUsers(): boolean {
             return this.acl.can('user:read');
         },
-        roleRepository(): Repository<'acl_role'> {
-            return this.repositoryFactory.create('acl_role');
-        },
-        roleCriteria() {
-            const { Criteria } = Shopwell.Data;
-
-            return new Criteria(1, 25)
-                .addFilter(Criteria.equals('app.id', null))
-                .addFilter(Criteria.equals('deletedAt', null))
-                .addSorting(Criteria.sort('name', 'ASC'));
-        },
-        roleIds(): string[] {
-            return reviewerRoleIds(this.node);
+        assigneeEditors(): ApprovalAssigneeEditor[] {
+            return this.approvalDesignerService.getAssigneeEditors();
         },
         reviewerIds(): string[] {
             return reviewerUserIds(this.node);
@@ -189,14 +180,17 @@ export default Shopwell.Component.wrapComponentConfig({
             }
             this.update('assignees', sources.length ? sources : [{ kind: 'core:users' }]);
         },
-        updateReviewerRoles(ids: string[]): void {
-            this.update('assignees', withReviewerRoles(this.node, ids));
+        sourceOptions(editor: ApprovalAssigneeEditor): ApprovalAssigneeOptions[] {
+            return assigneeOptions(this.node, editor);
+        },
+        updateSourceOptions(
+            source: ApprovalAssigneeEditor | ApprovalAssigneeToggle,
+            options: ApprovalAssigneeOptions[],
+        ): void {
+            this.update('assignees', withAssigneeOptions(this.node, source, options));
         },
         hasAssigneeSource({ kind, version }: ApprovalAssigneeToggle): boolean {
             return assigneeSources(this.node).some((source) => source.kind === kind && source.version === version);
-        },
-        toggleAssigneeSource({ kind, version }: ApprovalAssigneeToggle, enabled: boolean): void {
-            this.update('assignees', withAssigneeSource(this.node, kind, version, enabled ? {} : null));
         },
     },
 });

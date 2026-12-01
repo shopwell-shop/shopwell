@@ -17,15 +17,13 @@
             @update:value="updateReviewers"
         />
         {% block sw_approval_flow_node_settings_reviewer_roles %}
-        <sw-entity-multi-id-select
-            v-if="acl.can('acl_role:read') && acl.can('app:read')"
-            :repository="roleRepository"
-            :criteria="roleCriteria"
-            :value="roleIds"
-            label-property="name"
-            :label="$t('sw-approval-flow.designer.reviewerRoles')"
+        <component
+            v-for="editor in assigneeEditors"
+            :is="editor.settingsComponent"
+            :key="`${editor.kind}@${editor.version}`"
+            :options="sourceOptions(editor)"
             :disabled="readOnly"
-            @update:value="updateReviewerRoles"
+            @update:options="updateSourceOptions(editor, $event)"
         />
         {% endblock %}
         <mt-switch
@@ -34,7 +32,7 @@
             :model-value="hasAssigneeSource(toggle)"
             :label="$t(toggle.labelSnippet)"
             :disabled="readOnly"
-            @update:model-value="toggleAssigneeSource(toggle, $event)"
+            @update:model-value="updateSourceOptions(toggle, $event ? [{}] : [])"
         />
         <mt-select
             :model-value="policyKey"

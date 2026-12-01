@@ -2,6 +2,11 @@
 
 ## Core
 
+### Configurable assignee sources in the approval designer
+
+Use `approvalDesignerService.registerAssigneeEditor` to supply a settings component and a canvas summary for an exact assignee source version.
+The built-in role selector uses this registration and reads existing role selections from drafts.
+
 ### Registered timeout policies in the approval designer
 
 The design catalog now exposes registered timeout handlers in `timeoutPolicies`.

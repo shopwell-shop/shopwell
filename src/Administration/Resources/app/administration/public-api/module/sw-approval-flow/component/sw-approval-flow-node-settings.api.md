@@ -14,7 +14,6 @@ component sw-approval-flow-node-settings  private  ts  [private]
 inject
   acl  [private]
   approvalDesignerService  [private]
-  repositoryFactory  [private]
 
 props
   approvalPolicies?: ApprovalPolicyDescriptor[]  default=factory  [private]
@@ -24,35 +23,38 @@ props
   node: ApprovalDesignNode  [private]
   readOnly?: boolean  default=false  [private]
   reviewerNames?: Record<string, string>  default=factory  [private]
+  timeoutPolicies?: ApprovalDesignCatalog['timeoutPolicies']  default=factory  [private]
 
 emits
   select-business(...args: any[])  [private]
   update:configuration(...args: any[])  [private]
 
 computed
+  assigneeEditors: ApprovalAssigneeEditor[]  [private]
   assigneeToggles: ApprovalAssigneeToggle[]  [private]
   businessOptions: any  [private]
   canReadUsers: boolean  [private]
-  orderedReviewers: boolean  [private]
   policyKey: string  [private]
   policyOptions: any  [private]
   reviewerIds: string[]  [private]
-  roleCriteria: any  [private]
-  roleIds: string[]  [private]
-  roleRepository: Repository<'acl_role'>  [private]
+  reviewerLimitError: { detail: string } | undefined  [private]
+  reviewerLimitHint: string | undefined  [private]
   selectedBusinessKey: string | undefined  [private]
+  selectedPolicy: ApprovalPolicyDescriptor | undefined  [private]
   timeout: ApprovalTimeout | undefined  [private]
+  timeoutHint: string | undefined  [private]
+  timeoutPolicyOptions: { value: string; label: string; disabled?: boolean }[]  [private]
 
 methods
   hasAssigneeSource(arg0: ApprovalAssigneeToggle): boolean  [private]
   moveReviewer(index: number, offset: number): void  [private]
   selectBusinessVersion(key: string): any  [private]
   setReviewerOrder(userIds: string[]): void  [private]
-  toggleAssigneeSource(arg0: ApprovalAssigneeToggle, enabled: boolean): void  [private]
+  sourceOptions(editor: ApprovalAssigneeEditor): ApprovalAssigneeOptions[]  [private]
   update(key: string, value: ApprovalJsonValue): void  [private]
   updatePolicy(key: string): void  [private]
-  updateReviewerRoles(ids: string[]): void  [private]
   updateReviewers(selected: string[]): void  [private]
+  updateSourceOptions(source: ApprovalAssigneeEditor | ApprovalAssigneeToggle, options: ApprovalAssigneeOptions[]): void  [private]
   updateTimeout(minutes: number | null): void  [private]
 
 blocks

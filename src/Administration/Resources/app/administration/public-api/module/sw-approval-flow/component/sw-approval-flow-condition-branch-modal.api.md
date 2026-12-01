@@ -26,15 +26,16 @@ data
   destination: any  [private]
   label: any  [private]
   mode: any  [private]
+  stepType: any  [private]
 
 computed
   canConfirm: boolean  [private]
   graph: ApprovalDesignGraph  [private]
   modeOptions: any  [private]
   priorityOptions: any  [private]
-  reviewType: ApprovalNodeDescriptor | undefined  [private]
   routes: any  [private]
   selectedTarget: any  [private]
+  stepOptions: any  [private]
   targets: any  [private]
 
 methods

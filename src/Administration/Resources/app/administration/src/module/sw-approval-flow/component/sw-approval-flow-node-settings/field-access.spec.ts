@@ -29,7 +29,7 @@ describe('approval node field permissions', () => {
             },
             global: {
                 provide: {
-                    approvalDesignerService: { getAssigneeToggles: () => [] },
+                    approvalDesignerService: { getAssigneeToggles: () => [], getAssigneeEditors: () => [] },
                     acl: { can: () => false },
                     repositoryFactory: { create: () => ({}) },
                 },

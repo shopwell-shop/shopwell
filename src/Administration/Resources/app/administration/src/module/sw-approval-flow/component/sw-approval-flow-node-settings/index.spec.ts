@@ -230,6 +230,10 @@ describe('approval node settings', () => {
                     repositoryFactory: { create: (entity: string) => ({ entity }) },
                 },
                 stubs: {
+                    'sw-approval-flow-role-assignee-settings': await wrapTestComponent(
+                        'sw-approval-flow-role-assignee-settings',
+                        { sync: true },
+                    ),
                     'sw-approval-flow-user-picker': await wrapTestComponent('sw-approval-flow-user-picker', { sync: true }),
                     'mt-select': true,
                     'mt-switch': true,
