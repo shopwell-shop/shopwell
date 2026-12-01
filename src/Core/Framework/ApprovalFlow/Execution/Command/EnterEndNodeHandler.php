@@ -12,6 +12,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalReleaseLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\CompleteEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeStore;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
@@ -26,6 +27,7 @@ class EnterEndNodeHandler implements ApprovalExecutionCommandHandler
 {
     public function __construct(
         private readonly ApprovalExecutionStore $store,
+        private readonly ApprovalExecutionScopeStore $scopes,
         private readonly ApprovalFlowExecutor $executor,
         private readonly ApprovalNodeEntry $nodes,
         private readonly ApprovalReleaseLoader $releases,
@@ -40,8 +42,8 @@ class EnterEndNodeHandler implements ApprovalExecutionCommandHandler
         if ($execution->status !== ApprovalNodeExecutionStatus::Waiting) {
             throw ApprovalFlowException::invalidNodeProgression($id, 'The end execution must be waiting.');
         }
-        $this->store->requireActive($command->instanceId, $execution);
-        $releaseId = $this->store->releaseId($command->instanceId, $execution->scopeId, $command->releaseId);
+        $this->scopes->requireActive($command->instanceId, $execution);
+        $releaseId = $this->scopes->releaseId($command->instanceId, $execution->scopeId, $command->releaseId);
         $release = $this->releases->loadExecutable($releaseId);
         if ($execution->nodeId !== $release->graph->endNodeId) {
             throw ApprovalFlowException::invalidGraphPlan('Only the published end boundary may complete the process.');

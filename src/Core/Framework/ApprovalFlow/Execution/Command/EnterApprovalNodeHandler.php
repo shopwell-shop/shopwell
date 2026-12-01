@@ -7,11 +7,13 @@ use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionPreparation;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalFlowExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalNodeContextLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalNodeEntry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalReleaseLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Effect\RequestApprovalEffect;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeStore;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
@@ -26,6 +28,8 @@ class EnterApprovalNodeHandler implements ApprovalExecutionCommandHandler
 {
     public function __construct(
         private readonly ApprovalExecutionStore $store,
+        private readonly ApprovalExecutionScopeStore $scopes,
+        private readonly ApprovalNodeContextLoader $contextLoader,
         private readonly ApprovalFlowExecutor $executor,
         private readonly ApprovalNodeEntry $nodes,
         private readonly ApprovalReleaseLoader $releases,
@@ -40,9 +44,9 @@ class EnterApprovalNodeHandler implements ApprovalExecutionCommandHandler
         if ($execution->status !== ApprovalNodeExecutionStatus::Waiting) {
             throw ApprovalFlowException::invalidApprovalEntry($id, 'The current status is ' . $execution->status->value . '.');
         }
-        $this->store->requireActive($command->instanceId, $execution);
-        $facts = $this->store->nodeContext($command->instanceId, $execution);
-        $releaseId = $this->store->releaseId($command->instanceId, $execution->scopeId, $command->releaseId);
+        $this->scopes->requireActive($command->instanceId, $execution);
+        $facts = $this->contextLoader->load($command->instanceId, $execution);
+        $releaseId = $this->scopes->releaseId($command->instanceId, $execution->scopeId, $command->releaseId);
         $release = $this->releases->loadExecutable($releaseId);
         $effect = $this->nodes->enter($release, $execution->nodeId, $facts);
         if (!$effect instanceof RequestApprovalEffect) {

@@ -18,6 +18,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseService;
 use Shopwell\Core\Framework\ApprovalFlow\Release\ApprovalReleaseStore;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestService;
 use Shopwell\Core\Framework\ApprovalFlow\Request\ApprovalRequestStore;
+use Shopwell\Core\Framework\ApprovalFlow\ScheduledTask\RemindOverdueApprovalsTaskHandler;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopwell\Core\Framework\Notification\NotificationService;
@@ -70,6 +71,7 @@ final class ApprovalRuntimeFixture
         $runtime->getDefinition(ApprovalReleaseLoader::class)->setPublic(true);
         $runtime->getDefinition(ApprovalInstanceService::class)->setPublic(true);
         $runtime->getDefinition(ApprovalReleaseService::class)->setPublic(true);
+        $runtime->getDefinition(RemindOverdueApprovalsTaskHandler::class)->setPublic(true);
         if ($configure !== null) {
             $configure($runtime);
         }

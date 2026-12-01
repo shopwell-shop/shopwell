@@ -16,6 +16,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ReturnToApproval;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AssigneeLimitedApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\BatchedApprovalPolicy;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalAssigneeResolver;
 use Shopwell\Core\Framework\Log\Package;
 
@@ -35,7 +36,8 @@ use Shopwell\Core\Framework\Log\Package;
 class ApprovalExecutionPreparation
 {
     public function __construct(
-        private readonly ApprovalExecutionStore $store,
+        private readonly ApprovalExecutionScopeStore $scopes,
+        private readonly ApprovalNodeContextLoader $contextLoader,
         private readonly ApprovalNodeEntry $nodes,
         private readonly ApprovalTransitionPlanner $planner,
         private readonly ApprovalAssigneeResolver $assignees,
@@ -46,8 +48,8 @@ class ApprovalExecutionPreparation
 
     public function enter(ApprovalExecutionCommandContext $command, ExecutableApprovalRelease $release, ApprovalExecutionState $execution): ApprovalExecutionPlan
     {
-        $this->store->requireActive($command->instanceId, $execution);
-        $facts = $this->store->nodeContext($command->instanceId, $execution);
+        $this->scopes->requireActive($command->instanceId, $execution);
+        $facts = $this->contextLoader->load($command->instanceId, $execution);
         $effect = $this->nodes->enter($release, $execution->nodeId, $facts);
 
         return $this->fromEffect($command, $release, $execution, $effect, $facts);
@@ -58,13 +60,15 @@ class ApprovalExecutionPreparation
      */
     public function returnToApproval(ApprovalExecutionCommandContext $command, ExecutableApprovalRelease $release, ApprovalExecutionState $source, string $taskId, array $target): ApprovalExecutionPlan
     {
-        $facts = $this->store->nodeContext($command->instanceId, $source);
+        $facts = $this->contextLoader->load($command->instanceId, $source);
         $effect = $this->nodes->enter($release, $target['nodeId'], $facts);
         if (!$effect instanceof RequestApprovalEffect) {
             throw ApprovalFlowException::invalidNodeProgression($source->id, 'The return target must open an approval group.');
         }
 
-        return new ApprovalExecutionPlan($source, new ReturnToApproval($taskId, $target['executionId'], $target['nodeId'], $this->approvalTasks($effect, $facts)));
+        $return = new ReturnToApproval($taskId, $target['executionId'], $target['nodeId'], $this->approvalTasks($effect, $facts));
+
+        return ApprovalExecutionPlan::returnToApproval($source, $return);
     }
 
     /**
@@ -78,7 +82,7 @@ class ApprovalExecutionPreparation
             default => $effect,
         };
         $boundaries = $effect instanceof OpenScopeEffect
-            ? $this->store->enclosingScopeBoundaries($command->instanceId, $execution->scopeId)
+            ? $this->scopes->enclosingScopeBoundaries($command->instanceId, $execution->scopeId)
             : [];
 
         return $this->planner->enter($release->graph, $execution, $intent, $boundaries);

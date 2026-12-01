@@ -22,7 +22,6 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteGraph;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CreateApprovalTasks;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\MarkExecutionAdvanced;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenScope;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\RejectInstance;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\WaitForArrival;
 use Shopwell\Core\Framework\Log\Package;
 use Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Graph\_fixtures\GraphFixture;
@@ -60,16 +59,6 @@ class ApprovalTransitionPlannerTest extends TestCase
 
         static::assertInstanceOf(MarkExecutionAdvanced::class, $plan->steps[0]);
         static::assertInstanceOf(ActivateRoutes::class, $plan->steps[1]);
-    }
-
-    public function testACommittedRejectionCancelsInsteadOfExpandingAnyApprovedRoute(): void
-    {
-        $state = new ApprovalExecutionState('execution', 'review', ApprovalNodeExecutionStatus::Completed, outcome: ApprovalOutcome::Approved, approvalPolicy: 'core:all');
-
-        $plan = (new ApprovalTransitionPlanner())->reject($state);
-
-        static::assertCount(1, $plan->steps);
-        static::assertInstanceOf(RejectInstance::class, $plan->steps[0]);
     }
 
     public function testOnlyThePublishedEndMayProduceACompletionPlan(): void

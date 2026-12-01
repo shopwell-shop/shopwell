@@ -6,6 +6,8 @@ use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Command\ApprovalExecutionCommandContext;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Event\ApprovalNodeEnteredEvent;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlan;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlanWriter;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeStore;
 use Shopwell\Core\Framework\Log\Package;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -25,6 +27,8 @@ class ApprovalFlowExecutor
 {
     public function __construct(
         private readonly ApprovalExecutionStore $store,
+        private readonly ApprovalExecutionScopeStore $scopes,
+        private readonly ApprovalExecutionPlanWriter $writer,
         private readonly ApprovalExecutionPreparation $preparation,
         private readonly ApprovalReleaseLoader $releases,
         private readonly EventDispatcherInterface $events,
@@ -33,7 +37,7 @@ class ApprovalFlowExecutor
 
     public function execute(ApprovalExecutionCommandContext $command, ApprovalExecutionPlan $plan): ?ApprovalOutcome
     {
-        return $this->store->apply($command->instanceId, $plan, $command->commandId, $command->context);
+        return $this->writer->apply($command, $plan);
     }
 
     public function executeEntry(ApprovalExecutionCommandContext $command, ExecutableApprovalRelease $release, ApprovalExecutionPlan $plan): ?ApprovalOutcome
@@ -63,7 +67,7 @@ class ApprovalFlowExecutor
             if ($execution === null) {
                 return null;
             }
-            $releaseId = $this->store->releaseId($command->instanceId, $execution->scopeId, $command->releaseId);
+            $releaseId = $this->scopes->releaseId($command->instanceId, $execution->scopeId, $command->releaseId);
             $executable = $releases[$releaseId] ??= $this->releases->loadExecutable($releaseId);
             $plan = $this->preparation->enter($command, $executable, $execution);
             $outcome = $this->executeEntry($command, $executable, $plan);

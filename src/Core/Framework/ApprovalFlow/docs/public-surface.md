@@ -525,6 +525,8 @@ For a policy named `example:reminder`, provide the Administration snippet `sw-ap
 Selecting it stores the type in the node’s `timeout.policy`.
 Publication records the selected type, its handler class and its deployment artifact.
 A compiled extension node can declare its own timeout policy with `NodeReleaseDependencies::addTimeoutPolicy()`.
+The scheduler verifies the release that owns the pending node, including nodes inside a subflow.
+A failed verification leaves the task eligible for the next scheduled run.
 The handler receives an `OverdueApprovalTask` under the instance lock, in the same database transaction as the timeout marker.
 Keep handler writes in that transaction.
 An external delivery should be written to an outbox so it can be retried independently.
@@ -544,9 +546,12 @@ The singleton waiting execution is created with the opening command, rather than
 
 `ApprovalExecutionScopeDefinition/Entity/Collection` and `ApprovalExecutionBranchDefinition/Entity/Collection` are normal supported DAL models.
 `ApprovalFlowExecutor` is the internal ready-work coordinator; it interprets intents without depending on DBAL or DAL.
-`ApprovalExecutionStore` owns locked runtime facts and controlled persistence, bound to the existing instance-command transaction and one-use write scope.
-The store does not load the graph or invoke node executors.
-Both run inside `ApprovalInstanceStore::runCommand()`, which owns the instance lock, legal state, expected version, history, receipt and terminal outbox transaction.
+`ApprovalExecutionStore` reads and writes node executions.
+`ApprovalExecutionScopeStore` resolves membership and the release that owns each execution.
+`ApprovalNodeContextLoader` assembles the request and scope facts presented to the node.
+`ApprovalExecutionPlanWriter` checks the prepared execution under lock and dispatches each admitted change to its writer in plan order.
+Task groups, routes and scopes, returns and cancellation have separate persistence responsibilities.
+These operations run inside `ApprovalInstanceStore::runCommand()`, which owns the instance lock, legal state, expected version, history, receipt and terminal outbox transaction.
 These internal services are not plugin inheritance or direct-write extension contracts.
 `approval_flow_execution` stores `scopeId`, `branchId`, `generation`, `openedScopeId`, `waitingScopeId` and `advanced`.
 The task `completionReason` is an open namespaced string with core constants in `ApprovalTaskCompletionReason`, separate from status, opinion and completion command.

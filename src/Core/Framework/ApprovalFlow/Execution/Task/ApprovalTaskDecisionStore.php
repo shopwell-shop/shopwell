@@ -11,6 +11,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceWriteGuard;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeStore;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopwell\Core\Framework\Log\Package;
@@ -42,6 +43,8 @@ class ApprovalTaskDecisionStore
         private readonly ApprovalInstanceWriteGuard $writeGuard,
         private readonly ApprovalDecisionEvaluator $evaluator,
         private readonly ApprovalExecutionStore $executionStore,
+        private readonly ApprovalExecutionScopeStore $scopes,
+        private readonly ApprovalTaskGroupWriter $groups,
         private readonly ClockInterface $clock,
     ) {
     }
@@ -120,7 +123,7 @@ class ApprovalTaskDecisionStore
         } else {
             $outcome = $this->evaluateGroup(
                 $execution,
-                $this->executionStore->releaseId($instanceId, $execution->scopeId, Uuid::fromBytesToHex($task['release_id'])),
+                $this->scopes->releaseId($instanceId, $execution->scopeId, Uuid::fromBytesToHex($task['release_id'])),
                 $taskId,
                 $afterTaskId === null,
                 $decisionStatus,
@@ -132,7 +135,7 @@ class ApprovalTaskDecisionStore
             $this->saveTasks($updates, $context);
             $hasOpenTask = array_any($group, static fn (array $member): bool => $member['id'] !== $taskId && $member['status']->isOpen());
             if (!$hasOpenTask) {
-                $this->executionStore->activateNextApprovalBatch($execution, $context);
+                $this->groups->activateNextApprovalBatch($execution, $context);
             }
 
             return;
@@ -248,7 +251,7 @@ class ApprovalTaskDecisionStore
         }
         $executionId = Uuid::fromBytesToHex($task['execution_id']);
         $execution = $this->executionStore->execution($instanceId, $executionId);
-        $this->executionStore->requireActive($instanceId, $execution);
+        $this->scopes->requireActive($instanceId, $execution);
         if ($execution->status !== ApprovalNodeExecutionStatus::AwaitingApproval) {
             throw ApprovalFlowException::invalidApprovalEntry($executionId, 'The execution is not awaiting an approval group.');
         }

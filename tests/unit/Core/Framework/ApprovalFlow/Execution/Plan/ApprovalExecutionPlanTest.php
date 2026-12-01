@@ -4,7 +4,6 @@ namespace Shopwell\Tests\Unit\Core\Framework\ApprovalFlow\Execution\Plan;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionState;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionStatus;
@@ -12,9 +11,11 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ActivateRoutes;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlan;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CloseScope;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteExecution;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteGraph;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ExecutionChange;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\WaitForArrival;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CreateApprovalTasks;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\MarkExecutionAdvanced;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenSubflow;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\RejectInstance;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ReturnToApproval;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
@@ -24,92 +25,59 @@ use Shopwell\Core\Framework\Log\Package;
 #[CoversClass(ApprovalExecutionPlan::class)]
 class ApprovalExecutionPlanTest extends TestCase
 {
-    public function testAnUnknownChangeIsRejectedBeforeThePlanCanBeApplied(): void
-    {
-        $change = new class implements ExecutionChange {};
-        $state = new ApprovalExecutionState('execution', 'review', ApprovalNodeExecutionStatus::Waiting);
-        $this->expectExceptionObject(ApprovalFlowException::invalidExecutionPlan('Unsupported execution change ' . $change::class . '.'));
-
-        new ApprovalExecutionPlan($state, new CompleteExecution(), $change);
-    }
-
-    public function testATerminalResultCannotSilentlyDiscardAFollowingChange(): void
-    {
-        $state = new ApprovalExecutionState('execution', 'end', ApprovalNodeExecutionStatus::Waiting);
-        $this->expectExceptionObject(ApprovalFlowException::invalidExecutionPlan('No change may follow an activation, wait or terminal result.'));
-
-        new ApprovalExecutionPlan($state, new CompleteGraph(ApprovalOutcome::Approved), new WaitForArrival());
-    }
-
-    public function testRoutesCannotActivateBeforeTheCurrentExecutionIsConsumed(): void
-    {
-        $state = new ApprovalExecutionState('execution', 'review', ApprovalNodeExecutionStatus::Waiting);
-        $this->expectExceptionObject(ApprovalFlowException::invalidExecutionPlan('Complete or advance the current execution before activating its routes.'));
-
-        new ApprovalExecutionPlan($state, new ActivateRoutes([['connectionId' => 'edge', 'nextNodeId' => 'end']]));
-    }
-
-    public function testAnExecutionCannotBeConsumedTwice(): void
-    {
-        $state = new ApprovalExecutionState('execution', 'review', ApprovalNodeExecutionStatus::Waiting);
-        $this->expectExceptionObject(ApprovalFlowException::invalidExecutionPlan('A plan may consume its current execution only once.'));
-
-        new ApprovalExecutionPlan($state, new CompleteExecution(), new CompleteGraph(ApprovalOutcome::Approved));
-    }
-
-    public function testAnIncompletePlanCannotLeaveTheProcessWithoutAContinuation(): void
-    {
-        $state = new ApprovalExecutionState('execution', 'review', ApprovalNodeExecutionStatus::Waiting);
-        $this->expectExceptionObject(ApprovalFlowException::invalidExecutionPlan('A plan must finish at an activation, wait or terminal result.'));
-
-        new ApprovalExecutionPlan($state, new CompleteExecution());
-    }
-
-    public function testAPlanCannotCloseAnotherExecutionsReturnScope(): void
-    {
-        $state = new ApprovalExecutionState('execution', 'join', ApprovalNodeExecutionStatus::Waiting, waitingScopeId: 'current');
-        $this->expectExceptionObject(ApprovalFlowException::invalidExecutionPlan('Close the current return scope before consuming its execution.'));
-
-        new ApprovalExecutionPlan($state, new CloseScope('other'), new WaitForArrival());
-    }
-
-    public function testAPlanCannotCloseItsReturnScopeTwice(): void
-    {
-        $state = new ApprovalExecutionState('execution', 'join', ApprovalNodeExecutionStatus::Waiting, waitingScopeId: 'current');
-        $this->expectExceptionObject(ApprovalFlowException::invalidExecutionPlan('Close the current return scope before consuming its execution.'));
-
-        new ApprovalExecutionPlan($state, new CloseScope('current'), new CloseScope('current'), new WaitForArrival());
-    }
-
-    public function testNamedRemainingStepsStillProduceAnOrderedList(): void
-    {
-        $state = new ApprovalExecutionState('execution', 'join', ApprovalNodeExecutionStatus::Waiting, waitingScopeId: 'current');
-        $plan = new ApprovalExecutionPlan($state, new CloseScope('current'), complete: new CompleteExecution(), activate: new ActivateRoutes([['connectionId' => 'edge', 'nextNodeId' => 'end']]));
-
-        static::assertSame([0, 1, 2], array_keys($plan->steps));
-        static::assertInstanceOf(CloseScope::class, $plan->steps[0]);
-        static::assertInstanceOf(CompleteExecution::class, $plan->steps[1]);
-        static::assertInstanceOf(ActivateRoutes::class, $plan->steps[2]);
-    }
-
-    public function testAClosedScopeCannotRetainItsOldArrivalSubscription(): void
-    {
-        $state = new ApprovalExecutionState('execution', 'join', ApprovalNodeExecutionStatus::Waiting, waitingScopeId: 'current');
-        $this->expectExceptionObject(ApprovalFlowException::invalidExecutionPlan('A closed return scope must continue through a completed execution.'));
-
-        new ApprovalExecutionPlan($state, new CloseScope('current'), new WaitForArrival());
-    }
-
-    public function testCallerReferencesCannotChangeTheRoutesOfAPreparedPlan(): void
+    public function testCompletingANodeActivatesTheFrozenRoute(): void
     {
         $target = 'end';
-        $routes = [['connectionId' => 'edge', 'nextNodeId' => &$target]];
+        $routes = new ActivateRoutes([['connectionId' => 'edge', 'nextNodeId' => &$target]]);
         $state = new ApprovalExecutionState('execution', 'review', ApprovalNodeExecutionStatus::Waiting);
-        $plan = new ApprovalExecutionPlan($state, new CompleteExecution(), new ActivateRoutes($routes));
 
+        $plan = ApprovalExecutionPlan::completeAndActivate($state, $routes);
         $target = 'other';
 
-        static::assertInstanceOf(ActivateRoutes::class, $plan->steps[1]);
-        static::assertSame([['connectionId' => 'edge', 'nextNodeId' => 'end']], $plan->steps[1]->routes);
+        static::assertSame($state, $plan->execution);
+        static::assertEquals([new CompleteExecution(), new ActivateRoutes([['connectionId' => 'edge', 'nextNodeId' => 'end']])], $plan->steps);
+    }
+
+    public function testCompletingAJoinClosesItsOwnScopeBeforeActivatingTheRoute(): void
+    {
+        $state = new ApprovalExecutionState('execution', 'join', ApprovalNodeExecutionStatus::Waiting, waitingScopeId: 'current');
+        $routes = new ActivateRoutes([['connectionId' => 'edge', 'nextNodeId' => 'end']]);
+
+        $plan = ApprovalExecutionPlan::completeAndActivate($state, $routes);
+
+        static::assertEquals([new CloseScope('current'), new CompleteExecution(), $routes], $plan->steps);
+    }
+
+    public function testAdvancingACompletedApprovalOnlyMarksItAdvancedAndActivatesItsRoute(): void
+    {
+        $state = new ApprovalExecutionState('execution', 'review', ApprovalNodeExecutionStatus::Completed, outcome: ApprovalOutcome::Approved);
+        $routes = new ActivateRoutes([['connectionId' => 'edge', 'nextNodeId' => 'end']]);
+
+        $plan = ApprovalExecutionPlan::advanceApproval($state, $routes);
+
+        static::assertEquals([new MarkExecutionAdvanced(), $routes], $plan->steps);
+    }
+
+    public function testRejectingAnInstanceDoesNotActivateAnyRoute(): void
+    {
+        $state = new ApprovalExecutionState('execution', 'review', ApprovalNodeExecutionStatus::Completed, outcome: ApprovalOutcome::Rejected);
+
+        static::assertEquals([new RejectInstance()], ApprovalExecutionPlan::reject($state)->steps);
+    }
+
+    public function testReturningUsesThePreparedApprovalTargetAndTasks(): void
+    {
+        $state = new ApprovalExecutionState('execution', 'review', ApprovalNodeExecutionStatus::Waiting);
+        $return = new ReturnToApproval('task', 'previous-execution', 'first-review', new CreateApprovalTasks(['reviewer'], 'core:all', '1.0.0'));
+
+        static::assertSame([$return], ApprovalExecutionPlan::returnToApproval($state, $return)->steps);
+    }
+
+    public function testOpeningASubflowUsesTheResolvedReleaseAndStart(): void
+    {
+        $state = new ApprovalExecutionState('execution', 'call', ApprovalNodeExecutionStatus::Waiting);
+        $subflow = new OpenSubflow('release', 'start');
+
+        static::assertSame([$subflow], ApprovalExecutionPlan::openSubflow($state, $subflow)->steps);
     }
 }

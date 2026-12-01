@@ -8,6 +8,7 @@ Include the selected timeout handler in the deployment artifact manifest for app
 For the built-in `core:notify` policy, include `ApprovalTaskNotifier`.
 Republish and rebind flows with deadlines from the previous development baseline before starting new requests.
 Running instances that use those releases still require the original deployment for release verification.
+Scheduled timeout processing verifies the owning flow or subflow release before calling its handler and retries tasks after the matching deployment is restored.
 
 ### Approval node publication dependencies
 

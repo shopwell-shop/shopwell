@@ -792,8 +792,9 @@ Commands that need graph execution load one `ExecutableApprovalRelease` and reus
 `ApprovalExecutionPreparation` collects the current locked execution facts and resolves task members when an effect requests approval.
 The node context retains immutable submission evidence and the current scope arrival facts.
 `ApprovalTransitionPlanner` computes an ordered `ApprovalExecutionPlan` from these inputs without performing I/O.
-A plan can close a scope, complete its execution and activate the published successor in order.
-`ApprovalExecutionStore` verifies that the execution still matches the plan and applies its typed changes within the instance transaction.
+When a node advances, the plan closes its waiting scope if present, completes the node and activates its published successor in that order.
+When a completed approval advances, the plan marks it as advanced and activates its successor.
+`ApprovalExecutionPlanWriter` checks the locked execution against the prepared plan and dispatches its ordered changes to the node, scope, task, return and cancellation writers within the instance transaction.
 
 This follows the StateMachine command boundary, Cart fact preparation, ContentSystem mutation and persistence separation, and Content Flow's structured execution types.
 Control-action registration, generation reset and node re-entry remain future work.

@@ -9,12 +9,13 @@ use Shopwell\Core\Framework\ApprovalFlow\ApprovalFlowException;
 use Shopwell\Core\Framework\ApprovalFlow\ApprovalOutcome;
 use Shopwell\Core\Framework\ApprovalFlow\Diagnostics\GraphDiagnostics;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionStore;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Command\ApprovalExecutionCommandContext;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceService;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ActivateRoutes;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlan;
-use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\MarkExecutionAdvanced;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlanWriter;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\NodeTypeSourceDirectory;
 use Shopwell\Core\Framework\ApprovalFlow\Graph\Type\Loader\YamlNodeTypeLoader;
 use Shopwell\Core\Framework\Context;
@@ -62,6 +63,8 @@ class ApprovalSerialProgressionTest extends TestCase
 
     private string $instanceId;
 
+    private string $releaseId;
+
     protected function setUp(): void
     {
         $kernel = static::getContainer();
@@ -70,6 +73,7 @@ class ApprovalSerialProgressionTest extends TestCase
         $this->directory = sys_get_temp_dir() . '/approval-serial-' . Uuid::randomHex();
         $this->runtime = ApprovalRuntimeFixture::container($kernel, PublicationFixture::writeManifest($this->filesystem, $this->directory), static function (ContainerBuilder $runtime): void {
             $runtime->getDefinition(ApprovalExecutionStore::class)->setPublic(true);
+            $runtime->getDefinition(ApprovalExecutionPlanWriter::class)->setPublic(true);
         });
         $this->service = $this->runtime->get(ApprovalInstanceService::class);
         $this->reviewerId = TestUser::createNewTestUser($this->connection)->getUserId();
@@ -187,15 +191,15 @@ class ApprovalSerialProgressionTest extends TestCase
         $this->publish($this->graph());
         $executionId = $this->decide(ApprovalOutcome::Approved);
         $store = $this->runtime->get(ApprovalExecutionStore::class);
-        $plan = new ApprovalExecutionPlan(
+        $plan = ApprovalExecutionPlan::advanceApproval(
             $store->execution($this->instanceId, $executionId),
-            new MarkExecutionAdvanced(),
             new ActivateRoutes([['connectionId' => 'review-end', 'nextNodeId' => 'end']]),
         );
         $this->service->advanceApproval($this->instanceId, $executionId, Uuid::randomHex(), 4, Context::createDefaultContext());
 
         try {
-            $store->apply($this->instanceId, $plan, Uuid::randomHex(), Context::createDefaultContext());
+            $command = new ApprovalExecutionCommandContext($this->instanceId, $this->releaseId, Uuid::randomHex(), Context::createDefaultContext());
+            $this->runtime->get(ApprovalExecutionPlanWriter::class)->apply($command, $plan);
             static::fail('A prepared plan must not run against a changed execution.');
         } catch (ApprovalFlowException $exception) {
             static::assertSame(ApprovalFlowException::INVALID_NODE_PROGRESSION, $exception->getErrorCode());
@@ -321,8 +325,8 @@ class ApprovalSerialProgressionTest extends TestCase
      */
     private function publish(\stdClass $graph): void
     {
-        $releaseId = ApprovalRuntimeFixture::publish(static::getContainer(), $this->runtime, json_encode($graph, \JSON_THROW_ON_ERROR));
-        $this->instanceId = InstanceFixture::create($this->connection, $releaseId, ApprovalInstanceStatus::Running);
+        $this->releaseId = ApprovalRuntimeFixture::publish(static::getContainer(), $this->runtime, json_encode($graph, \JSON_THROW_ON_ERROR));
+        $this->instanceId = InstanceFixture::create($this->connection, $this->releaseId, ApprovalInstanceStatus::Running);
         $context = Context::createDefaultContext();
         $this->service->enterStart($this->instanceId, Uuid::randomHex(), 1, $context);
         $executionId = $this->connection->fetchOne('SELECT id FROM approval_flow_execution WHERE instance_id = :id AND node_id = :node', ['id' => Uuid::fromHexToBytes($this->instanceId), 'node' => 'review']);

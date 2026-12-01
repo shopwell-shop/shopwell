@@ -8,6 +8,8 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalFlowExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalReleaseLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalTransitionPlanner;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlan;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeStore;
 use Shopwell\Core\Framework\Log\Package;
 
 /**
@@ -22,6 +24,7 @@ class AdvanceApprovalHandler implements ApprovalExecutionCommandHandler
 {
     public function __construct(
         private readonly ApprovalExecutionStore $store,
+        private readonly ApprovalExecutionScopeStore $scopes,
         private readonly ApprovalFlowExecutor $executor,
         private readonly ApprovalReleaseLoader $releases,
         private readonly ApprovalTransitionPlanner $planner,
@@ -33,12 +36,12 @@ class AdvanceApprovalHandler implements ApprovalExecutionCommandHandler
     {
         $execution = $this->store->completedApproval($command->instanceId, $command->requireExecutionId());
         if ($this->store->hasRejectedApproval($command->instanceId)) {
-            $this->executor->execute($command, $this->planner->reject($execution));
+            $this->executor->execute($command, ApprovalExecutionPlan::reject($execution));
 
             return ApprovalOutcome::Rejected;
         }
 
-        $releaseId = $this->store->releaseId($command->instanceId, $execution->scopeId, $command->releaseId);
+        $releaseId = $this->scopes->releaseId($command->instanceId, $execution->scopeId, $command->releaseId);
         $release = $this->releases->loadExecutable($releaseId);
         $plan = $this->planner->advance($release->graph, $execution);
         $this->executor->execute($command, $plan);

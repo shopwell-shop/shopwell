@@ -10,6 +10,7 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalFlowExecutor;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalReleaseLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Event\ApprovalReturnTargetsEvent;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDecisionStore;
 use Shopwell\Core\Framework\Context;
 use Shopwell\Core\Framework\Log\Package;
@@ -30,6 +31,8 @@ class ReturnApprovalHandler
     public function __construct(
         private readonly ApprovalTaskDecisionStore $tasks,
         private readonly ApprovalExecutionStore $executions,
+        private readonly ApprovalExecutionScopeStore $scopes,
+        private readonly ApprovalReturnStore $returns,
         private readonly ApprovalReleaseLoader $releases,
         private readonly ApprovalExecutionPreparation $preparation,
         private readonly ApprovalFlowExecutor $executor,
@@ -43,7 +46,7 @@ class ReturnApprovalHandler
     public function targets(string $instanceId, string $releaseId, string $taskId, Context $context): array
     {
         $source = $this->tasks->pendingPrimaryExecution($instanceId, $taskId);
-        $releaseId = $this->executions->releaseId($instanceId, $source->scopeId, $releaseId);
+        $releaseId = $this->scopes->releaseId($instanceId, $source->scopeId, $releaseId);
 
         return $this->eligibleTargets($instanceId, $releaseId, $taskId, $source, $context);
     }
@@ -51,7 +54,7 @@ class ReturnApprovalHandler
     public function execute(ApprovalExecutionCommandContext $command, string $taskId, string $targetExecutionId): ApprovalInstanceStatus
     {
         $source = $this->tasks->pendingPrimaryExecution($command->instanceId, $taskId);
-        $releaseId = $this->executions->releaseId($command->instanceId, $source->scopeId, $command->releaseId);
+        $releaseId = $this->scopes->releaseId($command->instanceId, $source->scopeId, $command->releaseId);
         foreach ($this->eligibleTargets($command->instanceId, $releaseId, $taskId, $source, $command->context) as $target) {
             if ($target['executionId'] !== $targetExecutionId) {
                 continue;
@@ -82,7 +85,7 @@ class ReturnApprovalHandler
             $taskId,
             $source->nodeId,
             $context,
-            $this->executions->returnTargets($instanceId, $source),
+            $this->returns->returnTargets($instanceId, $source),
         );
         $this->events->dispatch($event);
 

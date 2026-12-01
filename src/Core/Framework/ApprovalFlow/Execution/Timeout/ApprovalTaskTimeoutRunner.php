@@ -6,9 +6,11 @@ use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Shopwell\Core\Defaults;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalReleaseLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStatus;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceWriteGuard;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionStatus;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskCollection;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskStatus;
 use Shopwell\Core\Framework\Context;
@@ -38,6 +40,8 @@ class ApprovalTaskTimeoutRunner
         private readonly Connection $connection,
         private readonly EntityRepository $tasks,
         private readonly ApprovalInstanceWriteGuard $writeGuard,
+        private readonly ApprovalExecutionScopeStore $scopes,
+        private readonly ApprovalReleaseLoader $releases,
         private readonly ServiceLocator $policies,
         private readonly ClockInterface $clock,
         private readonly LoggerInterface $logger,
@@ -79,13 +83,16 @@ class ApprovalTaskTimeoutRunner
     {
         RetryableTransaction::transactional($this->connection, function () use ($instanceId, $taskId, $now, $context): void {
             // Take the same instance lock first as a decision, transfer or withdrawal.
-            $status = $this->connection->fetchOne('SELECT status FROM approval_flow_instance WHERE id = :id FOR UPDATE', ['id' => $instanceId]);
-            if ($status !== ApprovalInstanceStatus::Running->value) {
+            $rootReleaseId = $this->connection->fetchOne(
+                'SELECT release_id FROM approval_flow_instance WHERE id = :id AND status = :running FOR UPDATE',
+                ['id' => $instanceId, 'running' => ApprovalInstanceStatus::Running->value],
+            );
+            if ($rootReleaseId === false) {
                 return;
             }
 
             $task = $this->connection->fetchAssociative(
-                'SELECT task.assignee_id, task.execution_id, execution.timeout_policy
+                'SELECT task.assignee_id, task.execution_id, execution.scope_id, execution.timeout_policy
                  FROM approval_flow_task task
                  INNER JOIN approval_flow_execution execution ON execution.id = task.execution_id
                  INNER JOIN `user` assignee ON assignee.id = task.assignee_id AND assignee.active = 1
@@ -104,6 +111,12 @@ class ApprovalTaskTimeoutRunner
                 Uuid::fromBytesToHex($task['execution_id']),
                 Uuid::fromBytesToHex($task['assignee_id']),
             );
+            $releaseId = $this->scopes->releaseId(
+                $overdue->instanceId,
+                $task['scope_id'] === null ? null : Uuid::fromBytesToHex($task['scope_id']),
+                Uuid::fromBytesToHex($rootReleaseId),
+            );
+            $this->releases->load($releaseId);
             $this->policies->get($task['timeout_policy'])->onTimeout($overdue, $context);
             $this->writeGuard->write($context, function (Context $writeContext) use ($overdue, $now): void {
                 $this->tasks->update([['id' => $overdue->id, 'timeoutHandledAt' => $now]], $writeContext);

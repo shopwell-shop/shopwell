@@ -22,15 +22,18 @@ use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftService;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftStore;
 use Shopwell\Core\Framework\ApprovalFlow\Draft\ApprovalDraftWriteGuard;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionCancellation;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionPreparation;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalExecutionStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalFlowExecutor;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalNodeContextLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalNodeEntry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalProgressionRunner;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalReleaseLoader;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\ApprovalTransitionPlanner;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Branch\ApprovalExecutionBranchDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Command\AdvanceApprovalHandler;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Command\ApprovalReturnStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Command\EnterApprovalNodeHandler;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Command\EnterEndNodeHandler;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Command\EnterStartNodeHandler;
@@ -49,17 +52,32 @@ use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceStor
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Instance\ApprovalInstanceWriteGuard;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Node\ApprovalNodeExecutionDefinition;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Operation\ApprovalOperationDefinition;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ActivateRoutes;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ApprovalExecutionPlanWriter;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CloseScope;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteExecution;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CompleteGraph;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\CreateApprovalTasks;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\MarkExecutionAdvanced;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenScope;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\OpenSubflow;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\RejectInstance;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\ReturnToApproval;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Plan\WaitForArrival;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AllApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\AnyApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\ApprovalPolicyRegistry;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\SequentialApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Policy\SingleApprovalPolicy;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeDefinition;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalExecutionScopeStore;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Scope\ApprovalScopeWriter;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalAssigneeResolver;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalDecisionEvaluator;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskAssignments;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDecisionStore;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskDefinition;
+use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskGroupWriter;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\ApprovalTaskNotifier;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\InitiatorAssigneeSource;
 use Shopwell\Core\Framework\ApprovalFlow\Execution\Task\Assignee\UserAssigneeSource;
@@ -134,6 +152,7 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\closure;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
@@ -185,6 +204,8 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
             service(Connection::class),
             service('approval_flow_task.repository'),
             service(ApprovalInstanceWriteGuard::class),
+            service(ApprovalExecutionScopeStore::class),
+            service(ApprovalReleaseLoader::class),
             $timeoutPolicies,
             service(ClockInterface::class),
             service('logger'),
@@ -262,16 +283,48 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
         service(ApprovalInstanceWriteGuard::class),
         service(ApprovalDecisionEvaluator::class),
         service(ApprovalExecutionStore::class),
+        service(ApprovalExecutionScopeStore::class),
+        service(ApprovalTaskGroupWriter::class),
         service(ClockInterface::class),
     ]);
+    $services->set(ApprovalExecutionScopeStore::class)->args([service(Connection::class)]);
+    $services->set(ApprovalNodeContextLoader::class)->args([service(Connection::class), service(ApprovalExecutionScopeStore::class)]);
     $services->set(ApprovalExecutionStore::class)->args([
-        service(Connection::class), service('approval_flow_execution.repository'),
-        service('approval_flow_execution_scope.repository'), service('approval_flow_execution_branch.repository'),
-        service('approval_flow_task.repository'), service(ApprovalInstanceWriteGuard::class), service(ClockInterface::class),
+        service(Connection::class), service('approval_flow_execution.repository'), service(ApprovalInstanceWriteGuard::class), service(ApprovalExecutionScopeStore::class),
+    ]);
+    $services->set(ApprovalTaskGroupWriter::class)->args([
+        service(Connection::class), service('approval_flow_task.repository'), service(ApprovalExecutionStore::class), service(ApprovalInstanceWriteGuard::class), service(ClockInterface::class),
+    ]);
+    $services->set(ApprovalExecutionCancellation::class)->args([
+        service(Connection::class), service(ApprovalExecutionStore::class), service(ApprovalTaskGroupWriter::class),
+        service('approval_flow_execution_scope.repository'), service('approval_flow_execution_branch.repository'), service(ApprovalInstanceWriteGuard::class),
+    ]);
+    $services->set(ApprovalReturnStore::class)->args([service(Connection::class), service(ApprovalExecutionStore::class), service(ApprovalTaskGroupWriter::class)]);
+    $services->set(ApprovalScopeWriter::class)->args([
+        service(Connection::class), service(ApprovalExecutionStore::class), service(ApprovalExecutionScopeStore::class),
+        service('approval_flow_execution_scope.repository'), service('approval_flow_execution_branch.repository'), service(ApprovalExecutionCancellation::class), service(ApprovalInstanceWriteGuard::class),
+    ]);
+    $services->set(ApprovalExecutionPlanWriter::class)->args([
+        service(ApprovalExecutionStore::class),
+        service(ApprovalExecutionScopeStore::class),
+        [
+            CloseScope::class => closure([service(ApprovalScopeWriter::class), 'closeScope']),
+            CompleteExecution::class => closure([service(ApprovalExecutionStore::class), 'completeExecution']),
+            MarkExecutionAdvanced::class => closure([service(ApprovalExecutionStore::class), 'markAdvanced']),
+            ActivateRoutes::class => closure([service(ApprovalScopeWriter::class), 'activateRoutes']),
+            OpenScope::class => closure([service(ApprovalScopeWriter::class), 'openScope']),
+            OpenSubflow::class => closure([service(ApprovalScopeWriter::class), 'openSubflow']),
+            CreateApprovalTasks::class => closure([service(ApprovalTaskGroupWriter::class), 'open']),
+            WaitForArrival::class => closure([service(ApprovalExecutionStore::class), 'waitForArrival']),
+            ReturnToApproval::class => closure([service(ApprovalReturnStore::class), 'returnToApproval']),
+            RejectInstance::class => closure([service(ApprovalExecutionCancellation::class), 'reject']),
+            CompleteGraph::class => closure([service(ApprovalScopeWriter::class), 'completeGraph']),
+        ],
     ]);
     $services->set(ApprovalTransitionPlanner::class);
     $services->set(ApprovalExecutionPreparation::class)->args([
-        service(ApprovalExecutionStore::class),
+        service(ApprovalExecutionScopeStore::class),
+        service(ApprovalNodeContextLoader::class),
         service(ApprovalNodeEntry::class),
         service(ApprovalTransitionPlanner::class),
         service(ApprovalAssigneeResolver::class),
@@ -279,20 +332,23 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
         service(ApprovalReleaseLoader::class),
     ]);
     $services->set(ApprovalFlowExecutor::class)->args([
-        service(ApprovalExecutionStore::class), service(ApprovalExecutionPreparation::class), service(ApprovalReleaseLoader::class), service('event_dispatcher'),
+        service(ApprovalExecutionStore::class), service(ApprovalExecutionScopeStore::class), service(ApprovalExecutionPlanWriter::class), service(ApprovalExecutionPreparation::class), service(ApprovalReleaseLoader::class), service('event_dispatcher'),
     ]);
     $services->set(StartInstanceHandler::class)->args([
         service(ApprovalExecutionStore::class), service(ApprovalFlowExecutor::class), service(ApprovalReleaseLoader::class),
     ]);
-    $services->set(WithdrawInstanceHandler::class)->args([service(ApprovalExecutionStore::class)]);
-    foreach ([EnterStartNodeHandler::class, EnterApprovalNodeHandler::class, EnterEndNodeHandler::class] as $handler) {
-        $services->set($handler)->args([
-            service(ApprovalExecutionStore::class), service(ApprovalFlowExecutor::class),
-            service(ApprovalNodeEntry::class), service(ApprovalReleaseLoader::class), service(ApprovalExecutionPreparation::class),
-        ]);
-    }
+    $services->set(WithdrawInstanceHandler::class)->args([service(ApprovalExecutionCancellation::class)]);
+    $entryServices = [
+        service(ApprovalFlowExecutor::class), service(ApprovalNodeEntry::class), service(ApprovalReleaseLoader::class), service(ApprovalExecutionPreparation::class),
+    ];
+    $services->set(EnterStartNodeHandler::class)->args([service(ApprovalExecutionStore::class), ...$entryServices]);
+    $services->set(EnterApprovalNodeHandler::class)->args([
+        service(ApprovalExecutionStore::class), service(ApprovalExecutionScopeStore::class), service(ApprovalNodeContextLoader::class), ...$entryServices,
+    ]);
+    $services->set(EnterEndNodeHandler::class)->args([service(ApprovalExecutionStore::class), service(ApprovalExecutionScopeStore::class), ...$entryServices]);
     $advanceApprovalArgs = [
         service(ApprovalExecutionStore::class),
+        service(ApprovalExecutionScopeStore::class),
         service(ApprovalFlowExecutor::class),
         service(ApprovalReleaseLoader::class),
         service(ApprovalTransitionPlanner::class),
@@ -302,6 +358,8 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $services->set(ReturnApprovalHandler::class)->args([
         service(ApprovalTaskDecisionStore::class),
         service(ApprovalExecutionStore::class),
+        service(ApprovalExecutionScopeStore::class),
+        service(ApprovalReturnStore::class),
         service(ApprovalReleaseLoader::class),
         service(ApprovalExecutionPreparation::class),
         service(ApprovalFlowExecutor::class),
